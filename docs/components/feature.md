@@ -325,6 +325,18 @@ Feature: The notes are ready
 ```
 {: .feature #notes_ready visible="true" status="pending" }
 
+## 👀 How a card reads
+
+- **🦄 before the title.** Every card wears the feature's own icon, the one
+  an impact map's leaf wears.
+- **Scenario titles in capitalized words.** The keyword stays in capitals,
+  the title takes a capital on each word: *SCENARIO: The Family Pays Before
+  Any Visit*. You write the sentence as you like; the card dresses it.
+- **The map it answers to, in the footer.** When an [impact map](impact_map)
+  on the page names the card on a leaf, the card's footer says so: the map,
+  by its goal, and each impact the feature is there for, with its target. A
+  click goes back to the map. A card no map names has no such footer.
+
 ## 📝 A wanted feature
 
 The problem space writes the request; the solution implements it. A card

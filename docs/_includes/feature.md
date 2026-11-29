@@ -130,7 +130,25 @@ Registers with window.lcScanElement so the editor preview also renders cards.
 .lc-feature-saved.unsaved { color: #b45309; font-weight: 600; }
 
 /* ── scenario / narrative ─────────────────────────────────────────────── */
-.lc-feature-scenario { padding: 0.5em 1em 0.2em; font-size: 0.82em; font-weight: 600; color: #6b7280; letter-spacing: 0.03em; text-transform: uppercase; }
+.lc-feature-scenario { padding: 0.5em 1em 0.2em; font-size: 0.82em; font-weight: 600; color: #6b7280; }
+/* the keyword in capitals, the title with a capital on each word — a line of
+   capitals was hard to read past six words (Michel, 2026-11-28: "from SCENARIO:
+   A SESSION FOLLOWS THE REVIEWED PROTOCOL to SCENARIO: A Session Follows …") */
+.lc-feature-scenario-kw { letter-spacing: 0.03em; text-transform: uppercase; }
+.lc-feature-scenario-title { text-transform: capitalize; font-size: 1.12em; color: #4b5563; }
+/* 🦄 the feature's own icon, the one a map's leaf wears, before every card's
+   title (same day: "bring the 🦄 icon to make clear this is a feature"). In
+   the style, not in the text: the title a cell or a map reads stays the title. */
+.lc-feature-name::before { content: "🦄 "; }
+/* which impact map this feature answers to, and the impacts it is there for
+   (same day: "make explicit the impact map it is connected with in the footer,
+   also impacts there, so we can recheck the impact when necessary") */
+.lc-feature-map-foot { border-top: 1px dashed #e5e7eb; margin-top: 0.3em; padding: 0.55em 1em 0.65em; font-size: 0.85em; color: #475569; }
+.lc-feature-map-foot a { color: #1d4ed8; text-decoration: none; font-weight: 600; }
+.lc-feature-map-foot a:hover { text-decoration: underline; }
+.lc-feature-map-foot ul { list-style: none; margin: 0.3em 0 0; padding: 0; }
+.lc-feature-map-foot li { margin: 0.2em 0; padding-left: 1.4em; text-indent: -1.4em; }
+.lc-feature-map-foot .lc-feature-map-target { display: block; padding-left: 0; text-indent: 0; color: #64748b; font-size: 0.95em; }
 /* the Given/When/Then lines are quiet, not invisible: #9ca3af on white is
    2.54:1, which axe counts as a serious failure on every feature card */
 .lc-feature-narrative { padding: 0.1em 1em 0.1em 2.5em; font-size: 0.88em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #6b7280; }
@@ -1090,7 +1108,9 @@ Registers with window.lcScanElement so the editor preview also renders cards.
         if (r.kind === "feature") return;
         if (r.kind === "scenario") {
           var sh = document.createElement("div"); sh.className = "lc-feature-scenario";
-          sh.textContent = r.keyword + ": " + r.text; stepsDiv.appendChild(sh);
+          var kw = document.createElement("span"); kw.className = "lc-feature-scenario-kw"; kw.textContent = r.keyword + ": ";
+          var st = document.createElement("span"); st.className = "lc-feature-scenario-title"; st.textContent = r.text;
+          sh.appendChild(kw); sh.appendChild(st); stepsDiv.appendChild(sh);
         } else if (r.kind === "story") {
           var sh2 = document.createElement("div"); sh2.className = "lc-feature-story";
           sh2.innerHTML = "<span class='lc-feature-story-keyword'>" + r.keyword + "</span><span class='lc-feature-story-text'>" + r.text + "</span>";

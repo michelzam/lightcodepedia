@@ -456,6 +456,9 @@ Auto-included by docs/_layouts/default.html.
     var wrap = document.createElement("div");
     wrap.className = "lc-mdpad";
     if (deco) wrap.setAttribute("data-lc-decorations", "1");
+    /* source="<file id>": the pad absorbs that file's text, at every upload
+       (file.md hands it over; Michel, 2026-11-28) */
+    if (el.getAttribute("source")) wrap.setAttribute("data-lc-pad-source", el.getAttribute("source"));
     /* the pad's OWN layout= (Michel, 2026-10-24): where the source stands
        against its preview — beside (the default), below ("rows", the first
        spelling), behind: one face at a time, the result in front */

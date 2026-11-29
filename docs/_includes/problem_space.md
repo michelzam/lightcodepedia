@@ -667,8 +667,43 @@ Auto-included by docs/_layouts/default.html.
         }).join("|");
       }
       var lastSig = leafSig();
+      /* THE FEATURE SAYS WHICH MAP IT ANSWERS TO (Michel, 2026-11-28). Under
+         each card a leaf names: this map, by its goal, and the impacts the
+         feature is there for, each with its target — so the impact can be
+         rechecked from the feature, without scrolling back to the tree. One
+         block per map; a card two maps name wears two. */
+      function feet() {
+        if (!box.isConnected) return;
+        var rows = Array.isArray(m.impacts) ? m.impacts : [];
+        var pitch = pitchRef ? (window.lcDatasets || {})[pitchRef] : null;
+        var goal = m.goal || (pitch && pitch.benefit) || "";
+        referenced.filter(function (id, i) { return referenced.indexOf(id) === i; }).forEach(function (id) {
+          var card = document.querySelector(".lc-feature[data-lc-id='" + id + "']");
+          if (!card) return;
+          var mine = rows.filter(function (r) { return r.feature === id; });
+          var html = "🎯 Impact map: <a href='#" + escapeHtml(mapId) + "'>" + escapeHtml(goal || leafName(mapId)) + "</a><ul>" +
+            mine.map(function (r) {
+              return "<li>🔀 " + escapeHtml(r.how || "") +
+                (r.target !== undefined && r.target !== null && String(r.target).trim()
+                  ? "<span class='lc-feature-map-target'>🎯 " + escapeHtml(String(r.target)) + "</span>" : "") + "</li>";
+            }).join("") + "</ul>";
+          var foot = card.querySelector(".lc-feature-map-foot[data-map='" + mapId + "']");
+          if (foot && foot._lcHtml === html) return;
+          if (!foot) {
+            foot = document.createElement("div");
+            foot.className = "lc-feature-map-foot";
+            foot.setAttribute("data-map", mapId);
+            card.appendChild(foot);
+          }
+          foot._lcHtml = html;
+          foot.innerHTML = html;
+          foot.setAttribute("data-impacts", String(mine.length));
+        });
+      }
+      feet(); setTimeout(feet, 500); setTimeout(feet, 2000);
       function follow() {
         if (!box.isConnected) return;
+        feet();
         var sig = leafSig();
         if (sig === lastSig) return;
         lastSig = sig;
