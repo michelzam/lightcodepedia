@@ -1,0 +1,10 @@
+- name: Riverside Shelter
+  contact: Maria
+  stage: Pilot proposal
+  tests: H1 · H2
+  next: a two-week trial with ten families
+- name: Lakeside Rescue
+  contact: Maria's counterpart, to find
+  stage: Introduction
+  tests: H2
+  next: ask how they plan visits today

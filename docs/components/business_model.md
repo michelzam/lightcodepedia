@@ -17,6 +17,9 @@ test changes a status, every canvas that cites it changes too.
 [shelter_bets.yml](shelter_bets.yml)
 {: .dataset #shelter_bets }
 
+[shelter_leads.yml](shelter_leads.yml)
+{: .dataset #shelter_leads }
+
 ```yaml
 title: Adopt Wanda — the visit planner
 designed_for: Riverside Shelter
@@ -28,15 +31,15 @@ key_partners:
     role: health checks
     contribution: checks every dog before it is listed
     importance: high
-    relationship: service agreement
-    status: established
+    relationship: a fee per check, written agreement
+    type: contracted commercial partner
     canvas: vet_canvas
   - name: Local pet shops
     role: reach
     contribution: flyers at the till
     importance: low
-    relationship: informal
-    status: prospective
+    relationship: none yet
+    type: prospective commercial partner
 key_activities:
   - Matching families and dogs
   - Planning visits
@@ -60,7 +63,13 @@ cost_structure:
 revenue_streams:
   - A monthly fee per shelter {H2}
 ```
-{: .business_model #shelter_canvas personas="shelter_people" hypotheses="shelter_bets" }
+{: .business_model #shelter_canvas personas="shelter_people" hypotheses="shelter_bets" related="shelter_leads" }
+
+**The panel is a small browser.** Under each view comes what relates to
+it: a persona's hypotheses, the rows of the `related=` lists that name her,
+the entries of this canvas that cite her; a hypothesis's leads and entries.
+Every face and every id inside the panel opens the next view, and ← goes
+back — the whole story checked with a few taps, without leaving the page.
 
 Tap anything that leads further — a face, a coloured id, an entry with a
 ›. The canvas is the master, the **panel under it** the detail: a face
@@ -102,7 +111,8 @@ phone and the whole canvas comes back.
 | `personas="id"` | the dataset whose rows a `@Name` points at — `name`, `photo`, `role` |
 | `hypotheses="id"` | the dataset whose rows a `{H1}` points at — `id`, `status`, `claim` |
 | `title`, `designed_for`, `designed_by`, `date`, `version` (fields) | the header, as on the paper canvas |
-| an entry as an object | `name` (or `text`) is the line; `status: prospective` or `established` shows as a tag, never one drawn like the other; `role` follows the name; `cites: "{H1}"` adds hypothesis chips; every other field (`contribution`, `importance`, `relationship`…) waits in the panel; `canvas: <id>` embeds that canvas in the panel |
+| `related="a, b"` | other lists (datasets) whose rows the panel shows when they mention the tapped name or id — the backlinks nobody writes |
+| an entry as an object | `name` (or `text`) is the line; `type` shows as a tag — operational supplier, technical integration, referral source, prospective commercial partner (dashed), contracted commercial partner or strategic partner (solid, dark); using a supplier's service is not a partnership; `role` follows the name; `cites: "{H1}"` adds hypothesis chips; every other field (`contribution`, `importance`, `relationship`…) waits in the panel; `canvas: <id>` embeds that canvas in the panel |
 | `key_partners`, `key_activities`, `key_resources`, `value_propositions`, `customer_relationships`, `channels`, `customer_segments`, `cost_structure`, `revenue_streams` (fields) | one line or a list each; an empty block says so |
 
 Both datasets are files beside this page (`shelter_people.yml`,

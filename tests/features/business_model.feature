@@ -60,7 +60,7 @@ Feature: Business model — the canvas in its canonical layout, readable on a ph
     And the panel of "shelter_canvas" holds the canvas "vet_canvas"
     When I close the panel of "shelter_canvas"
     Then the canvas "vet_canvas" is back in its own place
-    And the entry "Riverside Vets" on "shelter_canvas" is tagged "established"
+    And the entry "Riverside Vets" on "shelter_canvas" is tagged "signed"
     And the entry "Local pet shops" on "shelter_canvas" is tagged "prospective"
 
   Scenario: On a phone, the detail opens right under the block that was tapped
@@ -77,3 +77,30 @@ Feature: Business model — the canvas in its canonical layout, readable on a ph
     When I navigate to "/components/business_model"
     And I wait for the page to be interactive
     Then the face "Maria" on "shelter_canvas" lines up with the words after it
+
+  Scenario: Inside the panel, every face and every id opens the next view, and ← goes back
+    Michel, 2026-11-29: "I like when the info is navigable even if the original appears on
+    different pages … So we can resonate and check with simple taps while having the info
+    nearby, without changing the page".
+    Given I have a clean browser page
+    When I navigate to "/components/business_model"
+    And I wait for the page to be interactive
+    When I tap the face "Maria" on "shelter_canvas"
+    Then the panel of "shelter_canvas" lists "Riverside Shelter" under "Shelter leads"
+    When I tap the hypothesis "H1" inside the panel of "shelter_canvas"
+    Then the panel of "shelter_canvas" reads "Families who meet the dog first keep it"
+    When I tap the row "Riverside Shelter" inside the panel of "shelter_canvas"
+    Then the panel of "shelter_canvas" reads "a two-week trial with ten families"
+    When I go back in the panel of "shelter_canvas"
+    And I go back in the panel of "shelter_canvas"
+    Then the panel of "shelter_canvas" shows the persona card "Maria"
+
+  Scenario: An entry written as plain text opens in the panel with its faces and ids alive
+    Given I have a clean browser page
+    When I navigate to "/components/business_model"
+    And I wait for the page to be interactive
+    When I tap the face "Maria" on "shelter_canvas"
+    And I tap the hypothesis "H1" inside the panel of "shelter_canvas"
+    And I tap the row "Value propositions" inside the panel of "shelter_canvas"
+    Then the panel of "shelter_canvas" reads "Every family meets the dog before paying"
+    And the panel of "shelter_canvas" offers the hypothesis "H1"

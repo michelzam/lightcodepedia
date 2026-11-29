@@ -160,3 +160,33 @@ def step_aligned(context, name, cid):
       const a = r.getClientRects()[0]; const rn = document.createRange(); rn.selectNodeContents(nameEl);
       const b = rn.getClientRects()[0]; return { words: a.bottom, name: b.bottom }; }""", [cid, name])
     assert got and abs(got["words"] - got["name"]) <= 2, "name and words not on one line: %r" % got
+
+
+@then('the panel of "{cid}" lists "{label}" under "{title}"')
+def step_panel_lists(context, cid, label, title):
+    context.page.wait_for_function("""([c, t, l]) => {
+      const d = document.querySelector('#' + c + ' .lc-bmc-detail'); if (!d) return false;
+      return [...d.querySelectorAll('.lc-bmc-rel')].some(r => {
+        const b = r.querySelector('b'); return b && b.textContent.trim() === t &&
+          [...r.querySelectorAll('.lc-bmc-row')].some(x => x.textContent.indexOf(l) >= 0); }); }""",
+        arg=[cid, title, label], timeout=10_000)
+
+
+@when('I tap the hypothesis "{hid}" inside the panel of "{cid}"')
+def step_panel_tap_h(context, hid, cid):
+    _panel(context, cid).locator(".lc-bmc-h[data-h='%s']" % hid).first.click()
+
+
+@when('I tap the row "{label}" inside the panel of "{cid}"')
+def step_panel_tap_row(context, label, cid):
+    _panel(context, cid).locator(".lc-bmc-row", has_text=label).first.click()
+
+
+@when('I go back in the panel of "{cid}"')
+def step_panel_back(context, cid):
+    _panel(context, cid).locator(".lc-bmc-back").click()
+
+
+@then('the panel of "{cid}" offers the hypothesis "{hid}"')
+def step_panel_offers(context, cid, hid):
+    expect(_panel(context, cid).locator(".lc-bmc-h[data-h='%s']" % hid).first).to_be_visible(timeout=10_000)

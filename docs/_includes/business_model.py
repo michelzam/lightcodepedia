@@ -3,6 +3,7 @@ class BusinessModel(Block):
     """📐 A business model canvas — the nine blocks in their places, linked to personas (@Name) and hypotheses ({H1})."""
     personas   = Attr("Dataset")              # the dataset whose rows are the personas a @Name points at (name, photo, role)
     hypotheses = Attr("Dataset")              # the dataset whose rows are the hypotheses a {H1} points at (id, status, claim)
+    related    = Attr(str)                    # other datasets whose rows the panel lists when they mention a tapped name or id
 
     @personas.getter
     def personas(self):

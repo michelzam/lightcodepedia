@@ -99,6 +99,17 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
 .lc-bmc-fields { border-collapse: collapse; font-size: 0.86em; margin: 0 0 8px; }
 .lc-bmc-fields th { text-align: left; color: #4b5563; font-weight: 500; padding: 3px 12px 3px 0; vertical-align: top; white-space: nowrap; }
 .lc-bmc-fields td { padding: 3px 0; }
+.lc-bmc-tag[data-st="signed"] { border-style: solid; border-color: #111827; color: #111827; }
+.lc-bmc-tag[data-st="plain"] { border-style: solid; border-color: #d1d5db; color: #4b5563; }
+.lc-bmc-back { all: unset; cursor: pointer; padding: 2px 8px; margin-right: 6px; border-radius: 6px; color: #111827; font-weight: 700; }
+.lc-bmc-back:hover, .lc-bmc-back:focus-visible { background: #f3f4f6; }
+.lc-bmc-dtitle { flex: 1; }
+.lc-bmc-rels { margin-top: 10px; border-top: 1px solid #e5e7eb; padding-top: 8px; font-size: 0.86em; }
+.lc-bmc-rel { margin: 4px 0 6px; line-height: 1.9; }
+.lc-bmc-rel b { font-weight: 600; color: #374151; margin-right: 4px; }
+.lc-bmc-row { display: inline-block; padding: 0 8px; margin: 0 4px 2px 0; border: 1px solid #d1d5db; border-radius: 9px; background: #f9fafb; cursor: pointer; line-height: 1.6; }
+.lc-bmc-row:hover, .lc-bmc-row:focus-visible { background: #fef3c7; }
+.lc-bmc-fields td .lc-bmc-p img { width: 18px; height: 18px; }
 .lc-bmc-nested-note { font-size: 0.8em; color: #4b5563; margin: 4px 0; }
 .lc-bmc-dbody .lc-persona { margin: 0; max-width: 560px; }
 .lc-bmc-dbody .lc-bmc { margin: 6px 0 0; }
@@ -248,72 +259,203 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
      prospective is never drawn like established; every other field waits
      in the detail panel; canvas: names another canvas, embedded there. */
   function labelOf(v) { return String(v.name || v.text || ""); }
+  /* RELATIONSHIP TYPE, NOT A VERDICT (Michel, 2026-11-29: "Using GitHub,
+     Canvas or an AI provider does not establish a formal partnership").
+     type: operational supplier · technical integration · referral source ·
+     prospective commercial partner · contracted commercial partner ·
+     strategic partner — drawn dashed while prospective, solid and dark once
+     contracted or strategic, plain grey for the rest. status: (older
+     canvases) still reads. */
   var STATUS = { prospective: "◌ prospective", established: "● established" };
+  function tagOf(v) {
+    var t = String(v.type || "").trim(), st = String(v.status || "").toLowerCase();
+    if (t) {
+      var lt = t.toLowerCase();
+      var kind = /contracted|strategic/.test(lt) ? "signed" : /prospective/.test(lt) ? "prospective" : "plain";
+      return "<span class='lc-bmc-tag' data-st='" + kind + "'>" + (kind === "prospective" ? "◌ " : kind === "signed" ? "● " : "") + esc(t) + "</span>";
+    }
+    return st ? "<span class='lc-bmc-tag' data-st='" + esc(st) + "'>" + esc(STATUS[st] || st) + "</span>" : "";
+  }
   function liHtml(v, i, key, ctx) {
     if (!v || typeof v !== "object") return "<li>" + itemHtml(v, ctx) + "</li>";
-    var st = String(v.status || "").toLowerCase();
-    var tag = st ? "<span class='lc-bmc-tag' data-st='" + esc(st) + "'>" + esc(STATUS[st] || st) + "</span>" : "";
     var cites = v.cites ? " " + itemHtml(String(v.cites), ctx) : "";
     var more = (v.canvas ? " <span class='lc-bmc-more' aria-hidden='true'>📐</span>" : "") + " <span class='lc-bmc-more' aria-hidden='true'>›</span>";
     return "<li class='lc-bmc-obj' role='button' tabindex='0' data-item='" + key + ":" + i + "'>" +
       itemHtml(labelOf(v), ctx) + (v.role ? " <span class='lc-bmc-role'>— " + esc(v.role) + "</span>" : "") +
-      " " + tag + cites + more + "</li>";
+      " " + tagOf(v) + cites + more + "</li>";
   }
   function pretty(k) { k = String(k).replace(/_/g, " "); return k.charAt(0).toUpperCase() + k.slice(1); }
-  function fieldsHtml(o, skip) {
+
+  /* EVERY NAME AND EVERY ID IN THE PANEL IS A DOOR (Michel, 2026-11-29: "I
+     like when the info is navigable even if the original appears on
+     different pages … resonate and check with simple taps while having the
+     info nearby, without changing the page"). In any value, a persona's
+     name becomes her face, a hypothesis id its coloured chip. */
+  /* replace only in text, never inside a tag or a chip already made */
+  function inText(html, re, fn) {
+    var depth = 0;
+    return html.split(/(<[^>]+>)/).map(function (part) {
+      if (part.charAt(0) === "<") {
+        if (/^<span\b/.test(part) && (depth || /^<span class='lc-bmc-(p|h)'/.test(part))) depth++;
+        else if (depth && part === "</span>") depth--;
+        return part;
+      }
+      return depth ? part : part.replace(re, fn);
+    }).join("");
+  }
+  function chips(box, text) {
+    var o = box._lcOpts || {}, people = rowsOf(o.personas), hyps = rowsOf(o.hypotheses);
+    var h = esc(fmt(text));
+    people.forEach(function (r) {
+      var n = String(r.name || "");
+      if (!n) return;
+      h = inText(h, new RegExp("(^|[^\\w])(" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![\\w])", "g"), function (_, pre, nm) {
+        var face = r.photo ? "<img src='" + esc(r.photo) + "' alt=''>" : "<span class='lc-bmc-face'>👤</span>";
+        return pre + "<span class='lc-bmc-p' role='button' tabindex='0' data-person='" + esc(n) + "' title='" + esc(n + (r.role ? " · " + r.role : "")) + "'>" + face + esc(nm) + "</span>";
+      });
+    });
+    if (hyps.length)
+      h = inText(h, /\b([A-Z]{1,3}\d{1,3})\b/g, function (m, id) {
+        var r = findRow(hyps, "id", id);
+        return r ? "<span class='lc-bmc-h' role='button' tabindex='0' data-h='" + esc(id) + "' title='" + esc(id + " · " + (r.claim || "")) + "'>" + esc(String(r.status || "⚪")) + " " + esc(id) + "</span>" : m;
+      });
+    return h;
+  }
+  function fieldsHtml(box, o, skip) {
     var rows = Object.keys(o).filter(function (k) { return skip.indexOf(k) < 0 && o[k] != null && o[k] !== ""; });
     if (!rows.length) return "";
     return "<table class='lc-bmc-fields'>" + rows.map(function (k) {
       var v = o[k];
       if (k === "status" && STATUS[String(v).toLowerCase()]) v = STATUS[String(v).toLowerCase()];
-      return "<tr><th>" + esc(pretty(k)) + "</th><td>" + esc(Array.isArray(v) ? v.join(" · ") : fmt(v)) + "</td></tr>";
+      return "<tr><th>" + esc(pretty(k)) + "</th><td>" + chips(box, Array.isArray(v) ? v.join(" · ") : v) + "</td></tr>";
     }).join("") + "</table>";
+  }
+  /* the related lists (related="opportunities, segments"): the rows of each
+     that mention a name or an id — the backlinks nobody has to write */
+  function relLabel(r) { return String(r.name || r.organisation || r.segment || r.title || r.id || "row"); }
+  function mentions(r, word) {
+    var re = new RegExp("(^|[^\\w])" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\w])");
+    return Object.keys(r).some(function (k) { return re.test(String(r[k] == null ? "" : r[k])); });
+  }
+  function relatedHtml(box, word, skipHyps) {
+    var o = box._lcOpts || {}, out = "";
+    if (!skipHyps) {
+      var hs = rowsOf(o.hypotheses).filter(function (r) { return mentions(r, word); });
+      if (hs.length) out += "<div class='lc-bmc-rel'><b>Hypotheses</b> " + hs.map(function (r) { return chips(box, r.id); }).join(" ") + "</div>";
+    }
+    (o.related || []).forEach(function (ds) {
+      var rows = rowsOf(ds), hits = [];
+      rows.forEach(function (r, i) { if (mentions(r, word)) hits.push([r, i]); });
+      if (hits.length) out += "<div class='lc-bmc-rel'><b>" + esc(pretty(ds)) + "</b> " + hits.map(function (x) {
+        return "<span class='lc-bmc-row' role='button' tabindex='0' data-row='" + esc(ds) + ":" + x[1] + "'>" + esc(relLabel(x[0])) +
+          (x[0].stage ? " · " + esc(x[0].stage) : "") + " ›</span>";
+      }).join(" ") + "</div>";
+    });
+    var here = [];
+    Object.keys(box._lcItems || {}).forEach(function (key) {
+      (box._lcItems[key] || []).forEach(function (v, i) {
+        var txt = typeof v === "object" ? JSON.stringify(v) : String(v);
+        if (mentions({ t: txt.replace(/[@{}]/g, " ") }, word)) here.push([key, i, v]);
+      });
+    });
+    if (here.length) out += "<div class='lc-bmc-rel'><b>On this canvas</b> " + here.map(function (x) {
+      var lab = typeof x[2] === "object" ? labelOf(x[2]) : String(x[2]).replace(/[@{}]/g, "").replace(/\s+/g, " ");
+      return "<span class='lc-bmc-row' role='button' tabindex='0' data-goto='" + x[0] + ":" + x[1] + "'>" + esc(pretty(x[0])) + ": " + esc(lab.length > 48 ? lab.slice(0, 46) + "…" : lab) + "</span>";
+    }).join(" ") + "</div>";
+    return out ? "<div class='lc-bmc-rels'>" + out + "</div>" : "";
   }
 
   /* THE DETAIL PANEL — the canvas as a master, the panel as its detail
      (Michel, 2026-11-29: "embed in the current component lower panel the
      selected/clicked/tapped personae … a bit like grid-master/detail-form").
-     A face shows the persona's card, an id the hypothesis, an entry its
-     fields — and the canvas it names, moved in (one element, never a copy)
-     and put back when the panel closes. Wide: under the canvas. A phone:
-     right under the block that was tapped. */
+     A small browser: a face shows the persona's card, an id the hypothesis,
+     an entry its fields, a related row its fields — and, under each, what
+     relates to it; every chip in it opens the next view, ← goes back. An
+     entry's canvas: is moved in (one element, never a copy) and put back
+     when the view changes. Wide: under the canvas; a phone: under the block
+     that was tapped. */
   function restoreMoved(box) {
     var m = box._lcMoved;
     if (m && m.ph.parentNode) m.ph.parentNode.replaceChild(m.el, m.ph);
     box._lcMoved = null;
   }
+  function panelEl(box) {
+    return box.querySelector(":scope > .lc-bmc-detail, :scope > .lc-bmc-grid > .lc-bmc-detail");
+  }
   function closeDetail(box) {
-    var d = box.querySelector(":scope > .lc-bmc-detail, :scope > .lc-bmc-grid > .lc-bmc-detail");
+    var d = panelEl(box);
     restoreMoved(box);
     box.querySelectorAll(".lc-bmc-sel").forEach(function (e) { e.classList.remove("lc-bmc-sel"); });
     if (d) { d.hidden = true; d.innerHTML = ""; box.appendChild(d); }
+    box._lcStack = [];
     box.removeAttribute("data-detail");
   }
-  function showDetail(box, kind, key, title, html, from, canvasId) {
-    if (box.getAttribute("data-detail") === kind + ":" + key) { closeDetail(box); return; }
-    closeDetail(box);
-    var d = box.querySelector(".lc-bmc-detail");
-    if (!d) return;
-    d.innerHTML = "<div class='lc-bmc-dhead'><span>" + title + "</span><button type='button' class='lc-bmc-close' aria-label='Close'>✕</button></div>" +
-      "<div class='lc-bmc-dbody'>" + html + "</div>";
-    var blk = from.closest(".lc-bmc-block");
-    if (box.clientWidth < 720 && blk) {
-      d.style.order = getComputedStyle(blk).order;
-      blk.parentNode.insertBefore(d, blk.nextSibling);
-    } else { d.style.order = ""; box.appendChild(d); }
-    if (canvasId) {
-      var other = document.getElementById(canvasId);
+  function viewOf(box, v) {
+    var o = box._lcOpts || {};
+    if (v.kind === "person") {
+      var row = findRow(rowsOf(o.personas), "name", v.key);
+      return { title: "👤 " + esc(v.key),
+               html: (row && window.lcPersonaHtml ? "<div class='lc-persona'>" + window.lcPersonaHtml(row) + "</div>" : "<p>No persona named " + esc(v.key) + ".</p>") +
+                     relatedHtml(box, v.key) };
+    }
+    if (v.kind === "hyp") {
+      var h = findRow(rowsOf(o.hypotheses), "id", v.key);
+      return { title: esc((h && h.status ? h.status + " " : "❔ ") + v.key),
+               html: (h ? fieldsHtml(box, h, ["id"]) : "<p>No hypothesis named " + esc(v.key) + ".</p>") + relatedHtml(box, v.key, true) };
+    }
+    if (v.kind === "row") {
+      var at = v.key.split(":"), r = rowsOf(at[0])[+at[1]];
+      return { title: esc(r ? relLabel(r) : v.key), html: r ? fieldsHtml(box, r, []) : "" };
+    }
+    var it = v.key.split(":"), item = ((box._lcItems || {})[it[0]] || [])[+it[1]];
+    if (item == null) return { title: "", html: "" };
+    if (typeof item !== "object") {
+      /* a plain entry: its block's name, its text with faces and ids alive */
+      var plain = String(item).replace(/\{([A-Za-z][\w-]*)\}/g, "$1").replace(/(^|[\s(])@/g, "$1");
+      return { title: esc(pretty(it[0])), html: "<p class='lc-bmc-plain'>" + chips(box, plain) + "</p>" };
+    }
+    var nested = item.canvas && document.getElementById(item.canvas) && !document.getElementById(item.canvas).contains(box)
+      ? "<div class='lc-bmc-nested-note'>📐 its own canvas</div>" : "";
+    return { title: esc(labelOf(item)), html: fieldsHtml(box, item, ["name", "text", "canvas"]) + nested, canvas: item.canvas || "" };
+  }
+  function paintView(box) {
+    var d = panelEl(box), st = box._lcStack || [];
+    if (!d || !st.length) return;
+    restoreMoved(box);
+    var v = st[st.length - 1], w = viewOf(box, v);
+    d.innerHTML = "<div class='lc-bmc-dhead'>" + (st.length > 1 ? "<button type='button' class='lc-bmc-back' aria-label='Back'>←</button>" : "") +
+      "<span class='lc-bmc-dtitle'>" + w.title + "</span><button type='button' class='lc-bmc-close' aria-label='Close'>✕</button></div>" +
+      "<div class='lc-bmc-dbody'>" + w.html + "</div>";
+    if (w.canvas) {
+      var other = document.getElementById(w.canvas);
       if (other && other !== box && !other.contains(box)) {
-        var ph = document.createComment("lc-bmc " + canvasId);
+        var ph = document.createComment("lc-bmc " + w.canvas);
         other.parentNode.replaceChild(ph, other);
         d.querySelector(".lc-bmc-dbody").appendChild(other);
         box._lcMoved = { el: other, ph: ph };
       }
     }
-    from.classList.add("lc-bmc-sel");
+    box.setAttribute("data-detail", v.kind + ":" + v.key);
     d.hidden = false;
-    box.setAttribute("data-detail", kind + ":" + key);
+  }
+  function showDetail(box, kind, key, from) {
+    if (box.getAttribute("data-detail") === kind + ":" + key && (box._lcStack || []).length === 1) { closeDetail(box); return; }
+    closeDetail(box);
+    var d = panelEl(box);
+    if (!d) return;
+    var blk = from.closest(".lc-bmc-block");
+    if (box.clientWidth < 720 && blk) {
+      d.style.order = getComputedStyle(blk).order;
+      blk.parentNode.insertBefore(d, blk.nextSibling);
+    } else { d.style.order = ""; box.appendChild(d); }
+    from.classList.add("lc-bmc-sel");
+    box._lcStack = [{ kind: kind, key: key }];
+    paintView(box);
     d.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function pushView(box, kind, key) {
+    box._lcStack = (box._lcStack || []).concat([{ kind: kind, key: key }]);
+    paintView(box);
   }
 
   function locHtml(area) {
@@ -354,52 +496,35 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
   function onTap(box, ev) {
     /* a canvas embedded in this one's panel answers its own taps */
     if (!ev.target.closest || ev.target.closest(".lc-bmc") !== box) return;
-    var go = ev.target.closest && ev.target.closest("[data-go]");
+    var t = ev.target;
+    var go = t.closest("[data-go]");
     if (go) {
-      var t = box.querySelector(".lc-bmc-block[data-block='" + go.getAttribute("data-go") + "']");
-      if (t) {
-        t.scrollIntoView({ behavior: "smooth", block: "start" });
-        t.classList.remove("lc-bmc-flash"); void t.offsetWidth; t.classList.add("lc-bmc-flash");
+      var g = box.querySelector(".lc-bmc-block[data-block='" + go.getAttribute("data-go") + "']");
+      if (g) {
+        g.scrollIntoView({ behavior: "smooth", block: "start" });
+        g.classList.remove("lc-bmc-flash"); void g.offsetWidth; g.classList.add("lc-bmc-flash");
       }
       return;
     }
-    if (ev.target.closest && ev.target.closest(".lc-bmc-close")) { closeDetail(box); return; }
-    if (ev.target.closest && ev.target.closest(".lc-bmc-detail")) return;   /* inside the panel: its own content */
-    var opts = box._lcOpts || {};
-    var p = ev.target.closest && ev.target.closest("[data-person]");
-    if (p) {
-      var name = p.getAttribute("data-person");
-      var row = findRow(rowsOf(opts.personas), "name", name);
-      var card = row && window.lcPersonaHtml ? "<div class='lc-persona'>" + window.lcPersonaHtml(row) + "</div>"
-                                             : "<p>" + esc(p.getAttribute("title")) + "</p>";
-      showDetail(box, "person", name, "👤 " + esc(name), card, p);
-      return;
-    }
-    var h = ev.target.closest && ev.target.closest(".lc-bmc-h");
-    if (h) {
-      var hid = h.getAttribute("data-h");
-      var hrow = findRow(rowsOf(opts.hypotheses), "id", hid);
-      showDetail(box, "hyp", hid, esc((hrow && hrow.status ? hrow.status + " " : "❔ ") + hid),
-                 hrow ? fieldsHtml(hrow, ["id"]) : "<p>No hypothesis named " + esc(hid) + ".</p>", h);
-      return;
-    }
-    var li = ev.target.closest && ev.target.closest("[data-item]");
-    if (li) {
-      var at = li.getAttribute("data-item").split(":");
-      var it = ((box._lcItems || {})[at[0]] || [])[+at[1]];
-      if (!it) return;
-      var nested = it.canvas && document.getElementById(it.canvas) && !document.getElementById(it.canvas).contains(box)
-        ? "<div class='lc-bmc-nested-note'>📐 its own canvas</div>" : "";
-      showDetail(box, "item", li.getAttribute("data-item"), esc(labelOf(it)),
-                 fieldsHtml(it, ["name", "text", "canvas", "cites"]) + nested, li, it.canvas || "");
-    }
+    if (t.closest(".lc-bmc-close")) { closeDetail(box); return; }
+    var inPanel = !!t.closest(".lc-bmc-detail");
+    if (inPanel && t.closest(".lc-bmc-back")) { box._lcStack.pop(); paintView(box); return; }
+    var p = t.closest("[data-person]"), h = t.closest(".lc-bmc-h"), row = t.closest("[data-row]"),
+        gt = t.closest("[data-goto]"), li = t.closest("[data-item]");
+    var kind = p ? "person" : h ? "hyp" : row ? "row" : (gt || li) ? "item" : "";
+    if (!kind) return;
+    var key = p ? p.getAttribute("data-person") : h ? h.getAttribute("data-h") : row ? row.getAttribute("data-row")
+            : (gt || li).getAttribute(gt ? "data-goto" : "data-item");
+    if (inPanel) pushView(box, kind, key);
+    else showDetail(box, kind, key, p || h || li);
   }
 
   function upgrade(el) {
     if (el.dataset.lcUpgraded) return;
     el.dataset.lcUpgraded = "1";
     var raw = (el.querySelector("code") || {}).textContent || "";
-    var opts = { personas: el.getAttribute("personas") || "", hypotheses: el.getAttribute("hypotheses") || "" };
+    var opts = { personas: el.getAttribute("personas") || "", hypotheses: el.getAttribute("hypotheses") || "",
+                 related: (el.getAttribute("related") || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean) };
     var parse = window.lcParseDataText ? window.lcParseDataText(raw, "yaml") : Promise.resolve(window.jsyaml ? window.jsyaml.load(raw) : null);
     Promise.resolve(parse).then(function (data) {
       data = (data && typeof data === "object") ? data : {};
@@ -410,6 +535,7 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
       box.setAttribute("data-lc-id", id);
       if (opts.personas) box.setAttribute("personas", opts.personas);
       if (opts.hypotheses) box.setAttribute("hypotheses", opts.hypotheses);
+      if (opts.related.length) box.setAttribute("related", opts.related.join(", "));
       box._lcOpts = opts;
       el.parentNode.replaceChild(box, el);
       var paint = function () { if (box.getAttribute("data-detail")) return; render(box, data, opts); };
