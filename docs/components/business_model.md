@@ -24,8 +24,19 @@ designed_by: The build team
 date: 2026-11-29
 version: 1
 key_partners:
-  - Vets who check each dog
-  - Local pet shops
+  - name: Riverside Vets
+    role: health checks
+    contribution: checks every dog before it is listed
+    importance: high
+    relationship: service agreement
+    status: established
+    canvas: vet_canvas
+  - name: Local pet shops
+    role: reach
+    contribution: flyers at the till
+    importance: low
+    relationship: informal
+    status: prospective
 key_activities:
   - Matching families and dogs
   - Planning visits
@@ -51,6 +62,31 @@ revenue_streams:
 ```
 {: .business_model #shelter_canvas personas="shelter_people" hypotheses="shelter_bets" }
 
+Tap anything that leads further — a face, a coloured id, an entry with a
+›. The canvas is the master, the **panel under it** the detail: a face
+shows the persona's card, an id the hypothesis, an entry all its fields.
+An entry that names another canvas (`canvas: vet_canvas`) brings that
+canvas into the panel — the very same one, moved, and put back when the
+panel closes (✕, or a second tap).
+
+```yaml
+title: Riverside Vets — their side of the deal
+designed_for: Riverside Vets
+key_partners:
+  - Riverside Shelter
+key_activities:
+  - A health check per dog
+value_propositions:
+  - Families who come back for every vaccine
+customer_segments:
+  - "@Maria shelters that list checked dogs"
+revenue_streams:
+  - A fixed fee per check
+cost_structure:
+  - The vet's time
+```
+{: .business_model #vet_canvas personas="shelter_people" }
+
 **On a phone held upright** the nine blocks cannot share a row. The canvas
 then shows a **map of itself** on top — tap a block to go to it — and the
 blocks follow one under the other, in the order a canvas is told: segments,
@@ -66,6 +102,7 @@ phone and the whole canvas comes back.
 | `personas="id"` | the dataset whose rows a `@Name` points at — `name`, `photo`, `role` |
 | `hypotheses="id"` | the dataset whose rows a `{H1}` points at — `id`, `status`, `claim` |
 | `title`, `designed_for`, `designed_by`, `date`, `version` (fields) | the header, as on the paper canvas |
+| an entry as an object | `name` (or `text`) is the line; `status: prospective` or `established` shows as a tag, never one drawn like the other; `role` follows the name; `cites: "{H1}"` adds hypothesis chips; every other field (`contribution`, `importance`, `relationship`…) waits in the panel; `canvas: <id>` embeds that canvas in the panel |
 | `key_partners`, `key_activities`, `key_resources`, `value_propositions`, `customer_relationships`, `channels`, `customer_segments`, `cost_structure`, `revenue_streams` (fields) | one line or a list each; an empty block says so |
 
 Both datasets are files beside this page (`shelter_people.yml`,
@@ -73,6 +110,12 @@ Both datasets are files beside this page (`shelter_people.yml`,
 page, an evidence page and every canvas read the same rows — one truth.
 On a shared copy of a private page, the files travel with it and are read
 from beside it.
+
+Every partner says what it brings: a Key Partner is someone who
+contributes an essential resource, activity or capability; a customer
+segment is who buys or receives the value; a channel is how the value
+reaches them. One organisation may play several roles — each one written
+where it belongs, with its contribution explicit.
 
 A name or an id nobody answers to shows as ❔ and is counted in
 `missing`: a proof asserts there are none.

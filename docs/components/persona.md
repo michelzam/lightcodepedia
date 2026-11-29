@@ -32,6 +32,8 @@ feels:
 | `source="form_id"` | that form becomes this card's **editor**: every keystroke re-renders the card, and the x-ray pipes the wire |
 | `save="file.yaml"` | the two-repo contract (same as the datagrid's): the fence is the seed, the learner's 💾 keeps THEIR card in their bench and it wins on the next visit — from any page naming the same file |
 | `photo` (field) | image URL for the portrait slot; empty shows a placeholder |
+| `age`, `passion` (fields) | who they are beyond the job, under the role — only when given |
+| `source="list_id" pick="Name"` | the source is a **list** of personas (a dataset, often a file every page reads) and the card shows its row named `Name` — one truth for every page that shows that person |
 
 The card registers its data under its id, so cells, agents, proofs and
 the x-ray see it like any dataset. The photo slot is deliberately a plain

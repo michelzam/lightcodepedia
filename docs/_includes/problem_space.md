@@ -344,7 +344,15 @@ Auto-included by docs/_layouts/default.html.
       : "<div class='lc-persona-photo lc-persona-photo-empty'>👤</div>";
     var h = "<div class='lc-persona-head'>" + photo +
       "<div><div class='lc-persona-name'>" + escapeHtml(p.name || "Unnamed") + "</div>" +
-      "<div class='lc-persona-role'>" + escapeHtml(p.role || "") + "</div></div></div>";
+      "<div class='lc-persona-role'>" + escapeHtml(p.role || "") + "</div>" +
+      /* age and passion: who they are beyond the job (Michel, 2026-11-29:
+         "add hypothetical personal data as age, passion") — only when given */
+      ((p.age != null && p.age !== "") || p.passion
+        ? "<div class='lc-persona-role lc-persona-life'>" +
+          [p.age != null && p.age !== "" ? escapeHtml(String(p.age)) : "", p.passion ? "❤️ " + escapeHtml(String(p.passion)) : ""]
+            .filter(Boolean).join(" · ") + "</div>"
+        : "") +
+      "</div></div>";
     var b = "<div class='lc-persona-body'>";
     if (p.goal) b += "<div class='lc-persona-row'>🎯 <b>Goal</b> — " + escapeHtml(p.goal) + "</div>";
     asList(p.frustrations).forEach(function (f) {
@@ -364,12 +372,24 @@ Auto-included by docs/_layouts/default.html.
     }
     return h + b + g;
   }
+  window.lcPersonaHtml = function (p) { return personaHtml(p || {}); };
   function upgradePersona(el) {
     if (el.dataset.lcUpgraded) return;
     el.dataset.lcUpgraded = "1";
     var raw = (el.querySelector("code") || {}).textContent || "";
     var srcId = el.getAttribute("source") || "";
     var save = el.getAttribute("save") || "";
+    /* pick="Betty": the source is a LIST of personas (a dataset, often a
+       file every page reads) and the card is its row named Betty — one
+       truth for the customers page, the canvas and the pitch (Michel,
+       2026-11-29) */
+    var pick = el.getAttribute("pick") || "";
+    var choose = function (d) {
+      if (!pick || !Array.isArray(d)) return d;
+      var want = pick.toLowerCase();
+      for (var i = 0; i < d.length; i++) if (d[i] && String(d[i].name || "").toLowerCase() === want) return d[i];
+      return { name: pick, role: "(no persona named " + pick + " in #" + srcId + ")" };
+    };
     parseData(raw, "yaml").then(function (seed) {
       var data = seed || {};
       var card = document.createElement("div");
@@ -393,7 +413,7 @@ Auto-included by docs/_layouts/default.html.
       wireDoc(card, {
         srcId: srcId, save: save, render: render,
         getData: function () { return data; },
-        setData: function (d) { data = d; }
+        setData: function (d) { data = choose(d); }
       });
     }).catch(function (e) { fail(el, "lc-persona", e); });
   }

@@ -81,8 +81,27 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
 .lc-bmc-p { display: inline-flex; align-items: center; gap: 4px; text-indent: 0; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .lc-bmc-p img, .lc-bmc-p .lc-bmc-face { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: #eef2f7;
   display: inline-flex; align-items: center; justify-content: center; font-size: 0.8em; }
-.lc-bmc-tip { display: block; font-size: 0.78em; color: #374151; background: #fffbeb; border-left: 3px solid #f59e0b;
-  padding: 3px 6px; margin: 3px 0 0; text-indent: 0; }
+.lc-bmc-p { vertical-align: middle; }
+.lc-bmc-p span:last-child, .lc-bmc-p { line-height: 22px; }
+.lc-bmc-obj { cursor: pointer; border-radius: 4px; }
+.lc-bmc-obj:hover, .lc-bmc-p:hover, .lc-bmc-h:hover { background: #f3f4f6; }
+.lc-bmc-sel { background: #fef3c7 !important; outline: 2px solid #f59e0b; outline-offset: 1px; }
+.lc-bmc-role { color: #6b7280; }
+.lc-bmc-tag { display: inline-block; text-indent: 0; font-size: 0.74em; white-space: nowrap; padding: 0 5px; border-radius: 9px;
+  border: 1px dashed #9ca3af; color: #4b5563; }
+.lc-bmc-tag[data-st="established"] { border-style: solid; border-color: #111827; color: #111827; }
+.lc-bmc-more { color: #9ca3af; }
+.lc-bmc-detail { background: var(--bm-paper); border: 3px solid var(--bm-ink); border-top-width: 0; padding: 10px 12px 12px; }
+.lc-bmc-detail[hidden] { display: none; }
+.lc-bmc-dhead { display: flex; align-items: center; justify-content: space-between; font-weight: 600; margin-bottom: 8px; }
+.lc-bmc-close { all: unset; cursor: pointer; padding: 2px 8px; border-radius: 6px; color: #4b5563; }
+.lc-bmc-close:hover, .lc-bmc-close:focus-visible { background: #f3f4f6; }
+.lc-bmc-fields { border-collapse: collapse; font-size: 0.86em; margin: 0 0 8px; }
+.lc-bmc-fields th { text-align: left; color: #4b5563; font-weight: 500; padding: 3px 12px 3px 0; vertical-align: top; white-space: nowrap; }
+.lc-bmc-fields td { padding: 3px 0; }
+.lc-bmc-nested-note { font-size: 0.8em; color: #4b5563; margin: 4px 0; }
+.lc-bmc-dbody .lc-persona { margin: 0; max-width: 560px; }
+.lc-bmc-dbody .lc-bmc { margin: 6px 0 0; }
 .lc-bmc-map, .lc-bmc-turn { display: none; }
 
 /* A PHONE HELD UPRIGHT. Nine columns of a 10-wide grid squeeze every word
@@ -129,6 +148,7 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
   .lc-bmc-loc span { background: #fff; }
   .lc-bmc-loc span.on { background: var(--bm-ink); }
   .lc-bmc-block li { font-size: 0.92em; }
+  .lc-bmc-detail { border-top-width: 3px; }
 }
 .lc-bmc-flash { animation: lc-bmc-flash 1.2s ease-out; }
 @keyframes lc-bmc-flash { from { box-shadow: inset 0 0 0 3px #f59e0b; } to { box-shadow: inset 0 0 0 3px transparent; } }
@@ -222,6 +242,80 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
     return h;
   }
 
+  /* AN ITEM MAY BE AN OBJECT (Michel, 2026-11-29: "each Key Partner
+     specifies its contribution, strategic importance, relationship type,
+     and status"). Its name (or text) is the line; status shows as a tag —
+     prospective is never drawn like established; every other field waits
+     in the detail panel; canvas: names another canvas, embedded there. */
+  function labelOf(v) { return String(v.name || v.text || ""); }
+  var STATUS = { prospective: "◌ prospective", established: "● established" };
+  function liHtml(v, i, key, ctx) {
+    if (!v || typeof v !== "object") return "<li>" + itemHtml(v, ctx) + "</li>";
+    var st = String(v.status || "").toLowerCase();
+    var tag = st ? "<span class='lc-bmc-tag' data-st='" + esc(st) + "'>" + esc(STATUS[st] || st) + "</span>" : "";
+    var cites = v.cites ? " " + itemHtml(String(v.cites), ctx) : "";
+    var more = (v.canvas ? " <span class='lc-bmc-more' aria-hidden='true'>📐</span>" : "") + " <span class='lc-bmc-more' aria-hidden='true'>›</span>";
+    return "<li class='lc-bmc-obj' role='button' tabindex='0' data-item='" + key + ":" + i + "'>" +
+      itemHtml(labelOf(v), ctx) + (v.role ? " <span class='lc-bmc-role'>— " + esc(v.role) + "</span>" : "") +
+      " " + tag + cites + more + "</li>";
+  }
+  function pretty(k) { k = String(k).replace(/_/g, " "); return k.charAt(0).toUpperCase() + k.slice(1); }
+  function fieldsHtml(o, skip) {
+    var rows = Object.keys(o).filter(function (k) { return skip.indexOf(k) < 0 && o[k] != null && o[k] !== ""; });
+    if (!rows.length) return "";
+    return "<table class='lc-bmc-fields'>" + rows.map(function (k) {
+      var v = o[k];
+      if (k === "status" && STATUS[String(v).toLowerCase()]) v = STATUS[String(v).toLowerCase()];
+      return "<tr><th>" + esc(pretty(k)) + "</th><td>" + esc(Array.isArray(v) ? v.join(" · ") : fmt(v)) + "</td></tr>";
+    }).join("") + "</table>";
+  }
+
+  /* THE DETAIL PANEL — the canvas as a master, the panel as its detail
+     (Michel, 2026-11-29: "embed in the current component lower panel the
+     selected/clicked/tapped personae … a bit like grid-master/detail-form").
+     A face shows the persona's card, an id the hypothesis, an entry its
+     fields — and the canvas it names, moved in (one element, never a copy)
+     and put back when the panel closes. Wide: under the canvas. A phone:
+     right under the block that was tapped. */
+  function restoreMoved(box) {
+    var m = box._lcMoved;
+    if (m && m.ph.parentNode) m.ph.parentNode.replaceChild(m.el, m.ph);
+    box._lcMoved = null;
+  }
+  function closeDetail(box) {
+    var d = box.querySelector(":scope > .lc-bmc-detail, :scope > .lc-bmc-grid > .lc-bmc-detail");
+    restoreMoved(box);
+    box.querySelectorAll(".lc-bmc-sel").forEach(function (e) { e.classList.remove("lc-bmc-sel"); });
+    if (d) { d.hidden = true; d.innerHTML = ""; box.appendChild(d); }
+    box.removeAttribute("data-detail");
+  }
+  function showDetail(box, kind, key, title, html, from, canvasId) {
+    if (box.getAttribute("data-detail") === kind + ":" + key) { closeDetail(box); return; }
+    closeDetail(box);
+    var d = box.querySelector(".lc-bmc-detail");
+    if (!d) return;
+    d.innerHTML = "<div class='lc-bmc-dhead'><span>" + title + "</span><button type='button' class='lc-bmc-close' aria-label='Close'>✕</button></div>" +
+      "<div class='lc-bmc-dbody'>" + html + "</div>";
+    var blk = from.closest(".lc-bmc-block");
+    if (box.clientWidth < 720 && blk) {
+      d.style.order = getComputedStyle(blk).order;
+      blk.parentNode.insertBefore(d, blk.nextSibling);
+    } else { d.style.order = ""; box.appendChild(d); }
+    if (canvasId) {
+      var other = document.getElementById(canvasId);
+      if (other && other !== box && !other.contains(box)) {
+        var ph = document.createComment("lc-bmc " + canvasId);
+        other.parentNode.replaceChild(ph, other);
+        d.querySelector(".lc-bmc-dbody").appendChild(other);
+        box._lcMoved = { el: other, ph: ph };
+      }
+    }
+    from.classList.add("lc-bmc-sel");
+    d.hidden = false;
+    box.setAttribute("data-detail", kind + ":" + key);
+    d.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
   function locHtml(area) {
     return "<span class='lc-bmc-loc' aria-hidden='true'>" + AREAS.map(function (a) {
       return "<span style='grid-area:" + a + "'" + (a === area ? " class='on'" : "") + "></span>";
@@ -240,15 +334,17 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
     var map = "<div class='lc-bmc-map' role='navigation' aria-label='The canvas, block by block'>" + BLOCKS.map(function (b) {
       return "<button type='button' style='grid-area:" + b[2] + "' data-go='" + b[0] + "' aria-label='" + b[3] + " · " + b[1] + "'><b>" + b[3] + "</b>" + ICONS[b[0]] + "</button>";
     }).join("") + "</div><div class='lc-bmc-turn'>Tap a number to go to its block · turn the phone for the whole canvas ↻</div>";
+    box._lcItems = {};
     var grid = "<div class='lc-bmc-grid'>" + BLOCKS.map(function (b) {
-      var items = asList(data[b[0]]).filter(function (v) { return String(v == null ? "" : v).trim(); });
+      var items = asList(data[b[0]]).filter(function (v) { return v && typeof v === "object" ? labelOf(v) : String(v == null ? "" : v).trim(); });
+      box._lcItems[b[0]] = items;
       return "<section class='lc-bmc-block' data-block='" + b[0] + "' id='" + esc(id + "_" + b[0]) + "'>" +
         "<div class='lc-bmc-bhead'><span class='lc-bmc-num'>" + b[3] + "</span><span class='lc-bmc-bname'>" + b[1] + "</span>" +
         locHtml(b[2]) + "<span class='lc-bmc-icon'>" + ICONS[b[0]] + "</span></div>" +
-        (items.length ? "<ul>" + items.map(function (v) { return "<li>" + itemHtml(v, ctx) + "</li>"; }).join("") + "</ul>"
+        (items.length ? "<ul>" + items.map(function (v, i) { return liHtml(v, i, b[0], ctx); }).join("") + "</ul>"
                       : "<div class='lc-bmc-empty'>nothing yet</div>") + "</section>";
     }).join("") + "</div>";
-    box.innerHTML = head + map + grid;
+    box.innerHTML = head + map + grid + "<div class='lc-bmc-detail' hidden></div>";
     box.setAttribute("data-missing", ctx.missing.join(","));
     box.setAttribute("data-cites", ctx.cites.join(","));
     box.setAttribute("data-people", ctx.people_cited.join(","));
@@ -256,6 +352,8 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
   }
 
   function onTap(box, ev) {
+    /* a canvas embedded in this one's panel answers its own taps */
+    if (!ev.target.closest || ev.target.closest(".lc-bmc") !== box) return;
     var go = ev.target.closest && ev.target.closest("[data-go]");
     if (go) {
       var t = box.querySelector(".lc-bmc-block[data-block='" + go.getAttribute("data-go") + "']");
@@ -265,33 +363,36 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
       }
       return;
     }
+    if (ev.target.closest && ev.target.closest(".lc-bmc-close")) { closeDetail(box); return; }
+    if (ev.target.closest && ev.target.closest(".lc-bmc-detail")) return;   /* inside the panel: its own content */
+    var opts = box._lcOpts || {};
     var p = ev.target.closest && ev.target.closest("[data-person]");
     if (p) {
-      var card = document.querySelector("[data-lc-id='" + p.getAttribute("data-person").toLowerCase() + "']");
-      if (card) {
-        var fold = card.closest && card.closest("details");
-        if (fold && !fold.open) fold.open = true;
-        card.scrollIntoView({ behavior: "smooth", block: "center" });
-        return;
-      }
-      tipFor(p, "@" + p.getAttribute("data-person"));   /* the card lives on another page: say who it is */
+      var name = p.getAttribute("data-person");
+      var row = findRow(rowsOf(opts.personas), "name", name);
+      var card = row && window.lcPersonaHtml ? "<div class='lc-persona'>" + window.lcPersonaHtml(row) + "</div>"
+                                             : "<p>" + esc(p.getAttribute("title")) + "</p>";
+      showDetail(box, "person", name, "👤 " + esc(name), card, p);
       return;
     }
     var h = ev.target.closest && ev.target.closest(".lc-bmc-h");
-    if (h) tipFor(h, h.getAttribute("data-h"));
-  }
-  /* a tap shows the chip's whole text under its line; a second tap folds it —
-     a phone has no hover */
-  function tipFor(chip, key) {
-    var li = chip.closest("li");
-    if (!li) return;
-    var tip = li.querySelector(".lc-bmc-tip[data-for='" + key + "']");
-    if (tip) { tip.remove(); return; }
-    tip = document.createElement("span");
-    tip.className = "lc-bmc-tip";
-    tip.setAttribute("data-for", key);
-    tip.textContent = chip.getAttribute("title");
-    li.appendChild(tip);
+    if (h) {
+      var hid = h.getAttribute("data-h");
+      var hrow = findRow(rowsOf(opts.hypotheses), "id", hid);
+      showDetail(box, "hyp", hid, esc((hrow && hrow.status ? hrow.status + " " : "❔ ") + hid),
+                 hrow ? fieldsHtml(hrow, ["id"]) : "<p>No hypothesis named " + esc(hid) + ".</p>", h);
+      return;
+    }
+    var li = ev.target.closest && ev.target.closest("[data-item]");
+    if (li) {
+      var at = li.getAttribute("data-item").split(":");
+      var it = ((box._lcItems || {})[at[0]] || [])[+at[1]];
+      if (!it) return;
+      var nested = it.canvas && document.getElementById(it.canvas) && !document.getElementById(it.canvas).contains(box)
+        ? "<div class='lc-bmc-nested-note'>📐 its own canvas</div>" : "";
+      showDetail(box, "item", li.getAttribute("data-item"), esc(labelOf(it)),
+                 fieldsHtml(it, ["name", "text", "canvas", "cites"]) + nested, li, it.canvas || "");
+    }
   }
 
   function upgrade(el) {
@@ -309,13 +410,14 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
       box.setAttribute("data-lc-id", id);
       if (opts.personas) box.setAttribute("personas", opts.personas);
       if (opts.hypotheses) box.setAttribute("hypotheses", opts.hypotheses);
+      box._lcOpts = opts;
       el.parentNode.replaceChild(box, el);
-      var paint = function () { render(box, data, opts); };
+      var paint = function () { if (box.getAttribute("data-detail")) return; render(box, data, opts); };
       paint._lcEl = box;
       paint();
       if (window.lcSetDataset) window.lcSetDataset(id, data);
       box.addEventListener("click", function (ev) { onTap(box, ev); });
-      box.addEventListener("keydown", function (ev) { if (ev.key === "Enter") onTap(box, ev); });
+      box.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); onTap(box, ev); } });
       /* the datasets it reads may land after it (a file fetched, a page's
          fence upgraded later): repaint when either says it changed */
       var L = window.lcDatasetListeners = window.lcDatasetListeners || {};

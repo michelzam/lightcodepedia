@@ -44,3 +44,36 @@ Feature: Business model — the canvas in its canonical layout, readable on a ph
     When I navigate to "/components/business_model"
     And I wait for the page to be interactive
     Then the canvas "shelter_canvas" finds every persona and hypothesis it names
+
+  Scenario: The canvas is the master, the panel under it the detail
+    Michel, 2026-11-29: "embed in the current component lower panel the selected/clicked/tapped
+    personae (a bit like grid-master/detail-form) … customer segment - persona, master
+    canvas/key-partner -> detail canvas".
+    Given I have a clean browser page
+    When I navigate to "/components/business_model"
+    And I wait for the page to be interactive
+    When I tap the face "Maria" on "shelter_canvas"
+    Then the panel of "shelter_canvas" shows the persona card "Maria"
+    And the panel of "shelter_canvas" sits under the canvas
+    When I tap the entry "Riverside Vets" on "shelter_canvas"
+    Then the panel of "shelter_canvas" reads "checks every dog before it is listed"
+    And the panel of "shelter_canvas" holds the canvas "vet_canvas"
+    When I close the panel of "shelter_canvas"
+    Then the canvas "vet_canvas" is back in its own place
+    And the entry "Riverside Vets" on "shelter_canvas" is tagged "established"
+    And the entry "Local pet shops" on "shelter_canvas" is tagged "prospective"
+
+  Scenario: On a phone, the detail opens right under the block that was tapped
+    Given I have a clean browser page
+    And the screen is a phone held upright
+    When I navigate to "/components/business_model"
+    And I wait for the page to be interactive
+    When I tap the face "Maria" on "shelter_canvas"
+    Then the panel of "shelter_canvas" comes right after the block "customer_segments"
+
+  Scenario: A face and the words after it sit on one line
+    Michel, 2026-11-29, a screenshot: "betty" and "bootcamps" is not aligned.
+    Given I have a clean browser page
+    When I navigate to "/components/business_model"
+    And I wait for the page to be interactive
+    Then the face "Maria" on "shelter_canvas" lines up with the words after it
