@@ -385,7 +385,8 @@ missing page or id says so in one line instead of a card.
 |---|---|---|---|
 | `.feature` | `status="…"` | `passing` · `failing` · `pending` · `wanted` | Border colour and badge; updated live after a run. `wanted` is the problem space's word: steps written, none implemented — dashed border, no ▶; the solution brings the bodies later |
 | `.feature` | `tags="app"` | | The app's own feature, as opposed to a lesson's check: an impact map lists these, never the checks |
-| `.feature` | `tags="…"` | comma-separated | Chips in the card header |
+| `.feature` | `tags="…"` | comma-separated | Chips in the card header, and beside the page's title |
+| `.feature` | `tags="confidential"` | | That title chip is drawn in ink, not grey: a page that must not travel says so (a hidden proof can carry it, e.g. "no contact details on this page") |
 | `.feature` | `#<id>` | Python-compatible id | Makes the card reachable as `self.page.<id>` in any step |
 | `.feature` | `src="page.md#proof_id"` | relative path + id | Embeds that page's proof (course pages): its steps, run against this page's blocks |
 | `.feature` | `saves="a, b"` | block ids | Data a step reads *indirectly* that a green still stands on — the direct case needs nothing |
