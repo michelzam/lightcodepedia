@@ -415,6 +415,24 @@ Auto-included by docs/_layouts/default.html.
         getData: function () { return data; },
         setData: function (d) { data = choose(d); }
       });
+      /* master="grid": the card follows the row picked in a list of personas,
+         like a detail form or a chart does (Michel, 2026-11-29: "select the
+         persona he's talking about and display it in a panel below …
+         master-detail, rather than accordions") */
+      var master = el.getAttribute("master") || "";
+      if (master) {
+        card.setAttribute("data-master", master);
+        if (!Object.keys(data).length || !data.name) {
+          data = { name: "Pick a persona above", role: "tap a row — the card follows" };
+          render();
+        }
+        if (window.lcMasterDetail)
+          window.lcMasterDetail.subscribe(master, function (row) {
+            if (!row) return;
+            data = row;
+            render();
+          });
+      }
     }).catch(function (e) { fail(el, "lc-persona", e); });
   }
 

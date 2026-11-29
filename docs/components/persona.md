@@ -33,6 +33,7 @@ feels:
 | `save="file.yaml"` | the two-repo contract (same as the datagrid's): the fence is the seed, the learner's 💾 keeps THEIR card in their bench and it wins on the next visit — from any page naming the same file |
 | `photo` (field) | image URL for the portrait slot; empty shows a placeholder |
 | `age`, `passion` (fields) | who they are beyond the job, under the role — only when given |
+| `master="grid_id"` | the card follows the row picked in that list of personas — master and detail, one card for many people; a guide can pick the row (`do: select`) |
 | `source="list_id" pick="Name"` | the source is a **list** of personas (a dataset, often a file every page reads) and the card shows its row named `Name` — one truth for every page that shows that person |
 
 The card registers its data under its id, so cells, agents, proofs and
@@ -59,6 +60,26 @@ there is something to type in.
 role: (waiting for the editor)
 ```
 {: .persona #sam source="sam_src" save="persona_demo.yaml" }
+
+## One card for many people: master and detail
+
+A list of personas, one card under it: the card shows the row picked
+(`master="grid_id"`). A guide can pick the row while it speaks
+(`do: select`).
+
+```yaml
+- name: Maria
+  role: Shelter coordinator
+  goal: Every dog goes to a family that met it first
+- name: Sam
+  role: Volunteer
+  goal: Answer families without guessing
+```
+{: .datagrid #shelter_team }
+
+```yaml
+```
+{: .persona #team_card master="shelter_team" }
 
 ## Read-only: the recap card
 

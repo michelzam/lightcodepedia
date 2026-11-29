@@ -368,3 +368,12 @@ def step_pitch_plain(context, cid):
     weights = _card(context, "pitch", cid).evaluate(
         "c => [...c.querySelectorAll('.lc-pitch-val')].map(e => parseInt(getComputedStyle(e).fontWeight, 10))")
     assert weights and all(w < 600 for w in weights), weights
+
+
+@when('the guide picks "{name}" in the grid "{gid}"')
+def step_guide_picks(context, name, gid):
+    context.page.wait_for_function("""g => { const e = document.querySelector('[data-lc-id="' + g + '"]') || document.getElementById(g);
+      return !!(e && e.querySelector('.ag-row, tbody tr')); }""", arg=gid, timeout=20_000)
+    ok = context.page.evaluate("""([g, n]) => { const el = document.querySelector('[data-lc-id="' + g + '"]') || document.getElementById(g);
+      return window.lcVerbs.act('select', el, n, {}); }""", [gid, name])
+    assert ok, "the guide could not pick " + name

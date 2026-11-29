@@ -456,3 +456,13 @@ Feature: Problem space — persona, pitch, impact map
     When I navigate to "/run.html#src=gh:acme/demo-vault/courses/demo/mod/target.md"
     And I wait for the page to be interactive
     Then the page reads "🎯 no refund after a visit, within a month"
+
+  Scenario: A persona card follows the row picked in a list of personas
+    Michel, 2026-11-29: "select the persona he's talking about and to display in a panel below
+    the persona card (master-detail), rather than accordions".
+    When I navigate to "/components/persona"
+    And I wait for the page to be interactive
+    When the guide picks "Sam" in the grid "shelter_team"
+    Then the persona card "team_card" shows the name "Sam"
+    When the guide picks "Maria" in the grid "shelter_team"
+    Then the persona card "team_card" shows the name "Maria"
