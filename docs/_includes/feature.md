@@ -121,6 +121,9 @@ Registers with window.lcScanElement so the editor preview also renders cards.
 .lc-title-tag { display: inline-block; font-size: 0.42em; font-weight: 600; letter-spacing: 0.02em;
                 color: #475569; background: #f1f5f9; border-radius: 99px;
                 padding: 0.25em 0.7em; margin-right: 0.25em; vertical-align: middle; }
+/* a page tagged confidential says so in ink, not in grey — and never in red,
+   which is kept for errors (Michel, 2026-11-29) */
+.lc-title-tag[data-tag="confidential"] { color: #fff; background: #111827; }
 @media print { .lc-title-tags { display: none; } }
 
 .lc-feature-run { background: #0066cc; color: #fff; border: none; border-radius: 4px; padding: 0.25em 0.75em; font-size: 0.8em; font-weight: 500; cursor: pointer; flex-shrink: 0; }
