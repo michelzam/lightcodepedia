@@ -1,0 +1,6 @@
+- name: Maria
+  role: Shelter coordinator
+  photo: https://randomuser.me/api/portraits/women/68.jpg
+- name: Sam
+  role: Volunteer
+  photo: https://randomuser.me/api/portraits/men/41.jpg

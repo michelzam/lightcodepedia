@@ -1811,6 +1811,9 @@ class ModelCheck(Block):
 {% include retrospective.py %}
 
 
+{% include business_model.py %}
+
+
 {% include pitch.py %}
 
 
@@ -1914,7 +1917,7 @@ _WRAP = [
     ("lc-scene3d", Scene3d), ("lc-avatar-host", Avatar),
     ("lc-vitals", Vitals), ("lc-modelcheck", ModelCheck), ("lc-stat", Stat), ("lc-mdpad", Mdpad),
     ("lc-avatar-trigger", AvatarTrigger),
-    ("lc-persona", Persona), ("lc-pitch", Pitch), ("lc-imap", ImpactMap), ("lc-retro", Retrospective),
+    ("lc-persona", Persona), ("lc-pitch", Pitch), ("lc-imap", ImpactMap), ("lc-retro", Retrospective), ("lc-bmc", BusinessModel),
     ("lc-event-flow", EventFlow), ("lc-inspector", Inspector),
     ("lc-model", Model), ("lc-cell", Cell),
     ("lc-database", Database), ("lc-server", Server), ("lc-crew", Crew),

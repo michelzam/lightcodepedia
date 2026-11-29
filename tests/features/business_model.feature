@@ -1,0 +1,46 @@
+Feature: Business model — the canvas in its canonical layout, readable on a phone
+
+  Michel, 2026-11-29, a screenshot of Strategyzer's canvas: "This visual layout is essential
+  for the canvas. Make the component compliant visually. On the phone in portrait, find an
+  elegant solution" — and before it: "There should be structural link with other components
+  such as persona … we need a new component type / island for this!"
+
+  Scenario: The component page's own proof passes
+    Given I have a clean browser page
+    When I navigate to "/components/business_model"
+    And I wait for the page to be interactive
+    And I run the page's embedded features
+    Then every embedded feature passes
+
+  Scenario: On a wide screen, the nine blocks sit where the paper canvas puts them
+    Given I have a clean browser page
+    When I navigate to "/components/business_model"
+    And I wait for the page to be interactive
+    Then the canvas "shelter_canvas" puts "key_partners" left of "key_activities"
+    And the canvas "shelter_canvas" puts "key_activities" above "key_resources"
+    And the canvas "shelter_canvas" puts "value_propositions" left of "customer_relationships"
+    And the canvas "shelter_canvas" puts "customer_relationships" above "channels"
+    And the canvas "shelter_canvas" puts "channels" left of "customer_segments"
+    And the canvas "shelter_canvas" puts "key_partners" above "cost_structure"
+    And the canvas "shelter_canvas" puts "cost_structure" left of "revenue_streams"
+    And the canvas "shelter_canvas" shows no map
+
+  Scenario: On a phone held upright, a map on top and the blocks in the order the canvas is told
+    Given I have a clean browser page
+    And the screen is a phone held upright
+    When I navigate to "/components/business_model"
+    And I wait for the page to be interactive
+    Then the canvas "shelter_canvas" shows its map
+    And the canvas "shelter_canvas" reads its blocks top to bottom as "customer_segments, value_propositions, channels, customer_relationships, revenue_streams, key_resources, key_activities, key_partners, cost_structure"
+    When I tap "revenue_streams" on the map of "shelter_canvas"
+    Then the block "revenue_streams" of "shelter_canvas" is in view
+
+  Scenario: A static page reads its data files from beside it when the repository says no
+    Michel, 2026-11-29: Dave reads the BizDev canvas through an unlisted share — a static copy
+    of a private page, with no key. The data files travel with the copy; the API answers 404, and
+    the page still reads them, from beside it.
+    Given I have a clean browser page
+    And the GitHub contents API refuses every file
+    When I navigate to "/components/business_model"
+    And I wait for the page to be interactive
+    Then the canvas "shelter_canvas" finds every persona and hypothesis it names
