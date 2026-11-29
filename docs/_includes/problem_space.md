@@ -56,14 +56,16 @@ Auto-included by docs/_layouts/default.html.
    sentence, but it is READ as a form: you check it blank by blank, and a
    missing one has to be findable at a glance instead of hunted inside a
    paragraph. The connectives keep the sentence audible top to bottom. */
+/* ONLY THE KEYWORD IS BOLD (Michel, 2026-11-29, on his iPhone: "too much
+   bold … the reading is not comfortable" → 👤 **For** persona, 🎯 **Who** …).
+   The icon, the keyword in bold, then the blank in plain text; a long blank
+   wraps under the keyword, not under the icon. */
 .lc-pitch-text { font-size: 1.02em; line-height: 1.5; color: #111827; }
-.lc-pitch-text b { color: #4c3fd4; }
-.lc-pitch-line { display: grid; grid-template-columns: 4.4em 1fr; gap: 0.5em;
-                 align-items: baseline; padding: 0.12em 0; }
-.lc-pitch-lead { color: #6b7280; font-size: 0.86em; text-align: right; }
-@media (max-width: 560px) {
-  .lc-pitch-line { grid-template-columns: 3.2em 1fr; gap: 0.35em; }
-}
+.lc-pitch-line { display: grid; grid-template-columns: 1.6em 1fr; gap: 0.3em;
+                 align-items: baseline; padding: 0.15em 0; }
+.lc-pitch-icon { text-align: center; }
+.lc-pitch-lead { font-weight: 700; color: #111827; margin-right: 0.3em; }
+.lc-pitch-val { font-weight: 400; }
 .lc-pitch-blank { color: #9ca3af; letter-spacing: 0.1em; }
 /* a derived blank: filled by a wire, not by typing */
 .lc-pitch-calc { color: #4c3fd4; border-bottom: 2px dotted #a5b4fc; cursor: help; }
@@ -463,13 +465,14 @@ Auto-included by docs/_layouts/default.html.
       var calc = part[1] === "who" && who.calc;
       var body;
       if (v && calc)
-        body = "<b class='lc-pitch-calc' title='read from #" + escapeHtml(ref) + "'>" + escapeHtml(v) + "</b>";
+        body = "<span class='lc-pitch-val lc-pitch-calc' title='read from #" + escapeHtml(ref) + "'>" + escapeHtml(v) + "</span>";
       else
-        body = v ? "<b>" + escapeHtml(v) + "</b>"
+        body = v ? "<span class='lc-pitch-val'>" + escapeHtml(v) + "</span>"
                  : "<span class='lc-pitch-blank' title='" + part[1] + "'>＿＿＿</span>";
+      var lead = part[0].charAt(0).toUpperCase() + part[0].slice(1);
       return "<div class='lc-pitch-line' data-field='" + part[1] + "'>"
-        + "<span class='lc-pitch-lead'>" + escapeHtml(part[0]) + "</span>"
-        + "<span>" + part[2] + " " + body + "</span></div>";
+        + "<span class='lc-pitch-icon'>" + part[2] + "</span>"
+        + "<span><b class='lc-pitch-lead'>" + escapeHtml(lead) + "</b>" + body + "</span></div>";
     }).join("");
     var meta = ref
       ? "<div class='lc-pitch-meta'><a class='lc-pitch-chip' href='#" + escapeHtml(ref) + "'>👤 reads #" + escapeHtml(ref) + "</a></div>"

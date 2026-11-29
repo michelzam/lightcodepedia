@@ -350,3 +350,21 @@ def step_retro_boxes(context, cid, boxes):
 def step_retro_empty(context, cid):
     card = context.page.locator('.lc-retro[data-lc-id="%s"]' % cid)
     expect(card.locator(".lc-retro-empty").first).to_be_visible(timeout=PS_TIMEOUT)
+
+
+@then('the bold words of the pitch "{cid}" are "{words}"')
+def step_pitch_bold(context, cid, words):
+    card = _card(context, "pitch", cid)
+    expect(card.locator(".lc-pitch-line").first).to_be_visible(timeout=15_000)
+    got = card.evaluate("""c => [...c.querySelectorAll('.lc-pitch-text *')]
+      .filter(e => e.children.length === 0 && parseInt(getComputedStyle(e).fontWeight, 10) >= 600)
+      .map(e => e.textContent.trim())""")
+    want = [w.strip() for w in words.split(",")]
+    assert got == want, "bold on the card: %r" % got
+
+
+@then('the blanks of the pitch "{cid}" are written in plain text')
+def step_pitch_plain(context, cid):
+    weights = _card(context, "pitch", cid).evaluate(
+        "c => [...c.querySelectorAll('.lc-pitch-val')].map(e => parseInt(getComputedStyle(e).fontWeight, 10))")
+    assert weights and all(w < 600 for w in weights), weights

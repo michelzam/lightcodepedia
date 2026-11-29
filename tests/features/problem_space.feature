@@ -40,6 +40,14 @@ Feature: Problem space — persona, pitch, impact map
     Then the pitch "demo_pitch" reads "adoption tracker"
     And the pitch "demo_pitch" reads "the paper binder"
 
+  Scenario: Only the pitch's keywords are bold, each line led by its icon
+    Michel, 2026-11-29, from his iPhone: "The current format has too much bold. and the reading
+    is not comfortable" — 👤 **For** persona, 🎯 **Who** …, only those first keywords in bold.
+    When I navigate to "/components/pitch"
+    And I wait for the page to be interactive
+    Then the bold words of the pitch "demo_pitch" are "For, Who, Our, Is a, That, Unlike, It"
+    And the blanks of the pitch "demo_pitch" are written in plain text
+
   Scenario: The form is the persona's editor
     When I navigate to "/components/persona"
     And I wait for the page to be interactive
