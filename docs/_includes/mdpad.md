@@ -2058,7 +2058,10 @@ Auto-included by docs/_layouts/default.html.
       ta.setSelectionRange(a, b);
       var ok = false;
       /* the pad's own edit, not the learner's typing (the trace, progress.md) */
-      try { ok = document.execCommand && (window.lcTrace ? window.lcTrace.quiet(function () { return document.execCommand("insertText", false, text); }) : document.execCommand("insertText", false, text)); } catch (e) {}
+      /* insertText types into WHATEVER holds the focus: when the text cannot take it (hidden
+         behind the bricks, a field of the inspector focused), the value is written directly */
+      if (document.activeElement === ta)
+        try { ok = document.execCommand && (window.lcTrace ? window.lcTrace.quiet(function () { return document.execCommand("insertText", false, text); }) : document.execCommand("insertText", false, text)); } catch (e) {}
       if (!ok) {
         ta.value = ta.value.slice(0, a) + text + ta.value.slice(b);
         ta.dispatchEvent(new Event("input", { bubbles: true }));
@@ -2201,6 +2204,97 @@ Auto-included by docs/_layouts/default.html.
       flashAt(mine);
       return true;
     }
+    /* 🧱 BRICKS (plugins/bricks.md, lab only; Michel, 2026-11-30, "go bricks"):
+       the pad's own block operations, handed to the brick board — no second
+       editor. The board reads the blocks, swaps two neighbouring runs (a
+       group moves as one), sets a block's layout through the same layoutBlock
+       the keys use, and sets or clears one attribute on a block's decoration.
+       Every change is one editSpan: one ⌘Z, the preview follows. */
+    /* the board's edits go to the TEXT, never to a field that holds the focus (the inspector's):
+       the pad writes through insertText, which types into whatever is focused */
+    function _brickEdit(fn) { return function () { var ae = document.activeElement; if (ae && ae !== ta && ae.blur) ae.blur(); return fn.apply(this, arguments); }; }
+    wrap._lcBricks = {
+      list: function () {
+        var v = ta.value, L = v.split("\n");
+        return blocksOf(v).map(function (b) {
+          var deco = "";
+          for (var n = b.end; n >= b.start; n--) if (/^\s*\{:.*\}\s*$/.test(L[n])) { deco = L[n]; break; }
+          return { start: b.start, end: b.end, head: b.head, text: L.slice(b.start, b.end + 1).join("\n"), deco: deco };
+        });
+      },
+      /* two adjacent runs of blocks [a..b] and [c..d], c = b + 1: they trade places */
+      swap: function (a, b, c, d) {
+        var v = ta.value, L = v.split("\n"), bs = blocksOf(v), st = lineStarts(v);
+        if (a < 0 || d >= bs.length || c !== b + 1) return false;
+        var x = st[bs[a].start], y = bs[d].end + 1 < st.length ? st[bs[d].end + 1] - 1 : v.length;
+        var up = L.slice(bs[a].start, bs[b].end + 1), gap = L.slice(bs[b].end + 1, bs[c].start), dn = L.slice(bs[c].start, bs[d].end + 1);
+        editSpan(x, y, dn.concat(gap, up).join("\n"), x);
+        return true;
+      },
+      layout: function (i, how) {
+        var bs = blocksOf(ta.value), st = lineStarts(ta.value);
+        if (!bs[i]) return false;
+        ta.setSelectionRange(st[bs[i].start], st[bs[i].start]);
+        return layoutBlock(how || "");
+      },
+      /* name="value" on block i's decoration; value null takes it off; a block
+         without a decoration gets one */
+      attr: function (i, name, value) {
+        var v = ta.value, L = v.split("\n"), bs = blocksOf(v), st = lineStarts(v), b = bs[i];
+        if (!b) return false;
+        var k = -1;
+        for (var n = b.end; n >= b.start; n--) if (/^\s*\{:.*\}\s*$/.test(L[n])) { k = n; break; }
+        var re = new RegExp("\\s+" + name + "=(\"[^\"]*\"|\\S+)");
+        if (k < 0) {
+          if (value == null) return true;
+          var endAt = st[b.end] + L[b.end].length;
+          editSpan(endAt, endAt, "\n{: " + name + '="' + value + '" }', endAt);
+          return true;
+        }
+        var d = L[k], nd = d.replace(re, "");
+        if (value != null) nd = nd.replace(/\s*\}\s*$/, " " + name + '="' + value + '" }');
+        if (nd === d) return true;
+        if (/^\s*\{:\s*\}\s*$/.test(nd)) { editSpan(st[k] - 1, st[k] + d.length, "", st[k] - 1); return true; }
+        editSpan(st[k], st[k] + d.length, nd, st[k]);
+        return true;
+      },
+      /* a brick hovered: its part in the preview lights up, as the caret does
+         in the text (Michel: "the preview part should blink a bit") */
+      peek: function (i) { var bl = blocksOf(ta.value); focusPreview(i == null ? -1 : i, bl); },
+      /* a new block BEFORE block i (i = the count: at the end), blank lines around */
+      insert: function (i, text) {
+        var v = ta.value, bs = blocksOf(v), st = lineStarts(v);
+        if (i >= bs.length) return this.add(text);
+        var at = st[bs[i].start];
+        editSpan(at, at, text + "\n\n", at);
+        return true;
+      },
+      /* block i out, with the blank line after it */
+      remove: function (i) {
+        var v = ta.value, L = v.split("\n"), bs = blocksOf(v), st = lineStarts(v), b = bs[i];
+        if (!b) return false;
+        var a0 = st[b.start], z = b.end + 1 < st.length ? st[b.end + 1] : v.length;
+        while (z < v.length && v.charAt(z) === "\n") z++;
+        editSpan(a0, z, "", a0);
+        return true;
+      },
+      /* a whole decoration line replaced (a type changed: .chart → .form) */
+      deco: function (i, line) {
+        var v = ta.value, L = v.split("\n"), bs = blocksOf(v), st = lineStarts(v), b = bs[i];
+        if (!b) return false;
+        for (var n = b.end; n >= b.start; n--) if (/^\s*\{:.*\}\s*$/.test(L[n])) { editSpan(st[n], st[n] + L[n].length, line, st[n]); return true; }
+        var endAt = st[b.end] + L[b.end].length;
+        editSpan(endAt, endAt, "\n" + line, endAt);
+        return true;
+      },
+      /* a new block at the end, a blank line before it */
+      add: function (text) {
+        var v = ta.value.replace(/\s+$/, "");
+        editSpan(0, ta.value.length, (v ? v + "\n\n" : "") + text + "\n", v.length);
+        return true;
+      }
+    };
+    ["swap", "layout", "attr", "insert", "remove", "deco", "add"].forEach(function (k) { wrap._lcBricks[k] = _brickEdit(wrap._lcBricks[k]); });
     /* ⌃⌥→ beside, ⌃⌥↑ behind, ⌃⌥← back below (Michel, 2026-10-24: "for the
        layout behind, I would appreciate a key shortcut too"): layout= on the
        block's decoration; one the block has none of gets one that says only
