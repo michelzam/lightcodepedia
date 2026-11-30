@@ -15,9 +15,11 @@ Misty,2
 Rocket,6
 Whisper,3
 ```
-{: .chart type="bar" x="Dog" y="Speed" height="280" }
+{: .chart type="bar" x="Dog" y="Speed" height="280" title="Who runs fastest" }
 
-The bar color is a blue gradient — darker = faster. Edit the numbers and reload to see the chart update.
+The bar color is a blue gradient — darker = faster. The header on top is the
+grid's own bar: 📈 and the chart's `title=` (or, for a chart written as a link,
+`[Ages](#)`, its words). Edit the numbers and reload to see the chart update.
 
 > This data comes straight from `tutorial101.yaml` → `charts.yaml`. Same dogs, same speeds.
 > Ask yourself: "Which dog would you take for a sprint?"
@@ -72,7 +74,7 @@ First row = column headers. `x=` picks the label column, `y=` picks the value co
 | `color="col"` | — | The row's own colour for its point, a CSS colour — a tone per row |
 | `dips="col"` | — | The valley before the summit: when the row's value is above zero the line first dives to minus that value (a red ✗), then climbs to the point — a journey map's negative experiences on the way to a positive one |
 | `trail="col"` | — | The row's beats in time order, a string of ✗ ✓ and ? — beads around the point, ✗ below the axis (one deeper for each red in a row), ✓ above, ? on the axis (a question asked), the line threading them; the last run is the point; a row with a trail ignores `dips=` |
-| `title="… [col] …"` | — | A title may hold `[col]` placeholders, filled from the first row drawn — a name over a map that follows a master (square brackets: the markdown keeps braces for itself) |
+| `title="… [col] …"` | the link's words | The chart's header, the grid's own bar: 📈 then the words (an emoji of your own at the start replaces the 📈). Without `title=`, a chart written as a link — `[Ages](#)` — is titled by its words, as a grid is; with neither, no header. A title may hold `[col]` placeholders, filled from the first row drawn — a name over a map that follows a master (square brackets: the markdown keeps braces for itself) |
 | `hints="y: … \| bars: … \| x: … \| top: … \| bottom: … \| dips: … \| trail: …"` | — | What a hover says about each part of the chart, in the page's words — the grid's `hints=` word and syntax |
 
 **Line chart — same data:**

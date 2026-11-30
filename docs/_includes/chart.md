@@ -60,6 +60,12 @@ Auto-included by docs/_layouts/default.html.
 .lc-chart-legend span { display: inline-flex; align-items: center; gap: 0.35em; }
 .lc-chart-legend i { display: inline-block; width: 16px; border-radius: 2px; }
 .lc-chart-title { font-size: 0.82em; font-weight: 600; color: #374151; margin-bottom: 0.3em; }
+/* THE GRID'S HEADER, ON A CHART (Michel, 2026-11-30: "the chart's native top title with 📈
+   by default, like the grid's ▦ header"): a titled chart is a card like the grid — the same
+   bar (.lc-datagrid-title, one look), 📈 then its words: title="…", else the link's own words */
+.lc-chart.lc-chart-titled { border: 1px solid #d0d0d0; border-radius: 8px; overflow: hidden; background: white; padding: 0 0.75em 0.5em; }
+.lc-chart .lc-chart-bar { margin: 0 -0.75em 0.5em; font-size: 0.966em; }
+.lc-chart .lc-chart-bar .lc-chart-title { font-size: inherit; color: #222; margin: 0; }
 /* the hover legend: a browser's own <title> bubble is slow, and on some
    browsers never comes for a transparent hit circle (Michel, 2026-09-17:
    "nothing visible when I hover") — so the chart draws its own */
@@ -83,6 +89,17 @@ Auto-included by docs/_layouts/default.html.
     s.src = "https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js";
     s.onload = function() { var q = _chartJsQ; _chartJsQ = null; q.forEach(function(f){ f(); }); };
     document.head.appendChild(s);
+  }
+
+  /* the titled card's bar: 📈, then the words — .lc-chart-title holds the words alone */
+  function chartBar(wrap, text) {
+    var bar = document.createElement("div"); bar.className = "lc-datagrid-title lc-chart-bar";
+    /* decoration, as the grid's ▦ — unless the author's words already open with their own emoji ("🚗 …") */
+    var own = false; try { own = /^\p{Extended_Pictographic}/u.test(text); } catch (e) {}
+    if (!own) { var glyph = document.createElement("span"); glyph.setAttribute("aria-hidden", "true"); glyph.textContent = "📈 "; bar.appendChild(glyph); }
+    var name = document.createElement("span"); name.className = "lc-chart-title"; name.textContent = text; bar.appendChild(name);
+    wrap.classList.add("lc-chart-titled");
+    return bar;
   }
 
   /* ── inline + master/detail variants (Chart.js) ──────── */
@@ -181,6 +198,8 @@ Auto-included by docs/_layouts/default.html.
     var data = rows.map(function(r){ return parseFloat(r[yIdx]) || 0; });
     var colors = chartColors(data);
     wrap.innerHTML = "<canvas id=\"" + gid + "\"></canvas>";
+    var inTitle = el.getAttribute("title") || "";
+    if (inTitle) wrap.insertBefore(chartBar(wrap, inTitle), wrap.firstChild);
     loadChartJs(function() {
       var ch = new Chart(document.getElementById(gid), {
         type: type,
@@ -213,7 +232,8 @@ Auto-included by docs/_layouts/default.html.
     var type  = el.getAttribute("type") || "bar";
     var xCol  = el.getAttribute("x");
     var yCol  = el.getAttribute("y");
-    var title = el.getAttribute("title") || "";
+    var link = el.querySelector ? el.querySelector("a") : null;
+    var title = el.getAttribute("title") || (link ? (link.textContent || "").trim() : "");   /* [Ages](#) → "Ages", as the grid */
     /* empty=: what to say when the bind never resolves. Without it a chart
        whose source names a part that does not exist sits on "⏳ Loading…"
        for ever — which reads as "the page is slow" rather than "this wire is
@@ -252,10 +272,7 @@ Auto-included by docs/_layouts/default.html.
       var first = rows && rows.length ? rows[0] : null;
       var text = title.replace(/\[(\w+)\]/g, function (m, k) { return first && first[k] != null ? String(first[k]) : ""; })
         .replace(/\s*[·—–-]\s*(?=[·—–-]|$)/g, "").trim();
-      var h = document.createElement("div");
-      h.className = "lc-chart-title";
-      h.textContent = text;
-      wrap.appendChild(h);
+      wrap.appendChild(chartBar(wrap, text));
     }
     function note(text) {
       wrap.innerHTML = "";
