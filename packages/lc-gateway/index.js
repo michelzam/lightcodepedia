@@ -19,7 +19,7 @@ import { createHmac, createSign, randomBytes, createHash, timingSafeEqual } from
 import { patch } from '@karmicsoft/lc-patch';
 import { load, dump } from '@karmicsoft/lc-serialize';
 
-export const GATEWAY_VERSION = '0.3.4';
+export const GATEWAY_VERSION = '0.3.5';
 
 const DEFAULTS = {
   baseBranch: 'main',
@@ -497,6 +497,21 @@ export function createGateway(config, deps = {}) {
 
 function safeJson(s) { try { return JSON.parse(s || '{}'); } catch (e) { return {}; } }
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+/* THE REQUEST BODY, AS BYTES (0.3.5, Toni: contribution 14 arrived as
+   "Wikipédia �� Tour Montparnasse"). Concatenating each packet as a string
+   decoded it alone: a multi-byte character cut between two packets became two
+   U+FFFD. The bytes are gathered first and decoded once; the limit counts bytes. */
+export async function readBody(stream, limit) {
+  const parts = []; let size = 0;
+  for await (const chunk of stream) {
+    const b = typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk;
+    size += b.length;
+    if (size > limit) return { tooLarge: true, body: '' };
+    parts.push(b);
+  }
+  return { tooLarge: false, body: Buffer.concat(parts).toString('utf8') };
+}
+
 export function slugify(s) {
   return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'record';

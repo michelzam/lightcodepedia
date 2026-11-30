@@ -1,5 +1,15 @@
 # Changelog — @karmicsoft/lc-gateway
 
+## 0.3.5 — 2026-11-30
+
+Asked by Toni after contribution 14 (Tour Montparnasse, PASSERELLE.md
+question 10): a link arrived as "Wikipédia �� Tour Montparnasse". The server
+added each packet of the request to a string, decoding it alone, so a
+multi-byte character cut between two packets became two U+FFFD.
+
+- **The body is read as bytes and decoded once** (`readBody`, exported, used
+  by `server.js`). The 2 MB limit now counts bytes, not characters.
+
 ## 0.3.4 — 2026-11-10
 
 Asked by Toni after the full run of 2026-11-08 (PASSERELLE.md, question 9):

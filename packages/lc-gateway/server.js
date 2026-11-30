@@ -5,7 +5,7 @@
  * that decides lives in index.js; this file only moves bytes.
  */
 import { createServer } from 'node:http';
-import { createGateway } from './index.js';
+import { createGateway, readBody } from './index.js';
 import { configFromEnv } from './config.js';
 
 const cfg = configFromEnv();
@@ -16,8 +16,8 @@ const server = createServer(async (req, res) => {
   const cors = origin ? { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true',
     'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', vary: 'Origin' } : {};
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
-  let body = '';
-  for await (const chunk of req) { body += chunk; if (body.length > 2_000_000) { res.writeHead(413); res.end(); return; } }
+  const { tooLarge, body } = await readBody(req, 2_000_000);
+  if (tooLarge) { res.writeHead(413); res.end(); return; }
   const out = await gw.request({ method: req.method, path: req.url, headers: req.headers, body });
   const headers = { ...cors, ...out.headers };
   res.writeHead(out.status, headers);

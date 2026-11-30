@@ -10,7 +10,7 @@
  * LIVE=1 with a throwaway repository runs the write scenarios for real
  * (see DEPLOY.md § live test) — off by default, never in CI.
  */
-import { createGateway, slugify } from './index.js';
+import { createGateway, slugify, readBody } from './index.js';
 import { configFromEnv } from './config.js';
 import { load } from '@karmicsoft/lc-serialize';
 import assert from 'node:assert';
@@ -694,6 +694,22 @@ await scenario('Inside a bundle, a new record already waiting refuses the bundle
   eq(r.status, 409, JSON.stringify(r.body)); eq(r.body.file, 1); eq(r.body.path, JT);
   eq(r.body.pending.mine, true); eq(r.body.pending.number, c.body.pr.number);
   eq(gh.prs.length, 1); eq(gh.commits.length, 1);
+});
+
+feature('The request body is read as bytes, then decoded once (0.3.5, Toni: contribution 14)');
+await scenario('A character cut between two packets arrives whole', async () => {
+  /* Toni, 2026-11-29: "Wikipédia �� Tour Montparnasse" — body += chunk decoded
+     each packet alone, so the em dash split across two packets became two U+FFFD */
+  const text = JSON.stringify({ link: 'Wikipédia — Tour Montparnasse' });
+  const bytes = Buffer.from(text, 'utf8'), cut = bytes.indexOf(Buffer.from('—', 'utf8')) + 1;
+  async function* packets() { yield bytes.subarray(0, cut); yield bytes.subarray(cut); }
+  const r = await readBody(packets(), 2_000_000);
+  eq(r.tooLarge, false); eq(r.body, text); ok(!r.body.includes('�'));
+});
+await scenario('A body over the limit is refused, counted in bytes', async () => {
+  async function* packets() { yield Buffer.alloc(600_000, 0x61); yield Buffer.from('é'.repeat(300_000), 'utf8'); }
+  const r = await readBody(packets(), 1_000_000);
+  eq(r.tooLarge, true);
 });
 })();
 

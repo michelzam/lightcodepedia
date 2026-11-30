@@ -103,3 +103,6 @@ export function createGateway(config: GatewayConfig, deps?: GatewayDeps): Gatewa
 
 /** Title → id/slug the way the corpus spells them: ASCII, lower case, hyphens. */
 export function slugify(title: string): string;
+
+/** Read a request body as bytes and decode it once as UTF-8; `tooLarge` past `limit` bytes (0.3.5). */
+export function readBody(stream: AsyncIterable<Buffer | string>, limit: number): Promise<{ tooLarge: boolean; body: string }>;

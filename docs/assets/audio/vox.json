@@ -1560,5 +1560,117 @@
    "b0a95bb4ed735caf": "lc-8a6aeee8aa713a56.mp3",
    "071a9e15d10f47e3": "lc-4d898b13f9e4ef92.mp3"
   }
+ },
+ "hq-bizdev-index": {
+  "guide": {
+   "dce45c4aaebacb7a": "lc-4ac3868a7aee9a74.mp3",
+   "689f41321ec66b8e": "lc-bfc1ee6f02d02981.mp3",
+   "9532489d48915c9a": "lc-a2cb3799c6e65bc7.mp3",
+   "72575d7cd7e08de5": "lc-a447c61d32a55605.mp3",
+   "08df8c2b46ba3304": "lc-4625a6ff3da4b69b.mp3",
+   "449e2f6bf39f6df4": "lc-dea87bd89a52fcce.mp3",
+   "2bb681609dbd32a8": "lc-01a1e57f3db7a818.mp3",
+   "d683800b7c3bb24b": "lc-e597e2e4a0cc0cad.mp3",
+   "a825c220ca1ec647": "lc-07ba1742f36c0a93.mp3",
+   "4d3c419c758e85a1": "lc-0f953cc6118b4434.mp3",
+   "5f654d69128f8a78": "lc-16a71bd13df24de1.mp3",
+   "41b23e524ee7d204": "lc-b6f0b0a4438d9db9.mp3",
+   "d4aa6736b7f67616": "lc-821a328447816529.mp3"
+  }
+ },
+ "hq-bizdev-customers": {
+  "guide": {
+   "a7564aa7dbe501f9": "lc-2acf6e7e51cf5ac9.mp3",
+   "55f8ccbb78103b08": "lc-035acf8077f9df83.mp3",
+   "b2766f9901aa6b07": "lc-656de55c442f7486.mp3",
+   "5b544099453cf0dd": "lc-9e862b532f0923ac.mp3",
+   "5b5205fabaf4e907": "lc-9e0a9379d68fcb49.mp3",
+   "3188abed8ad06ad7": "lc-f4cd09912fd4897b.mp3",
+   "ebf71118940621d6": "lc-0eebfaa78c442f9d.mp3",
+   "6e376f9043143ab6": "lc-429821e5167c82ec.mp3",
+   "c6c1e2b13cedbcf6": "lc-c3c849e9e3f90a27.mp3",
+   "810406944b2a46c3": "lc-b318246d403e60b1.mp3",
+   "3f8b056fd8d7d289": "lc-7ea05705f7c14934.mp3",
+   "fe72a0b50cec2613": "lc-78614cb59e8da9c1.mp3",
+   "ce013156b03295f3": "lc-c2e36505798109ff.mp3"
+  }
+ },
+ "hq-bizdev-canvas": {
+  "guide": {
+   "330bc34253abfc00": "lc-d38f9090af9c7d85.mp3",
+   "5430484899d72543": "lc-151de34957d2d371.mp3",
+   "0fc9ffed95c66acd": "lc-a9f62945599e7f3d.mp3",
+   "cab6d98086390afc": "lc-2d0436c6e6a688ce.mp3",
+   "6cc307293b78bd3e": "lc-aa3af7ea80980989.mp3",
+   "d2021658ef36bc0e": "lc-df196795cddea8ed.mp3",
+   "812ea49e904fe4a6": "lc-8846f88c7cd5649a.mp3",
+   "1eeff8ddb2788361": "lc-224f8e6d14b2f584.mp3",
+   "be8f2dc88bbb1e6b": "lc-6e4be3449fd7b1fb.mp3",
+   "4c81c0899ffb3831": "lc-ecaac26f7497842e.mp3",
+   "1c7742b61c8d1eda": "lc-c46cd4e727edbbe0.mp3",
+   "b5c6f0a361ed562d": "lc-df95338b08935b72.mp3",
+   "6f8384f161f1f0b9": "lc-666e610b07e5ad22.mp3",
+   "0713adbce368bb32": "lc-876f7b7e0f9f4a8d.mp3",
+   "af039bb9c1b9372e": "lc-a1cd87ddc20f973d.mp3"
+  }
+ },
+ "hq-bizdev-economics": {
+  "guide": {
+   "288fbbc2fed2dd49": "lc-d2e8b61e034052fa.mp3",
+   "d361b194d49c77c4": "lc-2c80e1c113501070.mp3",
+   "4652c2f72ee5a36d": "lc-88ad7a64f78cbae2.mp3",
+   "15b2165c1e88c2c4": "lc-2bcfc589818f6eed.mp3",
+   "2d48e6d598bd37fb": "lc-234ab0980003d131.mp3",
+   "b8af5242901ee64b": "lc-b7274ab8f40a495c.mp3",
+   "6418e731c20f51e6": "lc-967c667b3ecd582a.mp3",
+   "9f7ee17e7fc06a59": "lc-bb3677942b55d3aa.mp3",
+   "b6810f2307424554": "lc-f731477bcca14854.mp3",
+   "1eeff8ddb2788361": "lc-224f8e6d14b2f584.mp3",
+   "dcd753fc6321f167": "lc-f7e40cf2c672ed14.mp3",
+   "e94881ae8a6616c7": "lc-6da4156b91f552da.mp3",
+   "094197c9be9e665e": "lc-d0e821589b4be287.mp3",
+   "59d00e7c39ceb16f": "lc-05406432bc4bf681.mp3"
+  }
+ },
+ "hq-bizdev-evidence": {
+  "guide": {
+   "2e6607e5b3601a37": "lc-ae18bb44c2f61fd1.mp3",
+   "13b6cbd1be7cac92": "lc-9d25b538f518d2ab.mp3",
+   "a95f6a77bf8e4745": "lc-a4f1837b61b3cb93.mp3",
+   "5c009f5785193562": "lc-8a88ba308955da63.mp3",
+   "7d26a1a9ee8630af": "lc-eb35052a79a5cba2.mp3",
+   "c3124a85f35e92bc": "lc-3e9950253234244d.mp3",
+   "91facda54effd56e": "lc-c1eab51fbb03a249.mp3",
+   "edf5b50f7d488ac3": "lc-019bc0376a5e49f6.mp3",
+   "dc5b0283875748f6": "lc-dc745eae349fd7ce.mp3",
+   "4ba91ff928b8206a": "lc-93c5a5764afa7a4e.mp3"
+  }
+ },
+ "hq-bizdev-pipeline": {
+  "guide": {
+   "0c71fcfa1184f91d": "lc-fe0a407403ba64e0.mp3",
+   "3e7fa1cef206a161": "lc-a38409edba91f639.mp3",
+   "447c73a95c8491f9": "lc-e3d4aac715ebd8ea.mp3",
+   "531ff0ad0871e261": "lc-52b407692c22114e.mp3",
+   "07ed1542d884bd73": "lc-920cee88fa08a09c.mp3",
+   "e9eb4129f7d52c7d": "lc-d0338f359fb7e6d6.mp3",
+   "3445436d83ce9caa": "lc-a355fee328a12b7d.mp3",
+   "33666d33b14c0bce": "lc-26672c0516077944.mp3",
+   "952cdadc7a8bcfae": "lc-11731f89774e3a64.mp3",
+   "d5db556adae1f032": "lc-3162735600443bb8.mp3",
+   "4631a6811b77187e": "lc-72f3f66c0d05fa5d.mp3",
+   "1801296d3795f3f3": "lc-6ced7b352f9edd14.mp3",
+   "1a806a217d27b6cc": "lc-4cd7026c907941fa.mp3",
+   "742daab474368823": "lc-ebd4a337eccfc3b2.mp3",
+   "8082ac9b95c90c4e": "lc-24d43309aefda446.mp3",
+   "74e453d7e6df5e33": "lc-268afe92f7a9df23.mp3",
+   "f15deab7feaf69d1": "lc-c3847476ee6255ba.mp3"
+  }
+ },
+ "hq-bizdev-market": {
+  "guide": {
+   "437548b2c9bff670": "lc-393cc23d491ba6db.mp3",
+   "b8af5242901ee64b": "lc-b7274ab8f40a495c.mp3"
+  }
  }
 }
