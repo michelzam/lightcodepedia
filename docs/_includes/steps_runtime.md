@@ -326,7 +326,10 @@ class Attr:
 
     def __init__(self, typ=str, default=None, min=None, max=None, step=None,
                  enum=None, ro=False, unit="", hint="", secret=False, hidden=False, was=None,
-                 required=False, column=None):
+                 required=False, column=None, of=None):
+        # of="source": the value names a column (or columns, comma-separated) of the part's source —
+        # gate 2 checks it against the source's real columns (Michel, 2026-12-02, "go gate 2")
+        self.of = of
         Attr._count[0] += 1
         self._ord = Attr._count[0]
         self.t = typ if isinstance(typ, str) else getattr(typ, "__name__", "str")

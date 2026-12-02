@@ -359,6 +359,25 @@ Renders to:
 
 The path is repo-relative; format is auto-inferred from the `.json` / `.yaml` extension (override with `format="…"`). The title-bar *(live)* / *(cdn)* tag shows which source the data came from.
 
+## 🛢️ Fed by a dataset
+
+`source="<dataset id>"` — the card shows that dataset's current row: the one
+picked in a grid that shows it, else its first, and it follows the picks.
+Read-only unless `editable="true"`.
+
+```csv
+Name,Age
+Max,2
+Bella,4
+```
+{: .dataset #form_dogs }
+
+[The dogs](#)
+{: .datagrid source="form_dogs" #form_dogs_grid }
+
+[This dog](#)
+{: .form source="form_dogs" #form_dog_card }
+
 ## 🐍 From a Python runner — `show.form()`
 
 Every runner exposes a `show.form(obj)` helper alongside `show()` and `show.grid()`.

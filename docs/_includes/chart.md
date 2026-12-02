@@ -258,6 +258,8 @@ Auto-included by docs/_layouts/default.html.
     if (yCol)  wrap.setAttribute("data-y", yCol);
     if (title) wrap.setAttribute("data-title", title);
     if (lcId2) wrap.setAttribute("data-lc-id", lcId2);
+    /* GATE 2 — the column settings this part declares, for the page's one check (cells.md) */
+    (function () { var c = {}; ["x", "y", "bars", "series", "marks", "hover", "labels", "top", "bottom", "color", "dips", "trail"].forEach(function (k) { var v = el.getAttribute(k); if (v) c[k] = v; }); if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
     el.parentNode.replaceChild(wrap, el);
 
     /* the TITLE belongs to the frame, not to the data: an author who wrote
@@ -284,7 +286,34 @@ Auto-included by docs/_layouts/default.html.
     }
 
     var painted = false;
+    /* THE ESCAPE DOOR (gate 2, Michel, 2026-12-02: "flexibility for expressions that might calculate those
+       values, including structurally"): a column setting that starts with "=" is computed in the page's
+       Python before each drawing — self.source is this chart's rows, .columns their names — and what it
+       computes is what the gate judges (wrap._lcResolved) */
+    var EXPR = {};
+    [["x", "x"], ["y", "y"], ["bars", "bars"], ["series", "series"], ["marks", "marks"], ["hover", "hover"], ["labels", "labels"],
+     ["top", "top"], ["bottom", "bottom"], ["color", "color"], ["dips", "dips"], ["trail", "trail"]].forEach(function (p) {
+      var v = el.getAttribute(p[0]); if (v && v.trim().charAt(0) === "=") EXPR[p[0]] = v;
+    });
     function render(data) {
+      var ks = Object.keys(EXPR);
+      if (!ks.length || !window.lcKnobEval) { draw(data); return; }
+      Promise.all(ks.map(function (k) { return window.lcKnobEval(EXPR[k], bindId).then(function (v) { return [k, v]; }, function (e) { return [k, null, e]; }); }))
+        .then(function (got) {
+          var r = {}, err = null;
+          got.forEach(function (g) {
+            if (g[2]) { err = err || (g[0] + " = " + EXPR[g[0]] + ": " + g[2].message); return; }
+            var v = Array.isArray(g[1]) ? g[1].join(", ") : (g[1] == null ? "" : String(g[1]));
+            r[g[0]] = v;
+            if (g[0] === "x") xCol = v; else if (g[0] === "y") yCol = v; else knobs[g[0]] = v;
+          });
+          wrap._lcResolved = r;
+          if (err) { note("⚠ " + err); return; }
+          draw(data);
+          if (window.lcColumnsGate) window.lcColumnsGate();
+        });
+    }
+    function draw(data) {
       wrap.innerHTML = "";
       if (!xCol || !yCol) {
         paintTitle();

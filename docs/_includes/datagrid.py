@@ -11,13 +11,13 @@ class Datagrid(Block):
     save         = Attr(str)                     # the learner's file — 💾 keeps the rows there
     empty        = Attr(str)                     # what it says when no row arrives
     hints        = Attr(str)                     # a tip per column — col: tip | …
-    sort         = Attr(str)                     # the column it opens sorted by
-    columns      = Attr(str)                     # which columns show, in order, comma-separated
-    dates        = Attr(str)                     # columns shown as dates, comma-separated
+    sort         = Attr(str, of="source")                     # the column it opens sorted by
+    columns      = Attr(str, of="source")                     # which columns show, in order, comma-separated
+    dates        = Attr(str, of="source")                     # columns shown as dates, comma-separated
     autocomplete = Attr(bool)                    # typing in a cell offers the column's values
     bind         = Attr(str)                     # the older name of source
     page_size    = Attr(int, column="rows")      # rows per page (a link-line grid)
-    locked       = Attr(str)                     # columns kept read-only on an editable grid
+    locked       = Attr(str, of="source")                     # columns kept read-only on an editable grid
     compute      = Attr(str)                     # ƒ columns computed from others (a fence grid)
     reorder      = Attr(bool, True)              # the reader may drag columns (a link-line grid)
     detail_of    = Attr(str, column="detail-of")  # the older name of master

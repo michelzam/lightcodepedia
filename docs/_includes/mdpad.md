@@ -2261,6 +2261,9 @@ Auto-included by docs/_layouts/default.html.
       /* a brick hovered: its part in the preview lights up, as the caret does
          in the text (Michel: "the preview part should blink a bit") */
       peek: function (i) { var bl = blocksOf(ta.value); focusPreview(i == null ? -1 : i, bl); },
+      /* block i's live view in the preview (a beside row or a behind stack folds several blocks:
+         the pad's own mapping) — Doc's Python calls a part's methods on it */
+      view: function (i) { return blockEl(i); },
       /* a new block BEFORE block i (i = the count: at the end), blank lines around */
       insert: function (i, text) {
         var v = ta.value, bs = blocksOf(v), st = lineStarts(v);

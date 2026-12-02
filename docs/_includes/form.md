@@ -761,8 +761,47 @@ Auto-included by docs/_layouts/default.html.
       return;
     }
 
+    /* A CARD FED BY A DATASET (Michel, 2026-11-30, from the bricks: "we can switch the type to form
+       and keep the source"): source="dogs" — the card shows that dataset's current row: the one
+       picked in a grid that shows it, else its first; it follows the picks and the data. Read-only
+       unless editable="true" (an edit stays on the card: the rows belong to the dataset). */
+    if (source && !fileRef && !bound) {
+      var dsWrap = buildFormWrapper({ id: id, title: title || source, format: "" });
+      dsWrap.setAttribute("data-bind", source);
+    /* GATE 2 — the column settings this part declares, for the page's one check (cells.md) */
+    (function () { var c = {}; ["fields", "locked", "compute"].forEach(function (k) { var v = el.getAttribute(k); if (v) c[k] = v; }); if (Object.keys(c).length) dsWrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
+
+      if (window.lcCarryCellKnobs) window.lcCarryCellKnobs(el, dsWrap);
+      el.parentNode.replaceChild(dsWrap, el);
+      var dsBody = dsWrap.querySelector(".lc-form-body"), dsTurn = 0;
+      var dsRow = function () {
+        var arr = (window.lcDatasets || {})[source], md = window.lcMasterDetail, r = null;
+        document.querySelectorAll(".lc-datagrid[data-bind='" + source + "'][data-lc-id]").forEach(function (g) {
+          var x = md && md._last && md._last[g.getAttribute("data-lc-id")]; if (!r && x && typeof x === "object") r = x;
+        });
+        return r || (Array.isArray(arr) ? arr[0] : null);
+      };
+      var dsPaint = function () {
+        if (!dsWrap.isConnected && dsTurn) return;
+        var mine = ++dsTurn, r = dsRow();
+        if (!r) { dsBody.innerHTML = '<div class="lc-form-empty">waiting for <code>#' + escapeHtml(source) + '</code></div>'; return; }
+        var obj = {}; Object.keys(r).forEach(function (k) { if (k !== "obj" && k.charAt(0) !== "_") obj[k] = r[k]; });
+        derive(obj).then(function (o) { if (mine === dsTurn) renderFormBody(dsBody, o, { editable: editable, formId: id, sliders: slidersMap, options: optionsMap, hints: hintsMap }); });
+      };
+      dsPaint._lcEl = dsWrap;
+      var dsL = window.lcDatasetListeners = window.lcDatasetListeners || {};
+      (dsL[source] = dsL[source] || []).push(dsPaint);
+      document.addEventListener("lc-selection", function onSel() { if (!dsWrap.isConnected) { document.removeEventListener("lc-selection", onSel); return; } dsPaint(); });
+      dsPaint();
+      return;
+    }
+
     var wrapper = buildFormWrapper({ id: id, title: title || "Form", format: bound ? "" : format });
     if (bound) wrapper.setAttribute("data-bound", bound);
+    if (bound) { var el_ = el; (function (el) {
+    /* GATE 2 — the column settings this part declares, for the page's one check (cells.md) */
+    (function () { var c = {}; ["fields", "locked", "compute"].forEach(function (k) { var v = el.getAttribute(k); if (v) c[k] = v; }); if (Object.keys(c).length) wrapper.setAttribute("data-lc-cols", JSON.stringify(c)); })();
+    })(el_); }
     if (window.lcCarryCellKnobs) window.lcCarryCellKnobs(el, wrapper);
     el.parentNode.replaceChild(wrapper, el);
     var body = wrapper.querySelector(".lc-form-body");

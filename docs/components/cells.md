@@ -34,6 +34,29 @@ Feature: Values that follow the page's data
 ```
 {: .feature tags="data,code" status="pending" }
 
+## `self` — the block a cell lives in
+
+A paragraph or a title piped from a dataset — `{: source="dogs" }` — reads
+it in its own cells as `self.source`: `.name`, `.count`, `.empty`, `.first`,
+`.rows`, and `.row`, the row picked in a grid that shows the dataset (else its
+first). A row's keys also answer in lower case.
+
+```csv
+Name,Age
+Max,2
+Bella,4
+Rocky,7
+```
+{: .dataset #shelter }
+
+[The dogs](#)
+{: .datagrid source="shelter" #shelter_grid }
+
+{= self.source.count } dogs wait for a home; the one picked is {= self.source.row.name }, {= self.source.row.age } years old.
+{: source="shelter" #shelter_line }
+
+Pick another dog in the grid: the sentence follows.
+
 ## Node variables — `get_var`
 
 A node (this site's repository) can carry **variables** — generic per-node

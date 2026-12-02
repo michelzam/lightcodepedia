@@ -5,21 +5,21 @@
 class Chart(Block):
     """📈 Rows drawn — bars, a line or a pie; a journey map with its bands and beats."""
     type      = Attr(str, "bar")                    # bar, line or pie
-    x         = Attr(str)                           # the column along the bottom
-    y         = Attr(str)                           # the column drawn — the bars' height, the line's points
+    x         = Attr(str, of="source")                           # the column along the bottom
+    y         = Attr(str, of="source")                           # the column drawn — the bars' height, the line's points
     height    = Attr(int, 300)                      # pixels
     title     = Attr(str)                           # over the chart; [col] takes the picked row's value
     empty     = Attr(str)                           # what it says when there are no rows to draw
-    measure   = Attr(str, column="bars")            # a second measure, drawn as bars behind the line
-    series    = Attr(str)                           # one line per value of this column
-    marks     = Attr(str)                           # rows whose value is set become diamonds — key points, their text on hover
-    hover     = Attr(str)                           # extra text on every point's hover
-    labels    = Attr(str)                           # the row's short text printed above its point
-    top       = Attr(str)                           # a band of text above the plot, one cell per column
-    bottom    = Attr(str)                           # a band under the x labels — chips, one per line
-    color     = Attr(str)                           # the row's own colour for its point
-    dips      = Attr(str)                           # the valley before the summit — setbacks met on the way
-    trail     = Attr(str)                           # the row's beats in time order: ✗ ✓ ? ⇣ ⇢ — beads around the point
+    measure   = Attr(str, of="source", column="bars")            # a second measure, drawn as bars behind the line
+    series    = Attr(str, of="source")                           # one line per value of this column
+    marks     = Attr(str, of="source")                           # rows whose value is set become diamonds — key points, their text on hover
+    hover     = Attr(str, of="source")                           # extra text on every point's hover
+    labels    = Attr(str, of="source")                           # the row's short text printed above its point
+    top       = Attr(str, of="source")                           # a band of text above the plot, one cell per column
+    bottom    = Attr(str, of="source")                           # a band under the x labels — chips, one per line
+    color     = Attr(str, of="source")                           # the row's own colour for its point
+    dips      = Attr(str, of="source")                           # the valley before the summit — setbacks met on the way
+    trail     = Attr(str, of="source")                           # the row's beats in time order: ✗ ✓ ? ⇣ ⇢ — beads around the point
     hints     = Attr(str)                           # what a hover says about each part: "y: … | bars: …"
     filter    = Attr(str)                           # col=col — only the rows that match the picked row
     source    = Attr("Dataset")                     # the rows it draws

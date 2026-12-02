@@ -109,6 +109,35 @@ Other,15
 - [x] `x=` and `y=` match column names from the header row.
 {: .quiz multi="true" }
 
+## 🚪 Does the data fit the shape?
+
+A setting that names a column — `x`, `y`, `series`, `bars`, `hover`… — must
+name a column the chart's source has. When it does not, the chart says so in
+a calm line above it, with what the source has and the nearest name, instead
+of drawing nothing:
+
+```csv
+Name,Age,Weight
+Max,2,30
+Bella,4,22
+Rocky,7,35
+```
+{: .dataset #gate_dogs }
+
+[Typo](#)
+{: .chart #gate_typo source="gate_dogs" x="Name" y="Agee" height="160" }
+
+A setting may also be **an expression**: it starts with `=` and computes the
+name (or names) in Python — `self.source` is the chart's rows, `.columns`
+their names. What it computes passes the same check:
+
+[Every measure](#)
+{: .chart #gate_expr source="gate_dogs" type="line" x="Name" y="= [c for c in self.source.columns if c != 'Name']" height="160" }
+
+The same check covers a grid's `columns`, `sort`, `dates` and `locked`, and a
+form's `fields` and `locked`. A proof can ask for every mismatch on the page
+(`window.lcColumnsReport()`).
+
 ## 🗺 A journey map: the story above and below the line
 
 A customer journey map draws experiences over time, positive above the axis

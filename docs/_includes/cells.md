@@ -30,6 +30,7 @@ Auto-included by docs/_layouts/default.html.
 
 <style>
 /* a computed value wears the colour, not the weight: bold is the author's (Michel, 2026-10-31) */
+.lc-gate2 { margin: .4em 0 .2em; padding: .35em .7em; border-left: 3px solid #d97706; background: #fffbeb; color: #7c2d12; font-size: .85em; border-radius: 4px; }
 .lc-cell { color: #0066cc; font-variant-numeric: tabular-nums; }
 .lc-cell.lc-cell-err { color: #b91c1c; font-weight: 600; }
 /* hidden until a cell decides — the .lc-vis-show class (set by JS) wins */
@@ -240,7 +241,10 @@ body.lc-xray-deco [visible^="="]:not(.lc-vis-show)::before { content: "🚪 shut
       "_bare = json.loads(str(js.window._lcCellBare))\n" +
       "for _k in _bare: _g[_k] = _bare[_k]\n" +
       "_out = []\n" +
-      "for _e in json.loads(str(js.window._lcCellExprs)):\n" +
+      "_selfs = json.loads(str(js.window._lcCellSelfs or 'null')) or []\n" +
+      "for _i, _e in enumerate(json.loads(str(js.window._lcCellExprs))):\n" +
+      "    _s = _selfs[_i] if _i < len(_selfs) else None\n" +
+      "    _g['self'] = _Scope(_s) if _s else _Empty()\n" +
       "    _tries = 0\n" +
       "    while True:\n" +
       "        try:\n" +
@@ -255,8 +259,27 @@ body.lc-xray-deco [visible^="="]:not(.lc-vis-show)::before { content: "🚪 shut
       "            _out.append('\\u26a0 ' + str(_err)); break\n" +
       "js.window._lcCellOut = json.dumps(_out)\n";
 
-  function evalExprs(m, exprs) {
+  /* SELF — THE BLOCK A CELL LIVES IN (Michel, 2026-11-30, from the bricks: "pipes from datasource
+     to some text makes perfectly sense so any cell can use the source"): a paragraph or a title
+     piped from a dataset — {: source="dogs" } — reads it in its own cells: {= self.source.row.name }.
+     self.source is that dataset: .name, .count, .empty, .first, .rows, and .row — the row picked in
+     a grid that shows it, else its first. A row's keys also answer in lower case (Name → name). */
+  function lower(r) { var o = {}; if (!r || typeof r !== "object") return o; Object.keys(r).forEach(function (k) { o[k] = r[k]; var l = k.toLowerCase(); if (!(l in o)) o[l] = r[k]; }); return o; }
+  function selfOf(el, srcId) {
+    var b = el && el.closest ? el.closest("[source]") : null, id = srcId || (b ? b.getAttribute("source") : "");
+    var arr = id && (window.lcDatasets || {})[id];
+    if (!Array.isArray(arr)) return null;
+    var row = null, md = window.lcMasterDetail;
+    document.querySelectorAll(".lc-datagrid[data-bind='" + id + "'][data-lc-id]").forEach(function (g) {
+      var r = md && md._last && md._last[g.getAttribute("data-lc-id")]; if (!row && r && typeof r === "object") row = r;
+    });
+    var rows = arr.filter(function (r) { return r && typeof r === "object"; }).map(lower);
+    var cols = []; arr.slice(0, 50).forEach(function (r) { if (r && typeof r === "object") Object.keys(r).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
+    return { source: { name: id, count: arr.length, empty: !arr.length, first: rows[0] || {}, rows: rows, columns: cols, row: row ? lower(JSON.parse(JSON.stringify(row))) : (rows[0] || {}) } };
+  }
+  function evalExprs(m, exprs, selfs) {
     var inp = readInputs();
+    window._lcCellSelfs = JSON.stringify(selfs || []);
     window._lcCellScopes = JSON.stringify(inp.scopes);
     window._lcCellBare = JSON.stringify(inp.bare);
     window._lcCellExprs = JSON.stringify(exprs);
@@ -267,9 +290,10 @@ body.lc-xray-deco [visible^="="]:not(.lc-vis-show)::before { content: "🚪 shut
   function evalAll(m) {
     var exprs = cells.map(function (c) { return deSmart(c.getAttribute("data-expr")); })
       .concat(vis.map(function (v) { return "bool(" + deSmart(v.expr) + ")"; }));
+    var selfs = cells.map(function (c) { return selfOf(c); }).concat(vis.map(function (v) { return selfOf(v.el); }));
     var out;
     try {
-      out = evalExprs(m, exprs);
+      out = evalExprs(m, exprs, selfs);
     } catch (e) {
       /* the runtime refused the whole script (re-entrancy, load hiccup…):
          remember why and try once more on the next tick — a transient
@@ -344,7 +368,99 @@ body.lc-xray-deco [visible^="="]:not(.lc-vis-show)::before { content: "🚪 shut
     });
   };
 
+  /* ── GATE 2: does the data fit the shape? (Michel, 2026-12-02, "go gate 2") ──────────────────
+     A setting the model marks of="source" names columns of the part's source (a chart's x and y,
+     a grid's columns, a form's fields…). Each part publishes the ones it declares (data-lc-cols);
+     once its data is in, this one check compares them with the source's real columns — a class's
+     fields, else the rows' keys — and a mismatch gets a calm line just above the part: what is
+     missing, what the source has, the nearest name. A value that starts with "=" is an expression
+     (the escape door): it is not judged as written; what it COMPUTES is (the part stores its result
+     on _lcResolved). Data not yet in: the gate waits and says nothing. */
+  function columnsOf(src) {
+    var m = (window.lcModels || {})[src];
+    if (m && m.fields) return Object.keys(m.fields).concat(["id"]);
+    var arr = (window.lcDatasets || {})[src];
+    if (!Array.isArray(arr) || !arr.length) return null;
+    var seen = {}, out = [];
+    arr.slice(0, 50).forEach(function (r) { if (r && typeof r === "object") Object.keys(r).forEach(function (k) { if (!seen[k]) { seen[k] = 1; out.push(k); } }); });
+    return out;
+  }
+  function sourceOfPart(w) {
+    var b = w.getAttribute("data-bind");
+    if (b) return b;
+    var m = w.getAttribute("data-bound");
+    var g = m ? document.querySelector(".lc-datagrid[data-lc-id='" + m + "']") : null;
+    return g ? g.getAttribute("data-bind") : "";
+  }
+  function near(name, cols) {
+    function d(a, b) { a = a.toLowerCase(); b = b.toLowerCase(); var p = [], i, j; for (j = 0; j <= b.length; j++) p[j] = j;
+      for (i = 1; i <= a.length; i++) { var q = [i]; for (j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } return p[b.length]; }
+    var best = null, bd = 99; cols.forEach(function (c) { var x = d(name, c); if (x < bd) { bd = x; best = c; } });
+    return bd <= Math.max(2, Math.floor(name.length / 3)) ? best : null;
+  }
+  /* the names a setting holds: "a, b" → [a, b]; a form's "name: int" → name */
+  function namesIn(v) {
+    if (Array.isArray(v)) return v.map(String);
+    return String(v == null ? "" : v).split(/[,;]/).map(function (x) { return x.replace(/:.*$/, "").trim(); }).filter(Boolean);
+  }
+  function gateCheck(w) {
+    var knobs; try { knobs = JSON.parse(w.getAttribute("data-lc-cols") || "{}"); } catch (e) { return null; }
+    var src = sourceOfPart(w), cols = src ? columnsOf(src) : null;
+    if (!cols) return null;
+    var have = {}; cols.forEach(function (c) { have[c.toLowerCase()] = 1; });
+    /* columns the part computes itself (compute="photo = …; age2 = …") count as its own */
+    namesIn((knobs.compute || "").split(/[;\n]/).map(function (x) { return x.split("=")[0]; }).join(",")).forEach(function (c) { have[c.toLowerCase()] = 1; });
+    var bad = [];
+    Object.keys(knobs).forEach(function (k) {
+      if (k === "compute") return;
+      var v = knobs[k];
+      if (String(v).charAt(0) === "=") { v = (w._lcResolved || {})[k]; if (v == null) return; }
+      namesIn(v).forEach(function (n) { if (!have[n.toLowerCase()]) bad.push({ knob: k, name: n, near: near(n, cols) }); });
+    });
+    return { source: src, columns: cols, bad: bad };
+  }
+  function gatePaint(w, r) {
+    var note = w.previousElementSibling && w.previousElementSibling.classList.contains("lc-gate2") ? w.previousElementSibling : null;
+    if (!r || !r.bad.length) { if (note) note.remove(); w.removeAttribute("data-lc-gate"); return; }
+    if (!note) { note = document.createElement("p"); note.className = "lc-gate2"; note.setAttribute("role", "status"); w.parentNode.insertBefore(note, w); }
+    w.setAttribute("data-lc-gate", "bad");
+    note.textContent = "⚠ " + r.bad.map(function (b) { return b.knob + " = " + b.name + (b.near ? " (did you mean " + b.near + "?)" : ""); }).join(" · ") +
+      " — not " + (r.bad.length > 1 ? "columns" : "a column") + " of " + r.source + ", which has " + r.columns.slice(0, 12).join(", ") + (r.columns.length > 12 ? "…" : "") + ".";
+  }
+  var gateT = null;
+  function gateRun() { clearTimeout(gateT); gateT = setTimeout(function () { document.querySelectorAll("[data-lc-cols]").forEach(function (w) { gatePaint(w, gateCheck(w)); }); }, 150); }
+  window.lcColumnsGate = gateRun;   /* not lcGateRun: that one is the classroom console's workflow dispatch */
+  /* every mismatch on the page, for a proof or the fleet */
+  window.lcColumnsReport = function () {
+    var out = [];
+    document.querySelectorAll("[data-lc-cols]").forEach(function (w) { var r = gateCheck(w); if (r) r.bad.forEach(function (b) { out.push({ part: w.getAttribute("data-lc-id") || w.className.split(" ")[0], knob: b.knob, name: b.name, source: r.source, near: b.near }); }); });
+    return out;
+  };
+  document.addEventListener("lc-model-changed", gateRun);
+  document.addEventListener("lc-gate", gateRun);
+  /* its own hooks, whether the page has cells or not: data landing, and the page drawn */
+  function gateHook() {
+    var set = window.lcSetDataset;
+    if (set && !set._lcGate) { window.lcSetDataset = function (id, data) { set(id, data); gateRun(); }; window.lcSetDataset._lcGate = true; window.lcSetDataset._lcCells = set._lcCells; }
+    gateRun(); setTimeout(gateRun, 1500);
+  }
+  if (document.readyState !== "loading") setTimeout(gateHook, 0); else document.addEventListener("DOMContentLoaded", gateHook);
+  /* AN EXPRESSION IN A SETTING (the escape door): "= …" evaluated in the page's Python, self.source
+     being the part's source — the result as JSON (a name, or a list of names) */
+  window.lcKnobEval = function (expr, src) {
+    var p = window.lcPageRuntime ? window.lcPageRuntime() : null;
+    if (!p) return Promise.reject(new Error("no page runtime"));
+    return p.then(function (m) {
+      var self = selfOf(null, src);
+      var out = evalExprs(m, ["json.dumps(" + deSmart(String(expr).replace(/^\s*=\s*/, "")) + ")"], [self]);
+      var t = out && out.length ? out[0] : "";
+      if (t.charAt(0) === "⚠") throw new Error(t.slice(1).trim());
+      return JSON.parse(t);
+    });
+  };
+
   window.lcCellsRescan = function () {
+    gateRun();
     if (!collect()) return;
     if (!window.lcPageRuntime) return;
     if (_runtime) { evalAll(_runtime); return; }

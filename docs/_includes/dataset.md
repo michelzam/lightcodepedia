@@ -1719,6 +1719,9 @@ Auto-included by docs/_layouts/default.html.
     wrap.className = "lc-datagrid";
     wrap.setAttribute("data-bind", bindId);
     if (lcId) wrap.setAttribute("data-lc-id", lcId);
+    /* GATE 2 — the column settings this part declares, for the page's one check (cells.md) */
+    (function () { var c = {}; ["sort", "columns", "dates", "locked", "compute"].forEach(function (k) { var v = el.getAttribute(k); if (v) c[k] = v; }); if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
+
     el.parentNode.replaceChild(wrap, el);
     el = wrap;
     var bodyEl = el;

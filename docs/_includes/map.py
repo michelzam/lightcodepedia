@@ -6,7 +6,7 @@ class Map(Block):
     lon      = Attr(float)                  # the other spelling of lng
     zoom     = Attr(int, 12)                # 1 the world, 18 a street
     height   = Attr(int, 350)               # pixels
-    tiles    = Attr(str, "positron")        # the map's look — positron, liberty, bright
+    tiles    = Attr(str, "liberty")         # the map's look — liberty (colours, the default), bright, positron (quiet grey)
     pitch    = Attr(float, 0)               # tilt, in degrees — 0 seen from above
     bearing  = Attr(float, 0)               # rotation, in degrees — 0 north up
     fit      = Attr(bool, True)             # frames all the markers; false keeps lat, lng and zoom

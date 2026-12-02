@@ -4,8 +4,8 @@ class Form(Block):
     title    = Attr(str)                    # its title bar
     format   = Attr(str, "yaml")            # yaml, csv or json — the fence's or the file's
     editable = Attr(bool)                   # fields can be typed in (a card on a class edits unless "false")
-    fields   = Attr(str)                    # which fields show, in order — name: int takes a number (a card on a plain list)
-    locked   = Attr(str)                    # fields shown, never typed in, comma-separated
+    fields   = Attr(str, of="source")                    # which fields show, in order — name: int takes a number (a card on a plain list)
+    locked   = Attr(str, of="source")                    # fields shown, never typed in, comma-separated
     compute  = Attr(str)                    # ƒ fields the card derives from the others
     persist  = Attr(str)                    # where typed values are kept between visits
     sliders  = Attr(str)                    # numeric fields drawn as range gauges, comma-separated

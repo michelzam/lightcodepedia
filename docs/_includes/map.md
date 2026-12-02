@@ -198,7 +198,7 @@ Auto-included by docs/_layouts/default.html.
         container: gid,
         // tiles="liberty" (or "bright"): OpenFreeMap's coloured styles, green
         // woods and blue water, as free as the grey default
-        style: "https://tiles.openfreemap.org/styles/" + (el.getAttribute("tiles") || "positron"),
+        style: "https://tiles.openfreemap.org/styles/" + (el.getAttribute("tiles") || "liberty"),
         center: [centerLon, centerLat],
         zoom: zoom,
         pitch: parseFloat(el.getAttribute("pitch") || "0"),

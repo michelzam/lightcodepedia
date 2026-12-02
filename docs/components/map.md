@@ -91,7 +91,7 @@ The fenced block rows become map markers. An empty fenced block (no rows after t
 | `zoom="N"` | `12` | Initial zoom level (1 = world, 18 = street) |
 | `bind="grid_id"` | — | A marker follows the grid's selected row (or a form's lat/lon); bound to a grid, the map also flies to the row picked, at `zoom=` |
 | `height="N"` | `350` | Map height in pixels |
-| `tiles="name"` | `positron` | The look of the tiles: `positron` is quiet grey; `liberty` and `bright` colour the woods green and the water blue. All free (OpenFreeMap). |
+| `tiles="name"` | `liberty` | The look of the tiles: `liberty` (the default since 2026-11-30) and `bright` colour the woods green and the water blue; `positron` is quiet grey. All free (OpenFreeMap). |
 
 **Street-level zoom on the Eiffel Tower:**
 

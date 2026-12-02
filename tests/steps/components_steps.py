@@ -1235,3 +1235,42 @@ def step_chart_beads(context, cid, beads, x):
 def step_chart_titled(context, cid, text):
     chart = context.page.locator('[data-lc-id="%s"]' % cid)
     expect(chart.locator(".lc-chart-title").first).to_have_text(text, timeout=20_000)
+
+
+# ── self.source and a card fed by a dataset (self_source.feature) ──────────
+
+@then('the block "{block_id}" reads "{text}"')
+def step_block_reads(context, block_id, text):
+    expect(context.page.locator("#" + block_id)).to_have_text(text, timeout=20_000)
+
+
+@then('the card "{form_id}" fed by its dataset shows "{value}"')
+def step_card_shows(context, form_id, value):
+    expect(context.page.locator(".lc-form[data-lc-id='%s'] .lc-form-body" % form_id)).to_contain_text(value, timeout=20_000)
+
+
+# ── gate 2 (gate2.feature) ──────────────────────────────────────────────────
+
+@then('the page reports the column "{name}" of "{knob}" on the part "{part}"')
+def step_gate2_report(context, name, knob, part):
+    context.page.wait_for_function("""([n, k, p]) => window.lcColumnsReport && window.lcColumnsReport()
+        .some(r => r.name === n && r.knob === k && r.part === p)""", arg=[name, knob, part], timeout=20_000)
+
+
+@then('a calm line above the part "{part}" says "{text}"')
+def step_gate2_line(context, part, text):
+    context.page.wait_for_function("""([p, t]) => { const w = document.querySelector("[data-lc-id='" + p + "']");
+        const n = w && w.previousElementSibling; return !!n && n.classList.contains('lc-gate2') && n.textContent.includes(t); }""",
+        arg=[part, text], timeout=20_000)
+
+
+@then('the part "{part}" computed its "{knob}" as "{value}"')
+def step_gate2_resolved(context, part, knob, value):
+    context.page.wait_for_function("""([p, k, v]) => { const w = document.querySelector("[data-lc-id='" + p + "']");
+        return !!w && !!w._lcResolved && w._lcResolved[k] === v; }""", arg=[part, knob, value], timeout=20_000)
+
+
+@then('the page reports no column of the part "{part}"')
+def step_gate2_clean(context, part):
+    bad = context.page.evaluate("(p) => window.lcColumnsReport().filter(r => r.part === p)", part)
+    assert not bad, bad

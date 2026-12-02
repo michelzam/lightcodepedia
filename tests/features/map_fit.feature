@@ -81,3 +81,22 @@ Feature: A map frames its own markers
     And I wait for the page to be interactive
     Then the map was made with the "liberty" style
 
+
+  Scenario: A map with no tiles= is coloured by default, and positron stays on request
+    Michel, 2026-11-30: "map components should be with colors by default, centered around the
+    location". The grey look is now asked for by name.
+
+    Given the GitHub contents API serves "courses/demo/mod/plain.md" with the document:
+      """
+      # Plain map
+
+      ```csv
+      name,lat,lng
+      UWM Lubar Hall,43.0766,-87.8815
+      ```
+      {: .map zoom="14" height="300" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/mod/plain.md"
+    And I wait for the page to be interactive
+    Then the map was made with the "liberty" style
+    And the map was never fitted
