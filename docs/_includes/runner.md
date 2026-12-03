@@ -1373,8 +1373,27 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
     obs.observe(root, { childList: true, subtree: true });
   }
 
+  /* A RUNNER ASKED THE SAME IS THE SAME (Michel, 2026-12-03, Module 10 page 4:
+     "when I … type Trader, the editor is very slow"): its file, resolved, and
+     every setting written on it */
+  function runnerSig(el) {
+    var src = relativeSrc(el, (el.getAttribute && el.getAttribute("src")) || "");
+    return [src].concat([].map.call(el.attributes || [], function (a) { return a.name + "=" + a.value; })
+      .filter(function (x) { return !/^(data-lc-|class=|style=)/.test(x); }).sort()).join("|");
+  }
+  window.lcRunnerSig = function (el) { return el && el.getAttribute && el.getAttribute("src") ? runnerSig(el) : ""; };
   function upgradeRunner(el) {
     if (el.dataset.lcUpgraded) return;
+    /* a pad's whole redraw kept this runner's drawing (mdpad.md, _lcRunPool):
+       asked the same, it is put back as it was — not fetched, not run again */
+    if (el.getAttribute && el.getAttribute("quiet") !== "true" && el.getAttribute("src")) {
+      for (var ph = el.parentNode; ph && ph.nodeType === 1; ph = ph.parentNode) {
+        if (!ph._lcRunPool) continue;
+        var sg = runnerSig(el), kw = ph._lcRunPool[sg];
+        if (kw && el.parentNode) { delete ph._lcRunPool[sg]; el.parentNode.replaceChild(kw, el); return; }
+        break;
+      }
+    }
     el.dataset.lcUpgraded = "1";
     var fixedSrc = relativeSrc(el, (el.getAttribute && el.getAttribute("src")) || "");
     /* title="Adoption Day" → the embed wears a window bar. Absent = the plain
@@ -1399,6 +1418,9 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
     /* an embedded window keeps the author's id, so a tour's at: and the
        x-ray verb can address it like any other part (Michel, 2026-09-22) */
     if (fixedSrc && el.id) { wrap.id = el.id; wrap.setAttribute("data-lc-id", el.id); }
+    /* what this runner was asked: a pad's whole redraw puts back a runner
+       asked the same, drawn as it is (mdpad.md, lcRunnerSig) */
+    if (fixedSrc) wrap.setAttribute("data-lc-runner-sig", runnerSig(el));
     el.parentNode.replaceChild(wrap, el);
     var status = wrap.querySelector(".lc-run-status");
     var root = wrap.querySelector(".lc-run");

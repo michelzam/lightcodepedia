@@ -1613,6 +1613,18 @@ Auto-included by docs/_layouts/default.html.
           var r = w.querySelector(":scope > .lc-run");
           if (r && r.dataset.lcSrc && !keptImp[r.dataset.lcSrc]) keptImp[r.dataset.lcSrc] = w;
         });
+        /* …AND SO DO THE RUNNERS (Michel, 2026-12-03, page 4: "when I try to add
+           a chart … the editor is very slow"): the app's tabs run whole pages —
+           the market, the POC and its own tabs — and every pause ran them all
+           again. A runner asked the same (its file, its settings) is put back
+           as drawn; a changed one runs anew */
+        var keptRun = {};
+        [].forEach.call(body.querySelectorAll(".lc-runner-embed[data-lc-runner-sig]:not(.lc-runner-quiet)"), function (w) {
+          var outer = w.parentElement && w.parentElement.closest(".lc-runner");
+          if (outer && body.contains(outer)) return;   /* a runner inside a runner of this preview goes with it */
+          var k = w.getAttribute("data-lc-runner-sig");
+          if (k && !keptRun[k]) keptRun[k] = w;
+        });
         var next = document.createElement("div");
         next.innerHTML = inline(window.marked.parse(norm));
         if (keep.h) body.style.minHeight = keep.h + "px";
@@ -1623,6 +1635,10 @@ Auto-included by docs/_layouts/default.html.
           var k = window.lcImportSrc(p), w = keptImp[k];
           if (w && p.parentNode) { p.parentNode.replaceChild(w, p); delete keptImp[k]; }
         });
+        /* the runners are drawn by the scan (a tabs fence makes its panels
+           then): the pool rides the preview, and a runner asked the same takes
+           its drawing from it (runner.md) — a tab opened later too */
+        body._lcRunPool = keptRun;
         kept = keep;                          /* restored below, once the scan has built the tabs */
       } else {
         var lines = v.split("\n"), fresh = [], used = [];

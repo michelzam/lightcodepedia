@@ -2518,7 +2518,12 @@ Auto-included by docs/_layouts/default.html.
         var make = function (kind) {
           pendingNew = {};
           (window.lcDatasets[bindId] || []).forEach(function (r) { pendingNew[String(r.obj)] = 1; });
-          setTimeout(function () { pendingNew = null; }, 4000);
+          /* ＋ WAITS ITS TURN (Michel, 2026-12-03, Canvas, Module 10 page 2: "a new
+             row is created at the end, BUT the cursor gets on the first row"): a
+             busy page runs ＋ late — the new row was looked for 4 s, then not at
+             all. Now it is looked for until it comes (30 s at most) */
+          var mark = pendingNew;
+          setTimeout(function () { if (pendingNew === mark) pendingNew = null; }, 30000);
           window.lcModelOp(bindId, { t: "new", kind: kind && kind !== bindId ? kind : "" },
             "_lc_new(" + JSON.stringify(bindId) + (kind && kind !== bindId ? "," + JSON.stringify(kind) : "") + ")");
         };
@@ -2820,6 +2825,7 @@ Auto-included by docs/_layouts/default.html.
         function keyOf(r) { return r && r.obj != null ? "o:" + r.obj : null; }
         trs.forEach(function (tr, i) {
           tr.addEventListener("click", function () {
+            pendingNew = null;   /* a row picked by hand: ＋'s row is no longer followed */
             trs.forEach(function (x) { x.classList.remove("lc-dg-selected"); });
             tr.classList.add("lc-dg-selected");
             selKey = keyOf(slice[i]) || "i:" + i;
@@ -2913,10 +2919,16 @@ Auto-included by docs/_layouts/default.html.
         };
         /* ➕ New just made one: it is the row nobody had before — select it,
            show it, and the bound card follows */
+        /* …and FOLLOWED a moment: the table gives the new row its id and it
+           comes back as another object (Michel, 2026-12-03: "the cursor gets
+           on the first row") — for 3 s after it shows, the row nobody had
+           before ＋ stays the one selected; a click elsewhere ends it */
+        if (pendingNew && pendingNew._at && Date.now() - pendingNew._at > 3000) pendingNew = null;
         if (pendingNew) {
-          for (var ni = 0; ni < slice.length; ni++) {
+          for (var ni = slice.length - 1; ni >= 0; ni--) {
             if (slice[ni].obj != null && !pendingNew[String(slice[ni].obj)]) {
-              pendingNew = null;
+              if (!pendingNew._at) pendingNew._at = Date.now();
+              if (keyOf(slice[ni]) === selKey) break;   /* still the one selected: nothing to do (the caret stays where the typing is) */
               selKey = keyOf(slice[ni]);
               selSig = sigOf(slice[ni]);
               lastPubJson = JSON.stringify(slice[ni]);

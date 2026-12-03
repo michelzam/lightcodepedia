@@ -82,6 +82,11 @@ declares.) A file is imported **once** per page: an app that imports a
 file, and runs a page importing it too, gets its classes and parts once —
 the second import stays a quiet marker.
 
+In a pad, a runner (or an import) is not run again while you type: a
+redraw of the whole preview — an app's tabs — puts back each runner asked
+the same, with the same file and the same settings, as it was drawn.
+Change its line and it runs anew.
+
 [Teams](/run_samples/teams.md)
 {: .import #teams_data }
 
