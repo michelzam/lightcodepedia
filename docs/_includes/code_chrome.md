@@ -579,6 +579,46 @@
      before it; dragging it shares the row differently, a double-click
      gives equal columns back. For this visit only; on a phone the row
      stacks and the handle goes. resize="false" keeps the row fixed. */
+  /* A GRIP, DRAGGED — the grid's grip, a beside part's handle (Michel, 2026-12-03,
+     on his phone: "hard to catch with the finger, and it interferes with scrolling
+     and selecting text inadvertently"). A mouse drags at once. A finger drags
+     after a short press, like a column header: a swipe that starts on a grip
+     still scrolls the page; the page's text is never selected while it drags.
+     start() says the drag may begin (false: not now); move(d) gets the pixels
+     moved along the axis since. */
+  window.lcGripDrag = function (grip, wrap, axis, start, move) {
+    function begin() { var ok = start() !== false; if (ok) { wrap.setAttribute("data-lc-resizing", "1"); document.documentElement.setAttribute("data-lc-resizing", "1"); } return ok; }
+    function finish() { wrap.removeAttribute("data-lc-resizing"); document.documentElement.removeAttribute("data-lc-resizing"); }
+    grip.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "touch" || e.button) return;
+      var p0 = axis === "y" ? e.clientY : e.clientX;
+      if (!begin()) return;
+      e.preventDefault();
+      try { grip.setPointerCapture(e.pointerId); } catch (_) {}
+      var kinds = ["pointerup", "pointercancel", "lostpointercapture"];
+      function mv(ev) { if (ev.buttons === 0) { up(); return; } move((axis === "y" ? ev.clientY : ev.clientX) - p0); }
+      function up() { finish(); grip.removeEventListener("pointermove", mv); kinds.forEach(function (k) { grip.removeEventListener(k, up); }); }
+      grip.addEventListener("pointermove", mv);
+      kinds.forEach(function (k) { grip.addEventListener(k, up); });
+    });
+    grip.addEventListener("touchstart", function (e) {
+      if (e.touches.length !== 1) return;
+      var t = e.touches[0], x0 = t.clientX, y0 = t.clientY, armed = false, on = false;
+      var hold = setTimeout(function () { armed = true; on = begin(); }, 250);
+      function mv(ev) {
+        var u = ev.touches[0], dx = u.clientX - x0, dy = u.clientY - y0;
+        if (!armed) { if (Math.abs(dx) + Math.abs(dy) > 8) end(); return; }   /* a swipe: the page scrolls */
+        if (ev.cancelable) ev.preventDefault();
+        if (on) move(axis === "y" ? dy : dx);
+      }
+      function end() {
+        clearTimeout(hold); if (on) finish(); on = false;
+        grip.removeEventListener("touchmove", mv); grip.removeEventListener("touchend", end); grip.removeEventListener("touchcancel", end);
+      }
+      grip.addEventListener("touchmove", mv, { passive: false });
+      grip.addEventListener("touchend", end); grip.addEventListener("touchcancel", end);
+    }, { passive: true });
+  };
   function _besideGrip(row, el, col) {
     var g = document.createElement("div");
     g.className = "lc-beside-grip";
@@ -587,26 +627,15 @@
     g.style.gridColumn = String(col);
     row.insertBefore(g, el);
     var faces = function () { return [].filter.call(row.children, function (n) { return !_faceless(n); }); };
-    g.addEventListener("pointerdown", function (e) {
-      if (e.button) return;
-      var w = faces().map(function (n) { return n.getBoundingClientRect().width; });
-      var i = col - 1, x0 = e.clientX, a0 = w[i - 1], b0 = w[i];
-      if (a0 == null || b0 == null) return;
-      e.preventDefault();
-      try { g.setPointerCapture(e.pointerId); } catch (_) {}
-      row.setAttribute("data-lc-resizing", "1");
-      function move(ev) {
-        if (ev.buttons === 0) { up(); return; }
-        var dx = Math.max(80 - a0, Math.min(b0 - 80, ev.clientX - x0));
-        w[i - 1] = a0 + dx; w[i] = b0 - dx;
-        row.style.gridTemplateColumns = w.map(function (v) { return "minmax(0, " + Math.round(v) + "fr)"; }).join(" ");
-      }
-      function up() {
-        row.removeAttribute("data-lc-resizing");
-        ["pointermove", "pointerup", "pointercancel", "lostpointercapture"].forEach(function (k) { g.removeEventListener(k, k === "pointermove" ? move : up); });
-      }
-      g.addEventListener("pointermove", move);
-      ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (k) { g.addEventListener(k, up); });
+    var w, a0, b0, i = col - 1;
+    window.lcGripDrag(g, row, "x", function () {
+      w = faces().map(function (n) { return n.getBoundingClientRect().width; });
+      a0 = w[i - 1]; b0 = w[i];
+      return a0 != null && b0 != null;
+    }, function (d) {
+      var dx = Math.max(80 - a0, Math.min(b0 - 80, d));
+      w[i - 1] = a0 + dx; w[i] = b0 - dx;
+      row.style.gridTemplateColumns = w.map(function (v) { return "minmax(0, " + Math.round(v) + "fr)"; }).join(" ");
     });
     g.addEventListener("dblclick", function () { row.style.gridTemplateColumns = "repeat(" + faces().length + ", 1fr)"; });
   }

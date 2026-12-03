@@ -15,7 +15,10 @@ Auto-included by docs/_layouts/default.html.
 .lc-blocks { display: grid; gap: 18px; margin: 1em 0; }
 /* the handle on a beside part's left: in the gap, the mdpad grip turned upright */
 .lc-blocks[data-lc-beside] { position: relative; }
-.lc-beside-grip { position: absolute; grid-row: 1; top: 0; bottom: 0; left: -13px; width: 8px; cursor: col-resize; touch-action: none; z-index: 2; display: flex; align-items: center; justify-content: center; }
+.lc-beside-grip { position: absolute; grid-row: 1; top: 0; bottom: 0; left: -13px; width: 8px; cursor: col-resize; z-index: 2; display: flex; align-items: center; justify-content: center; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (pointer: coarse) { .lc-beside-grip { left: -21px; width: 24px; } }
+/* while a grip drags, nothing on the page is selected */
+html[data-lc-resizing], html[data-lc-resizing] * { -webkit-user-select: none !important; user-select: none !important; }
 .lc-beside-grip::before { content: ""; width: 4px; height: 3.2em; border-radius: 3px; background: #c4c9d4; }
 .lc-beside-grip:hover::before, .lc-blocks[data-lc-resizing] > .lc-beside-grip::before { background: #0066cc; }
 /* layout="behind": the parts in one place, as tabs — every pane laid out in the

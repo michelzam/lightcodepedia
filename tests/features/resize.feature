@@ -83,3 +83,15 @@ Feature: ↕ ↔ The reader resizes a grid, and a beside row — resize= is on b
     When I double-click the grip under the grid "all"
     Then the grid "all" shows every row again
 
+  @mobile
+  Scenario: On a phone, a swipe that starts on the grip scrolls the page and leaves the grid as it was
+    # Michel 2026-12-03, on his phone: "hard to catch with the finger, and it interferes with scrolling and selecting text"
+    When on the phone I swipe up from the grip under the grid "tall"
+    Then the page scrolled past the grip
+    And the grid "tall" is 160 pixels tall at most
+
+  @mobile
+  Scenario: On a phone, the grip is pressed a moment, then dragged: the grid grows, and no text is selected
+    When on the phone I press the grip under the grid "tall", hold it, and drag it down by 120 pixels
+    Then the grid "tall" is 280 pixels tall at most
+    And no text on the page is selected

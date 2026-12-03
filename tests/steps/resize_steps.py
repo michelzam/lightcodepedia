@@ -108,3 +108,46 @@ def step_scrolls(context, gid):
 def step_all_rows(context, gid):
     got = context.page.locator("[data-lc-id='%s'] .lc-dg-scroll" % gid).first.evaluate("e => [e.clientHeight, e.scrollHeight, getComputedStyle(e).maxHeight]")
     assert got[2] == "none" and got[0] >= got[1] - 1, got
+
+
+# ── the phone: real touches through Chromium's input pipeline (CDP), so a
+# prevented touchmove truly blocks the scroll, as on the phone ────────────
+def _touch_path(context, gid, dy, hold_ms, step_ms):
+    g = _grip(context, gid)
+    g.scroll_into_view_if_needed()
+    context.page.evaluate("() => window.scrollBy(0, 200)")   # the grip in the middle of the screen
+    context.page.wait_for_timeout(300)
+    b = g.bounding_box()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    context.scroll0 = context.page.evaluate("() => window.scrollY")
+    cdp = context.page.context.new_cdp_session(context.page)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    if hold_ms:
+        context.page.wait_for_timeout(hold_ms)
+    for k in range(1, 7):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y + dy * k / 6}]})
+        context.page.wait_for_timeout(step_ms)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    context.page.wait_for_timeout(700)
+
+
+@when('on the phone I swipe up from the grip under the grid "{gid}"')
+def step_swipe(context, gid):
+    _touch_path(context, gid, -240, 0, 20)
+
+
+@when('on the phone I press the grip under the grid "{gid}", hold it, and drag it down by {px:d} pixels')
+def step_hold_drag(context, gid, px):
+    _touch_path(context, gid, px, 400, 40)
+
+
+@then("the page scrolled past the grip")
+def step_scrolled(context):
+    now = context.page.evaluate("() => window.scrollY")
+    assert now > context.scroll0 + 50, (context.scroll0, now)
+
+
+@then("no text on the page is selected")
+def step_no_sel(context):
+    sel = context.page.evaluate("() => String(window.getSelection())")
+    assert not sel.strip(), repr(sel)

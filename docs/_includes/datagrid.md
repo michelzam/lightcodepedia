@@ -41,7 +41,8 @@ Auto-included by docs/_layouts/default.html (before dataset.md so the
    while using the grid, just like the height for mdpads, True by default"):
    the mdpad's bar, drag it to make the grid taller or shorter while working;
    a double-click gives the author's height back. For this visit only. */
-.lc-dg-vgrip { height: 10px; cursor: ns-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.lc-dg-vgrip { height: 10px; cursor: ns-resize; display: flex; align-items: center; justify-content: center; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (pointer: coarse) { .lc-dg-vgrip { height: 26px; } }   /* a finger's target; the bar stays thin */
 .lc-dg-vgrip::before { content: ""; width: 3.2em; height: 4px; border-radius: 3px; background: #c4c9d4; }
 .lc-dg-vgrip:hover::before, [data-lc-resizing] .lc-dg-vgrip::before { background: #0066cc; }
 .lc-datagrid-status { padding: 0.7em 1em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; color: #666; font-style: italic; }
@@ -251,30 +252,14 @@ Auto-included by docs/_layouts/default.html (before dataset.md so the
   /* the drag itself, shared with the source-bound table (dataset.md): the
      grip moves the target's height (or max-height) with the pointer */
   window.lcDgVGrip = function (wrap, grip, target, prop, authored) {
-    grip.addEventListener("pointerdown", function (e) {
-      if (e.button) return;
-      var t = target(); if (!t) return;
-      e.preventDefault();
-      var y0 = e.clientY, h0 = t.getBoundingClientRect().height;
-      try { grip.setPointerCapture(e.pointerId); } catch (_) {}
-      wrap.setAttribute("data-lc-resizing", "1");
-      function move(ev) {
-        if (ev.buttons === 0) { up(); return; }
-        var h = Math.max(120, Math.round(h0 + ev.clientY - y0));
-        t.style[prop] = h + "px";
-        wrap._lcH = h;
-      }
-      function up() {
-        wrap.removeAttribute("data-lc-resizing");
-        grip.removeEventListener("pointermove", move);
-        grip.removeEventListener("pointerup", up);
-        grip.removeEventListener("pointercancel", up);
-        grip.removeEventListener("lostpointercapture", up);
-      }
-      grip.addEventListener("pointermove", move);
-      grip.addEventListener("pointerup", up);
-      grip.addEventListener("pointercancel", up);
-      grip.addEventListener("lostpointercapture", up);
+    var t, h0;
+    window.lcGripDrag(grip, wrap, "y", function () {
+      t = target(); if (!t) return false;
+      h0 = t.getBoundingClientRect().height;
+    }, function (d) {
+      var h = Math.max(120, Math.round(h0 + d));
+      t.style[prop] = h + "px";
+      wrap._lcH = h;
     });
     grip.addEventListener("dblclick", function () {
       var t = target(); if (!t) return;

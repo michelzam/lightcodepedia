@@ -111,7 +111,7 @@ selects its row instead; the card shows the address with **↗ Open**.
 | `#id` | Optional — auto-assigned if omitted; add one only to bind or reference this grid |
 | `title="…"` | Title bar shown above the grid |
 | `height="400"` | Grid height in pixels (default 400) |
-| `resize="false"` | The grip under the grid goes. By default the reader drags it to make the grid taller or shorter while working — a double-click gives its height back. A grid that shows all its rows scrolls once it is dragged shorter. For that visit only |
+| `resize="false"` | The grip under the grid goes. By default the reader drags it to make the grid taller or shorter while working — a double-click gives its height back. A grid that shows all its rows scrolls once it is dragged shorter. On a phone, press the grip a moment, then drag; a swipe that starts on it still scrolls the page. For that visit only |
 | `dates="time, city_time@tz"` | These columns print as a date and an hour, `Oct 23 12:00 PM`: a time written without a zone as written, one with a zone on the reader's clock — or, with `@tz`, in the zone the row's `tz` column names (`Europe/London`) |
 | `format="yaml"` | `yaml` (default), `json`, or `csv` |
 | `editable="true"` | Double-click a cell to edit in place — see below |
