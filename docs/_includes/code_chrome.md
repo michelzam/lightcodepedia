@@ -427,7 +427,7 @@
      shows (Michel, 2026-10-09). The faceless ones ride along, in source
      order, so a pad's block map stays exact. */
   function _faceless(n) {
-    return n.classList.contains("dataset") || n.classList.contains("lc-dataset") ||
+    return n.classList.contains("lc-beside-grip") || n.classList.contains("dataset") || n.classList.contains("lc-dataset") ||
            (n.classList.contains("query") && n.getAttribute("editable") !== "true") || n.classList.contains("lc-query");
   }
   /* a tab's name: the part's link words ([the walks](#)), else its title,
@@ -573,6 +573,43 @@
       set(st ? !!st.floating : margin() >= 320 && window.innerWidth > 700);
     }, 0);
   }
+  /* resize= on a beside part — THE HANDLE ON ITS LEFT (Michel, 2026-12-03:
+     "for the components with layout=beside: a handle on the left side,
+     True by default"). It stands in the gap between the part and the one
+     before it; dragging it shares the row differently, a double-click
+     gives equal columns back. For this visit only; on a phone the row
+     stacks and the handle goes. resize="false" keeps the row fixed. */
+  function _besideGrip(row, el, col) {
+    var g = document.createElement("div");
+    g.className = "lc-beside-grip";
+    g.setAttribute("aria-hidden", "true");
+    g.title = "drag to share the row differently — double-click: equal again";
+    g.style.gridColumn = String(col);
+    row.insertBefore(g, el);
+    var faces = function () { return [].filter.call(row.children, function (n) { return !_faceless(n); }); };
+    g.addEventListener("pointerdown", function (e) {
+      if (e.button) return;
+      var w = faces().map(function (n) { return n.getBoundingClientRect().width; });
+      var i = col - 1, x0 = e.clientX, a0 = w[i - 1], b0 = w[i];
+      if (a0 == null || b0 == null) return;
+      e.preventDefault();
+      try { g.setPointerCapture(e.pointerId); } catch (_) {}
+      row.setAttribute("data-lc-resizing", "1");
+      function move(ev) {
+        if (ev.buttons === 0) { up(); return; }
+        var dx = Math.max(80 - a0, Math.min(b0 - 80, ev.clientX - x0));
+        w[i - 1] = a0 + dx; w[i] = b0 - dx;
+        row.style.gridTemplateColumns = w.map(function (v) { return "minmax(0, " + Math.round(v) + "fr)"; }).join(" ");
+      }
+      function up() {
+        row.removeAttribute("data-lc-resizing");
+        ["pointermove", "pointerup", "pointercancel", "lostpointercapture"].forEach(function (k) { g.removeEventListener(k, k === "pointermove" ? move : up); });
+      }
+      g.addEventListener("pointermove", move);
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (k) { g.addEventListener(k, up); });
+    });
+    g.addEventListener("dblclick", function () { row.style.gridTemplateColumns = "repeat(" + faces().length + ", 1fr)"; });
+  }
   function _foldBeside(root) {
     root.querySelectorAll("[beside], [layout]").forEach(function (el) {
       if (el.dataset.lcBeside) return;
@@ -640,6 +677,7 @@
         }
         var faces = Array.prototype.filter.call(row.children, function (n) { return !_faceless(n); }).length;
         row.style.gridTemplateColumns = "repeat(" + faces + ", 1fr)";
+        if (faces > 1 && !/^(false|0|off|no)$/i.test(el.getAttribute("resize") || "")) _besideGrip(row, el, faces);
         return;
       }
       /* behind: each face in a pane, all panes in one place, the first in front */

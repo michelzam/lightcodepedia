@@ -37,6 +37,13 @@ Auto-included by docs/_layouts/default.html (before dataset.md so the
   color: #475569; background: #eef2f7; border-radius: 99px; padding: 0.1em 0.6em;
   text-transform: none; letter-spacing: 0; }
 .lc-datagrid-grid { width: 100%; }
+/* resize= — THE GRIP UNDER A GRID (Michel, 2026-12-03: "resize vertically
+   while using the grid, just like the height for mdpads, True by default"):
+   the mdpad's bar, drag it to make the grid taller or shorter while working;
+   a double-click gives the author's height back. For this visit only. */
+.lc-dg-vgrip { height: 10px; cursor: ns-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.lc-dg-vgrip::before { content: ""; width: 3.2em; height: 4px; border-radius: 3px; background: #c4c9d4; }
+.lc-dg-vgrip:hover::before, [data-lc-resizing] .lc-dg-vgrip::before { background: #0066cc; }
 .lc-datagrid-status { padding: 0.7em 1em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; color: #666; font-style: italic; }
 /* min-height: this is where an unwired grid comes to rest, and the ⚙️ that
    repairs it is aimed with a thumb — a one-line notice is not a target. */
@@ -234,9 +241,47 @@ Auto-included by docs/_layouts/default.html (before dataset.md so the
     }
     html += '<div class="lc-datagrid-status">loading grid…</div>';
     html += '<div class="lc-datagrid-grid ag-theme-alpine" style="height:' + (opts.height || 400) + 'px; display:none;"></div>';
+    if (opts.resize !== false) html += '<div class="lc-dg-vgrip" title="drag to resize — double-click: back to its height"></div>';
     div.innerHTML = html;
+    var vg = div.querySelector(".lc-dg-vgrip");
+    if (vg) window.lcDgVGrip(div, vg, function () { return div.querySelector(".lc-datagrid-grid"); }, "height", opts.height || 400);
     return div;
   }
+
+  /* the drag itself, shared with the source-bound table (dataset.md): the
+     grip moves the target's height (or max-height) with the pointer */
+  window.lcDgVGrip = function (wrap, grip, target, prop, authored) {
+    grip.addEventListener("pointerdown", function (e) {
+      if (e.button) return;
+      var t = target(); if (!t) return;
+      e.preventDefault();
+      var y0 = e.clientY, h0 = t.getBoundingClientRect().height;
+      try { grip.setPointerCapture(e.pointerId); } catch (_) {}
+      wrap.setAttribute("data-lc-resizing", "1");
+      function move(ev) {
+        if (ev.buttons === 0) { up(); return; }
+        var h = Math.max(120, Math.round(h0 + ev.clientY - y0));
+        t.style[prop] = h + "px";
+        wrap._lcH = h;
+      }
+      function up() {
+        wrap.removeAttribute("data-lc-resizing");
+        grip.removeEventListener("pointermove", move);
+        grip.removeEventListener("pointerup", up);
+        grip.removeEventListener("pointercancel", up);
+        grip.removeEventListener("lostpointercapture", up);
+      }
+      grip.addEventListener("pointermove", move);
+      grip.addEventListener("pointerup", up);
+      grip.addEventListener("pointercancel", up);
+      grip.addEventListener("lostpointercapture", up);
+    });
+    grip.addEventListener("dblclick", function () {
+      var t = target(); if (!t) return;
+      t.style[prop] = authored + "px";
+      wrap._lcH = 0;
+    });
+  };
 
 
   var EMPTY_MSG = "Empty dataset — nothing to show.";
@@ -736,7 +781,8 @@ Auto-included by docs/_layouts/default.html (before dataset.md so the
          might be empty ("Nothing arrives here yet.") far better than a
          generic line does — and in a wiring lesson that sentence IS the
          hint. */
-      empty: el.getAttribute(prefix + "empty") || ""
+      empty: el.getAttribute(prefix + "empty") || "",
+      resize: !/^(false|0|off|no)$/i.test(el.getAttribute(prefix + "resize") || "")
     };
   }
 
@@ -756,7 +802,7 @@ Auto-included by docs/_layouts/default.html (before dataset.md so the
     var opts = readDatagridOpts(el, "");
     var bindId = el.getAttribute("source") || el.getAttribute("bind") || "";
     var wrapper = buildDatagridWrapper({ id: id, title: title, format: bindId ? "" : format,
-                                        height: height, editable: opts.editable });
+                                        height: height, editable: opts.editable, resize: opts.resize });
     if (bindId) wrapper.setAttribute("data-bind", bindId);
     /* a grid that saves says so, by the name a learner knows it by — a
        proof standing on unsaved rows names it in its verdict */
@@ -836,7 +882,7 @@ Auto-included by docs/_layouts/default.html (before dataset.md so the
     var id = el.id || ("_dg" + (++DG_ID));
     var opts = readDatagridOpts(el, "data-");
     var wrapper = buildDatagridWrapper({ id: id, title: title, format: format, height: height,
-                                        mode: useCdn ? "cdn" : "live", editable: opts.editable });
+                                        mode: useCdn ? "cdn" : "live", editable: opts.editable, resize: opts.resize });
     el.parentNode.replaceChild(wrapper, el);
     var dataPromise = fetch(url)
       .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status + " fetching " + url); return r.text(); })

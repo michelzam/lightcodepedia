@@ -191,6 +191,12 @@ A dataset or a query between them has no face, so "the block above" is
 the last one that shows: the chart lands beside the table, and the query
 rides along inside the row, unseen.
 
+A part beside another wears a **handle on its left**, in the gap: drag it
+and the row is shared differently — a wider table, a narrower chart — and a
+double-click makes the columns equal again. For that visit only; on a phone
+the row stacks and the handle goes. `resize="false"` on the part keeps its
+row as the page drew it.
+
 ```gherkin
 Feature: layout="beside" draws a part next to the one above
   As a learner laying out two faces of one dataset
@@ -205,7 +211,8 @@ Feature: layout="beside" draws a part next to the one above
     :::
     Then they share one row of two equal columns, the query riding along unseen
     :::python
-    assert int(self.row._el.children.length) == 3, int(self.row._el.children.length)
+    parts = int(self.row._el.querySelectorAll(":scope > :not(.lc-beside-grip)").length)
+    assert parts == 3, parts
     assert str(self.row._el.style.gridTemplateColumns) == "repeat(2, 1fr)", str(self.row._el.style.gridTemplateColumns)
     chip = self.row._el.querySelector(".lc-query")
     assert chip is not None and chip.offsetParent is None, "the query shows a face"

@@ -1672,5 +1672,36 @@
    "437548b2c9bff670": "lc-393cc23d491ba6db.mp3",
    "b8af5242901ee64b": "lc-b7274ab8f40a495c.mp3"
   }
+ },
+ "courses-micro_build_ai-module_10-index": {
+  "tour": {
+   "8116d40cfd441aa8": "lc-85f92d12d0a493a3.mp3",
+   "61d9f89f67f0d6af": "lc-5cd83866a33fae2b.mp3",
+   "ca3ca940a6401edd": "lc-bbf3cbb369a334ac.mp3"
+  }
+ },
+ "courses-micro_build_ai-module_10-02_my_listings": {
+  "guide": {
+   "aabbe1015c89eb5f": "lc-72649d678a15d343.mp3",
+   "de4c4df51c387cef": "lc-597b125829136b88.mp3",
+   "81dc00dd649b80f3": "lc-5138c77668d4ca04.mp3"
+  }
+ },
+ "courses-micro_build_ai-module_10-03_trade": {
+  "guide": {
+   "c8a28f0bdb705e30": "lc-a4644a18dee6dc31.mp3",
+   "52390876690bfd34": "lc-48f77c4f24f26909.mp3",
+   "4745f5af1c3cde98": "lc-53ff0afc9b6edb75.mp3",
+   "c57f3f6d9f80a040": "lc-f01d4ee0d1da91fd.mp3"
+  }
+ },
+ "courses-micro_build_ai-module_10-04_ship": {
+  "guide": {
+   "3968f6787c17868e": "lc-39663c9090e208cf.mp3",
+   "b0b8a966e98b7702": "lc-1cc9960c4821f4ee.mp3",
+   "a808a0dfd7e60516": "lc-ee13961b90298d02.mp3",
+   "7614e840410c9ffc": "lc-16529807468827a4.mp3",
+   "bbbd7e26325a95dd": "lc-ae02ae79ca48cd58.mp3"
+  }
  }
 }

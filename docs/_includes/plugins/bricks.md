@@ -418,6 +418,7 @@ bricks on a green plate) feeds the same board — next step.
     function draw() {
       if (!iconsAsked && window.lcComponentIcons) { iconsAsked = true; window.lcComponentIcons().then(function (m) { ICONS = m || {}; draw(); }); }
       var list = api.list(), gs = groupsOf(list), ids = list.map(function (b) { return idOf(b.deco); });
+      drawnSig = list.map(function (b) { return b.head + "\u0001" + b.deco; }).join("\u0002");
       brd.innerHTML = "";
       /* ＋ ON TOP (Michel: "a '+' on top of the board to add a new one on top") */
       var top = document.createElement("div"); top.className = "lc-bricks-top";
@@ -814,7 +815,28 @@ bricks on a green plate) feeds the same board — next step.
     document.addEventListener("click", closePop);
     document.addEventListener("keydown", onKey);
     var ta = host.querySelector("textarea.lc-mdpad-in"), t0 = null;
-    function onInput() { clearTimeout(t0); t0 = setTimeout(draw, 300); }
+    /* TYPING STAYS LIGHT WITH THE BOARD ON (Michel, 2026-12-03, module 10 page 4:
+       "slow when both md editor and blocks are on … flashes in the editor … more
+       async, less blocking each other, and with the preview"): a keystroke redraws
+       the board only when its bricks changed (a head, a decoration); it waits for
+       the preview to finish drawing, then for an idle moment; and with 🧱 + ✏️ the
+       board keeps its height while typing — a new brick scrolls in it, the text
+       under the caret never jumps. */
+    var drawnSig = null;
+    function sigOf() { return api.list().map(function (b) { return b.head + "\u0001" + b.deco; }).join("\u0002"); }
+    function onInput() {
+      clearTimeout(t0);
+      t0 = setTimeout(function later() {
+        if (host.hasAttribute("data-lc-busy")) { t0 = setTimeout(later, 150); return; }   /* the preview first */
+        if (sigOf() === drawnSig) return;
+        var go = function () {
+          if (host.hasAttribute("data-lc-busy")) { t0 = setTimeout(later, 150); return; }   /* typed again meanwhile */
+          if (face === "both" && !brd.style.height && brd.offsetHeight) brd.style.height = brd.offsetHeight + "px";
+          draw();
+        };
+        if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 800 }); else go();
+      }, 300);
+    }
     if (ta) ta.addEventListener("input", onInput);
     /* the tool unticked: the pane gets its text back; ticked again: the reader's face */
     var shell = sec.parentElement, mo = null;

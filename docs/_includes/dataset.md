@@ -1729,6 +1729,9 @@ Auto-included by docs/_layouts/default.html.
        PUBLISHES the whole row — a narrow list on the left of a bound card that
        reads every field (Michel, 2026-10-04, the stories example). */
     var reorderOk = el.getAttribute("reorder") !== "false";   /* read before the wrap replaces el */
+    /* resize= (Michel, 2026-12-03): a scrolling grid (height=) wears the grip
+       under it — drag it taller or shorter; resize="false" keeps it fixed */
+    var resizeOk = !/^(false|0|off|no)$/i.test(el.getAttribute("resize") || "");
     var shownCols = (el.getAttribute("columns") || "").split(",")
       .map(function (c) { return c.trim(); }).filter(Boolean);
     /* dates="time": those columns print as a date and an hour, "Oct 23 12:00 PM" — a time
@@ -2077,7 +2080,7 @@ Auto-included by docs/_layouts/default.html.
       page = Math.min(page || 0, pages - 1);
       var slice = sorted.slice(page * pp, (page + 1) * pp);
 
-      var html = (height ? "<div class='lc-dg-scroll' style='max-height:" + height + "px'>" : "")
+      var html = (height ? "<div class='lc-dg-scroll' style='max-height:" + (el._lcH || height) + "px'>" : "")
         + "<table class='lc-dg-table'><thead><tr>"
         + (gut ? "<th class='lc-dg-gut' aria-label='actions'></th>" : "")
         + cols.map(function (c) {
@@ -2143,7 +2146,8 @@ Auto-included by docs/_layouts/default.html.
                          " inputmode='" + (typeof row[c] === "number" ? "decimal" : "text") +
                          "'>" + v + "</td>";
                 }).join("") + "</tr>";
-          }).join("") + "</tbody></table>" + (height ? "</div>" : "");
+          }).join("") + "</tbody></table>" + (height ? "</div>" : "")
+        + (height && resizeOk ? "<div class='lc-dg-vgrip' title='drag to resize — double-click: back to its height'></div>" : "");
 
       /* a list kept in a database: 💾 Save sends what changed, ↻ reads it again */
       var dbSrc = model ? model.src : bindId;
@@ -2253,6 +2257,8 @@ Auto-included by docs/_layouts/default.html.
       var keepTop = scrollBox ? scrollBox.scrollTop : 0;
       bodyEl.innerHTML = html;
       if (keepTop) { var nb = bodyEl.querySelector(".lc-dg-scroll"); if (nb) nb.scrollTop = keepTop; }
+      var vg = bodyEl.querySelector(":scope > .lc-dg-vgrip");
+      if (vg && window.lcDgVGrip) window.lcDgVGrip(el, vg, function () { return bodyEl.querySelector(":scope > .lc-dg-scroll"); }, "maxHeight", height);
       if (editable) {
         el.querySelectorAll("td.lc-dg-edit").forEach(function (td) {
           /* commit on blur and on Enter — never on every keystroke, or the

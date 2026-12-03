@@ -13,6 +13,11 @@ Auto-included by docs/_layouts/default.html.
 
 <style>
 .lc-blocks { display: grid; gap: 18px; margin: 1em 0; }
+/* the handle on a beside part's left: in the gap, the mdpad grip turned upright */
+.lc-blocks[data-lc-beside] { position: relative; }
+.lc-beside-grip { position: absolute; grid-row: 1; top: 0; bottom: 0; left: -13px; width: 8px; cursor: col-resize; touch-action: none; z-index: 2; display: flex; align-items: center; justify-content: center; }
+.lc-beside-grip::before { content: ""; width: 4px; height: 3.2em; border-radius: 3px; background: #c4c9d4; }
+.lc-beside-grip:hover::before, .lc-blocks[data-lc-resizing] > .lc-beside-grip::before { background: #0066cc; }
 /* layout="behind": the parts in one place, as tabs — every pane laid out in the
    same cell, so a part behind keeps its size and draws right when it comes front */
 .lc-behind { display: grid; grid-template-columns: minmax(0, 1fr); margin: 1em 0; }
@@ -52,7 +57,7 @@ Auto-included by docs/_layouts/default.html.
 .lc-lazy-block > summary::-webkit-details-marker { display: none; }
 .lc-lazy-block[open] > summary { background: #e8f0fe; color: #0066cc; border-bottom: 1px solid #ddd; }
 .lc-lazy-block .lc-lazy-content { padding: 0.3em 0 0; }
-@media (max-width: 600px) { .lc-blocks { grid-template-columns: 1fr !important; } }
+@media (max-width: 600px) { .lc-blocks { grid-template-columns: 1fr !important; } .lc-beside-grip { display: none; } }
 
 /* ── tone: the register a card belongs to ─────────────────────────────────
    Three registers share a course page — the course talking, the app the

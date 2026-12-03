@@ -1502,8 +1502,9 @@ Auto-included by docs/_layouts/default.html.
           if (idx < held.length) { var h = held[idx]; return h.classList.contains("lc-behind-pane") ? (h.firstElementChild || h) : h; }
           idx -= held.length; continue;
         }
-        var n = (c.classList.contains("lc-blocks") && c.hasAttribute("data-lc-beside")) ? c.children.length : 1;
-        if (idx < n) return n === 1 ? c : c.children[idx];
+        var kids = (c.classList.contains("lc-blocks") && c.hasAttribute("data-lc-beside")) ? [].filter.call(c.children, function (x) { return !x.classList.contains("lc-beside-grip"); }) : null;
+        var n = kids ? kids.length : 1;
+        if (idx < n) return kids ? kids[idx] : c;
         idx -= n;
       }
       return null;
