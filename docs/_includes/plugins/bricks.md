@@ -822,22 +822,38 @@ bricks on a green plate) feeds the same board — next step.
        the preview to finish drawing, then for an idle moment; and with 🧱 + ✏️ the
        board keeps its height while typing — a new brick scrolls in it, the text
        under the caret never jumps. */
-    var drawnSig = null;
+    var drawnSig;   /* no initial value: the first draw may run before this line, and must not be forgotten */
     function sigOf() { return api.list().map(function (b) { return b.head + "\u0001" + b.deco; }).join("\u0002"); }
-    function onInput() {
+    function onInput(e, force) {
+      var typed = !!(e && e.type === "input");   /* a keystroke waits a little longer than a text that arrived */
       clearTimeout(t0);
       t0 = setTimeout(function later() {
         if (host.hasAttribute("data-lc-busy")) { t0 = setTimeout(later, 150); return; }   /* the preview first */
-        if (sigOf() === drawnSig) return;
+        if (!force && sigOf() === drawnSig) return;
         var go = function () {
           if (host.hasAttribute("data-lc-busy")) { t0 = setTimeout(later, 150); return; }   /* typed again meanwhile */
-          if (face === "both" && !brd.style.height && brd.offsetHeight) brd.style.height = brd.offsetHeight + "px";
+          if (!force && face === "both" && !brd.style.height && brd.querySelector(".lc-brick") && brd.offsetHeight) brd.style.height = brd.offsetHeight + "px";
           draw();
         };
         if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 800 }); else go();
-      }, 300);
+      }, typed ? 300 : 60);
     }
     if (ta) ta.addEventListener("input", onInput);
+    /* THE TEXT THAT ARRIVES WITHOUT A KEYSTROKE (Michel, 2026-12-03, page 4 opened with the
+       bricks on: an empty board, a line across the text, until he typed): the learner's
+       file lands after the board was drawn, and a button or a version writes the text too —
+       none of them is an input. The preview draws after each of them: once it has, the board
+       follows if its bricks changed. And a pad unfolded draws its board again, now that it
+       has a size. */
+    var outBody = host.querySelector(".lc-mdpad-appbody"), bo = null;
+    if (outBody && window.MutationObserver) {
+      bo = new MutationObserver(function (ms) {
+        if (ms.some(function (m) { return m.type === "attributes"; })) { if (!host.classList.contains("lc-mdpad-folded")) onInput(null, true); return; }
+        if (sigOf() !== drawnSig) onInput(null);
+      });
+      bo.observe(outBody, { childList: true });
+      bo.observe(host, { attributes: true, attributeFilter: ["data-lc-folded"] });
+    }
     /* the tool unticked: the pane gets its text back; ticked again: the reader's face */
     var shell = sec.parentElement, mo = null;
     if (shell && window.MutationObserver) {
@@ -852,6 +868,7 @@ bricks on a green plate) feeds the same board — next step.
       document.removeEventListener("keydown", onUndo, true); document.removeEventListener("keydown", onShift); document.removeEventListener("keyup", onShift); document.removeEventListener("pointerdown", touch, true);
       if (ta) ta.removeEventListener("input", onInput);
       if (mo) mo.disconnect();
+      if (bo) bo.disconnect();
       if (srcPane) srcPane.removeAttribute("data-lc-bricks");
       if (brd.parentNode) brd.parentNode.removeChild(brd);
       if (split.parentNode) split.parentNode.removeChild(split);

@@ -2080,7 +2080,8 @@ Auto-included by docs/_layouts/default.html.
       page = Math.min(page || 0, pages - 1);
       var slice = sorted.slice(page * pp, (page + 1) * pp);
 
-      var html = (height ? "<div class='lc-dg-scroll' style='max-height:" + (el._lcH || height) + "px'>" : "")
+      var boxed = !!(height || el._lcH);   /* a grid without height= scrolls once the reader sized it */
+      var html = (boxed ? "<div class='lc-dg-scroll' style='max-height:" + (el._lcH || height) + "px'>" : "")
         + "<table class='lc-dg-table'><thead><tr>"
         + (gut ? "<th class='lc-dg-gut' aria-label='actions'></th>" : "")
         + cols.map(function (c) {
@@ -2146,8 +2147,8 @@ Auto-included by docs/_layouts/default.html.
                          " inputmode='" + (typeof row[c] === "number" ? "decimal" : "text") +
                          "'>" + v + "</td>";
                 }).join("") + "</tr>";
-          }).join("") + "</tbody></table>" + (height ? "</div>" : "")
-        + (height && resizeOk ? "<div class='lc-dg-vgrip' title='drag to resize — double-click: back to its height'></div>" : "");
+          }).join("") + "</tbody></table>" + (boxed ? "</div>" : "")
+        + (resizeOk ? "<div class='lc-dg-vgrip' title='drag to resize — double-click: back to its height'></div>" : "");
 
       /* a list kept in a database: 💾 Save sends what changed, ↻ reads it again */
       var dbSrc = model ? model.src : bindId;
@@ -2258,7 +2259,11 @@ Auto-included by docs/_layouts/default.html.
       bodyEl.innerHTML = html;
       if (keepTop) { var nb = bodyEl.querySelector(".lc-dg-scroll"); if (nb) nb.scrollTop = keepTop; }
       var vg = bodyEl.querySelector(":scope > .lc-dg-vgrip");
-      if (vg && window.lcDgVGrip) window.lcDgVGrip(el, vg, function () { return bodyEl.querySelector(":scope > .lc-dg-scroll"); }, "maxHeight", height);
+      if (vg && window.lcDgVGrip) window.lcDgVGrip(el, vg, function () {
+        var box = bodyEl.querySelector(":scope > .lc-dg-scroll"), tb = bodyEl.querySelector(":scope > .lc-dg-table");
+        if (!box && tb) { box = document.createElement("div"); box.className = "lc-dg-scroll"; tb.parentNode.insertBefore(box, tb); box.appendChild(tb); }
+        return box;
+      }, "maxHeight", height);
       if (editable) {
         el.querySelectorAll("td.lc-dg-edit").forEach(function (td) {
           /* commit on blur and on Enter — never on every keystroke, or the

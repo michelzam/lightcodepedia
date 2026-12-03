@@ -278,7 +278,7 @@ Auto-included by docs/_layouts/default.html (before dataset.md so the
     });
     grip.addEventListener("dblclick", function () {
       var t = target(); if (!t) return;
-      t.style[prop] = authored + "px";
+      t.style[prop] = authored ? authored + "px" : "none";   /* a grid that never had a height: all its rows again */
       wrap._lcH = 0;
     });
   };

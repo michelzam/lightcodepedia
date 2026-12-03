@@ -29,6 +29,9 @@ Feature: ↕ ↔ The reader resizes a grid, and a beside row — resize= is on b
       [The dogs](#)
       {: .datagrid #tall source="dogs" height="160" }
 
+      [Every dog](#)
+      {: .datagrid #all source="dogs" rows="0" }
+
       [The same dogs](#)
       {: .datagrid #fixed source="dogs" height="160" resize="false" }
 
@@ -72,3 +75,11 @@ Feature: ↕ ↔ The reader resizes a grid, and a beside row — resize= is on b
     Then "left" is wider than "right"
     When I double-click the handle on the left of "right"
     Then "left" and "right" are as wide as each other
+
+  Scenario: A grid that shows all its rows wears the grip too: dragged up, it scrolls; a double-click shows every row again
+    # Michel 2026-12-03, the CRM: "I don't see the vertically resizable grids" — its grids show every row, no height=
+    When I drag the grip under the grid "all" up by 150 pixels
+    Then the grid "all" scrolls, shorter than its rows
+    When I double-click the grip under the grid "all"
+    Then the grid "all" shows every row again
+

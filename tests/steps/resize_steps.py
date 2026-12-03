@@ -91,3 +91,20 @@ def step_wider(context, a, b):
 def step_same(context, a, b):
     wa, wb = _w(context, a), _w(context, b)
     assert abs(wa - wb) < 2, (wa, wb)
+
+
+@when('I drag the grip under the grid "{gid}" up by {px:d} pixels')
+def step_drag_up(context, gid, px):
+    _drag(context, _grip(context, gid), 0, -px)
+
+
+@then('the grid "{gid}" scrolls, shorter than its rows')
+def step_scrolls(context, gid):
+    got = context.page.locator("[data-lc-id='%s'] .lc-dg-scroll" % gid).first.evaluate("e => [e.clientHeight, e.scrollHeight]")
+    assert got[0] + 100 < got[1], got
+
+
+@then('the grid "{gid}" shows every row again')
+def step_all_rows(context, gid):
+    got = context.page.locator("[data-lc-id='%s'] .lc-dg-scroll" % gid).first.evaluate("e => [e.clientHeight, e.scrollHeight, getComputedStyle(e).maxHeight]")
+    assert got[2] == "none" and got[0] >= got[1] - 1, got
