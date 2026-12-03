@@ -1485,7 +1485,9 @@ Auto-included by docs/_layouts/default.html.
       }
       return { ids: ids, wires: wires };
     }
-    var prevIds = {}, wiresEl = null;
+    var prevIds = {}, wiresEl = null, lastWires = null;
+    /* an imported class registers after the render: look again then */
+    document.addEventListener("lc-model-changed", function () { if (lastWires && wrap.isConnected) markWires(lastWires); });
     /* one source block = one top-level element — except a layout="beside"
        row or a layout="behind" stack, which stands for as many blocks as it
        holds (the scan folded them) */
@@ -1521,6 +1523,10 @@ Auto-included by docs/_layouts/default.html.
       cur.wires.forEach(function (w) {
         if (cur.ids[w.id]) return;
         if (window.lcDatasets && (w.id in window.lcDatasets)) return;   /* the page's own data */
+        /* A CLASS AN IMPORT BROUGHT (Module 10, Michel 2026-12-02: «source
+           «Listing» — no such id» on a plugged-in market): the class is
+           known to the page once its python ran — a wire, not a break */
+        if (w.kind === "source" && window.lcModels && window.lcModels[w.id]) return;
         var outside = document.getElementById(w.id) || document.getElementById("lc-pyrun-" + w.id);
         if (outside && !wrap.contains(outside)) return;                  /* a part of the page around */
         var label = w.kind + " «" + w.id + "»", el = blockEl(w.block);
@@ -1598,12 +1604,25 @@ Auto-included by docs/_layouts/default.html.
                        return [].indexOf.call(t.querySelectorAll(":scope > .lc-tab-bar .lc-tab-btn"), t.querySelector(":scope > .lc-tab-bar .lc-tab-btn.active")); }),
                      scroll: body.scrollTop, h: body.offsetHeight };
         padCache = [];
+        /* THE IMPORTS STAY (Michel, 2026-12-02: "the refresh takes minutes
+           while I edit"): an import the last drawing already brought is
+           carried into the new one as it is — not fetched, not run again —
+           as a block that did not change is kept on the other road */
+        var keptImp = {};
+        [].forEach.call(body.querySelectorAll(".lc-runner-quiet"), function (w) {
+          var r = w.querySelector(":scope > .lc-run");
+          if (r && r.dataset.lcSrc && !keptImp[r.dataset.lcSrc]) keptImp[r.dataset.lcSrc] = w;
+        });
         var next = document.createElement("div");
         next.innerHTML = inline(window.marked.parse(norm));
         if (keep.h) body.style.minHeight = keep.h + "px";
         while (body.firstChild) body.removeChild(body.firstChild);
         while (next.firstChild) body.appendChild(next.firstChild);
         if (window.lcApplyIAL) window.lcApplyIAL(body);
+        if (window.lcImportSrc) [].forEach.call(body.querySelectorAll("p.import"), function (p) {
+          var k = window.lcImportSrc(p), w = keptImp[k];
+          if (w && p.parentNode) { p.parentNode.replaceChild(w, p); delete keptImp[k]; }
+        });
         kept = keep;                          /* restored below, once the scan has built the tabs */
       } else {
         var lines = v.split("\n"), fresh = [], used = [];
@@ -1646,6 +1665,7 @@ Auto-included by docs/_layouts/default.html.
         setTimeout(function () { body.style.minHeight = ""; }, 400);
       }
       if (window.lcCellsRescan) window.lcCellsRescan();
+      lastWires = cur;
       markWires(cur);                       /* a wire to nothing is drawn as such */
       if (appTitle) {
         var h1 = body.querySelector("h1");
@@ -3161,15 +3181,25 @@ Auto-included by docs/_layouts/default.html.
     /* the preview catches up AFTER the typing: a small ⟳ at its top-right
        corner says it is behind, gone once it has caught up (Michel,
        2026-10-16: "async, with a discreet progression top right") */
-    var _renT = null;
+    var _renT = null, _renCost = 0;
     ta.addEventListener("input", deco
       ? function () {
           clearTimeout(_renT);
           wrap.setAttribute("data-lc-busy", "1");
+          /* the slower the last drawing, the longer the pause it waits for:
+             a page that imports a class market is not redrawn between two
+             letters (Michel, 2026-12-02: "async … and delayed") */
           _renT = setTimeout(function () {
-            var go = function () { try { render(); } finally { wrap.removeAttribute("data-lc-busy"); } };
+            var go = function () {
+              var t0 = Date.now();
+              try { render(); } finally {
+                wrap.removeAttribute("data-lc-busy");
+                /* what the drawing set in motion (grids, cells) lands a beat later */
+                setTimeout(function () { _renCost = Math.min(4000, Date.now() - t0); }, 0);
+              }
+            };
             if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 600 }); else go();
-          }, 450);
+          }, Math.max(450, Math.min(2500, 3 * _renCost)));
         }
       : render);
     ta.addEventListener("input", function () {

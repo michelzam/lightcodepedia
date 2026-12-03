@@ -63,7 +63,8 @@ Keys become the left-column labels (auto-prettified: `weight_kg` → **Weight Kg
 | `master="<grid-id>"` | Link to a datagrid — form fills when a row is selected |
 | `editable="true"` | Make primitive fields editable — see below |
 | `locked="a, b"` | With `master=` and `editable`: these fields show, read-only — the givens of a card |
-| `fields="headline, as_a, value: int"` | With `master=`: the card's fields in this order, first; a listed field the row does not hold yet shows empty, ready to type — `: int` (or `float`) makes it take a number. The rest follow |
+| `fields="headline, as_a, value: int"` | With `master=`: the card's fields in this order, first; a listed field the row does not hold yet shows empty, ready to type — `: int` (or `float`) makes it take a number. The rest follow. On a grid of a **class**, the card shows those fields only — a second card behind the first, `editable="false" fields="what, description"`, is an ad |
+| a long text | A class attribute `Attr(str, lines=6)` is written in a box of that many lines (Enter is a new line); a card that only reads shows it as **markdown** — bold, lists, links, pictures; scripts and handlers are dropped |
 | (a class) | With `master=` on a grid whose source is a class: the class is the card's shape — its order, every attribute, `enum=` as a pick list; see [🏛️ A card on a class](#a-card-on-a-class--the-class-is-its-shape) |
 | `compute="photo = '…' + str(pic)"` | ƒ fields the form derives from the row it shows — `col = expr; col2 = expr2`, the grid's spelling; the row it reads is never changed |
 
@@ -274,6 +275,12 @@ Feature: A card on a class follows its class
     :::
 ```
 {: .feature #class_card_proof tags="form" visible="true" status="pending" }
+
+## ↗ A web address opens when asked
+
+A field holding a web address (`https://…`) shows it with a small **↗ Open**
+beside it: the site opens in a new tab only when that button is tapped, never
+on a tap of the card or its grid row (the CRM's companies, 2026-12-02).
 
 ## 📷 Photo fields — a URL becomes the picture
 

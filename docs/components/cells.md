@@ -34,6 +34,14 @@ Feature: Values that follow the page's data
 ```
 {: .feature tags="data,code" status="pending" }
 
+## A cell alone on its line reads as markdown
+
+A cell that is the whole paragraph is a text of its own: its value is read
+as **markdown** — a title, bold, a list, a link, a picture (scripts and
+handlers dropped). `{= my_list.row.description }` under a list is the row
+picked, written up: an ad. A cell inside a sentence stays words, and a
+value of one plain line looks as it always did.
+
 ## `self` — the block a cell lives in
 
 A paragraph or a title piped from a dataset — `{: source="dogs" }` — reads

@@ -27,6 +27,10 @@ Auto-included by docs/_layouts/default.html.
 {%- endcomment -%}
 
 <style>
+.lc-form-url { display: inline-flex; gap: .6em; align-items: baseline; max-width: 100%; }
+.lc-form-url > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lc-form-open { flex: none; font-size: .85em; padding: 0 .5em; border: 1px solid #c7d2e0; border-radius: 1em; color: #0066cc; text-decoration: none; background: #fff; }
+.lc-form-open:hover, .lc-form-open:focus-visible { border-color: #0066cc; background: #eff6ff; }
 .lc-form { border: 1px solid #d0d0d0; border-radius: 8px; overflow: hidden; margin: 1em 0; background: white; }
 .lc-form-title { background: #f3f4f6; padding: 0.45em 0.9em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; color: #444; border-bottom: 1px solid #d0d0d0; display: flex; align-items: center; gap: 0.5em; }
 .lc-form-title .lc-form-name { color: #222; font-weight: 600; }
@@ -55,6 +59,10 @@ Auto-included by docs/_layouts/default.html.
 .lc-form-cellbox { display: flex; align-items: center; height: 100%; overflow: hidden; }
 .lc-form-grid .ag-cell-wrap-text { line-height: 1.5; padding-top: 6px; padding-bottom: 6px; word-break: normal; }
 .lc-form-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; line-height: 1.2; padding: 4px 0; }
+.lc-form-long { white-space: pre-wrap; line-height: 1.4; padding: 4px 0; }
+.lc-form-md { line-height: 1.45; padding: 2px 0; white-space: normal; }
+.lc-form-md > :first-child { margin-top: .2em; } .lc-form-md > :last-child { margin-bottom: .2em; }
+.lc-form-md img { max-width: 100%; border-radius: 6px; }
 .lc-form-pill { display: inline-flex; align-items: center; padding: 1px 9px; border-radius: 12px; background: #e7f1fe; color: #1756a9; font-size: 0.82em; border: 1px solid #c5dcf5; white-space: nowrap; line-height: 1.4; }
 .lc-form-selectbox { display: inline-flex; align-items: center; gap: 0.4em; padding: 0 8px 0 10px; border: 1px solid #c5dcf5; background: #f5f9ff; border-radius: 4px; color: #1756a9; font-size: 0.88em; line-height: 1.7; max-width: 100%; box-sizing: border-box; }
 .lc-form-selectbox-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -203,6 +211,25 @@ Auto-included by docs/_layouts/default.html.
        /photo|image|pic|avatar/i.test(key || ""));
   }
 
+  /* a classmate's markdown, shown on my page: no script, no handler, no
+     javascript: link — words, pictures and links only */
+  function lcSafeHtml(html) {
+    var t = document.createElement("template");
+    t.innerHTML = html;
+    Array.prototype.forEach.call(t.content.querySelectorAll("script, style, iframe, object, embed, form, input, button, textarea, select, link, meta, base"), function (n) { n.remove(); });
+    Array.prototype.forEach.call(t.content.querySelectorAll("*"), function (n) {
+      Array.prototype.slice.call(n.attributes).forEach(function (a) {
+        var nm = a.name.toLowerCase();
+        if (nm.indexOf("on") === 0 || nm === "style" || nm === "srcdoc" ||
+            ((nm === "href" || nm === "src" || nm === "xlink:href") && /^\s*(javascript|data|vbscript):/i.test(a.value) && !/^\s*data:image\//i.test(a.value))) n.removeAttribute(a.name);
+      });
+      if (n.tagName === "A") { n.setAttribute("target", "_blank"); n.setAttribute("rel", "noopener"); }
+    });
+    return t.innerHTML;
+  }
+
+  window.lcSafeHtml = lcSafeHtml;   /* a cell alone in its paragraph uses it too (cells.md) */
+
   function makeFormCellRenderer(opts) {
     return function(params) {
       var t = params.data._type;
@@ -336,6 +363,19 @@ Auto-included by docs/_layouts/default.html.
         return ch;
       }
 
+      /* a LONG TEXT (Attr(str, lines=6)): typed, its lines kept; read only,
+         it is markdown — the ad (Michel, 2026-12-02) */
+      if (opts.longs && opts.longs[params.data._key] && typeof v === "string" && v.trim()) {
+        var ro = !opts.editable || (opts.locked || []).indexOf(params.data._key) >= 0;
+        var lt = document.createElement("div");
+        lt.className = ro ? "lc-form-md" : "lc-form-long";
+        if (!ro) { lt.textContent = v; return lt; }
+        lt.textContent = v;
+        var paintMd = function () { if (window.marked) lt.innerHTML = lcSafeHtml(window.marked.parse(v)); };
+        if (window.marked) paintMd(); else if (window.lcLoadMarked) window.lcLoadMarked(function () { paintMd(); if (params.api && params.api.resetRowHeights) params.api.resetRowHeights(); });
+        return lt;
+      }
+
       if (t === "null" || v === null || v === undefined) {
         var ns = document.createElement("span");
         ns.textContent = "—";
@@ -395,6 +435,24 @@ Auto-included by docs/_layouts/default.html.
         return nSpan;
       }
 
+      /* a web address opens only when asked: an ↗ Open beside it (Michel,
+         2026-12-02, the CRM: "an explicit button in the detailed form so I can
+         click to navigate but only when I want") */
+      if (typeof v === "string" && /^https?:\/\/\S+$/.test(v.trim())) {
+        var uw = document.createElement("span");
+        uw.className = "lc-form-url";
+        var ut = document.createElement("span");
+        ut.textContent = v;
+        var ub = document.createElement("a");
+        ub.className = "lc-form-open";
+        ub.href = v.trim(); ub.target = "_blank"; ub.rel = "noopener";
+        ub.textContent = "↗ Open";
+        ub.setAttribute("aria-label", "open " + v.trim() + " in a new tab");
+        ub.addEventListener("click", function (e) { e.stopPropagation(); });
+        ub.addEventListener("dblclick", function (e) { e.stopPropagation(); });
+        uw.appendChild(ut); uw.appendChild(ub);
+        return uw;
+      }
       return String(v);
     };
   }
@@ -432,7 +490,7 @@ Auto-included by docs/_layouts/default.html.
 
   /* the object's verbs under its card: a transition is live when the
      object's state is in its pre, grey (and says what it needs) otherwise */
-  function renderVerbs(bodyEl, model, row, cls, objName) {
+  function renderVerbs(bodyEl, model, row, cls, objName, off) {
     var old = bodyEl.parentNode.querySelector(".lc-form-verbs");
     if (old) old.parentNode.removeChild(old);
     var cur = String(row[model.state] == null ? "" : row[model.state]);
@@ -442,7 +500,11 @@ Auto-included by docs/_layouts/default.html.
     (window.lcTransOrder ? window.lcTransOrder(model) : Object.keys(model.transitions)).forEach(function (n) {
       var t = model.transitions[n], ok = !t.pre.length || t.pre.indexOf(cur) >= 0;
       var sl = function (x) { return window.lcStateLook ? window.lcStateLook(model, x).label : x; };
-      items.push({ n: n, ok: ok, hint: ok ? "→ " + sl(t.post || cur) : "needs " + t.pre.map(sl).join(" / ") });
+      /* A GUARD GREYS TOO (Michel, 2026-12-02, "go guards"): the class says
+         who may press, guard="taken_by == me()" — a verb whose guard fails
+         for this reader is grey, and says its rule */
+      var g = off && off[n];
+      items.push({ n: n, ok: ok && !g, hint: !ok ? "needs " + t.pre.map(sl).join(" / ") : g ? "needs [" + (window.lcGuardSaid ? window.lcGuardSaid(cls, g) : g) + "]" : "→ " + sl(t.post || cur) });
     });
     model.verbs.forEach(function (n) { items.push({ n: n, ok: true, hint: "" }); });
     items.forEach(function (it) {
@@ -455,6 +517,8 @@ Auto-included by docs/_layouts/default.html.
       b.title = (dd && dd.text) || it.hint;
       b.addEventListener("click", function () {
         if (!it.ok) { if (window.lcGridSay) window.lcGridSay(cls, "⛔ " + it.n + " " + it.hint); return; }
+        /* a class's own delete, as a verb on its card: asked first, as 🗑 is */
+        if (it.n === "delete" && !window.confirm("Delete this " + cls + "?")) return;
         if (window.lcModelOp) window.lcModelOp(cls, { t: "verb", obj: String(objName), verb: it.n },
           "_lc_verb(" + JSON.stringify(cls) + "," + JSON.stringify(objName) + "," + JSON.stringify(it.n) + ")");
       });
@@ -487,7 +551,7 @@ Auto-included by docs/_layouts/default.html.
   function formSig(obj, opts) {
     var o = opts || {};
     return JSON.stringify([Object.keys(obj), !!o.editable, o.locked || [], o.chips || [],
-      o.options ? Object.keys(o.options) : [], o.sliders ? Object.keys(o.sliders) : [], o.refs || {}, o.required || []]);
+      o.options ? Object.keys(o.options) : [], o.sliders ? Object.keys(o.sliders) : [], o.refs || {}, o.required || [], o.longs || {}]);
   }
   /* a required attribute wears ✱ on its label, and its blank value is marked
      (Michel, 2026-10-24: "go required") */
@@ -610,7 +674,12 @@ Auto-included by docs/_layouts/default.html.
             var t = params.data._type;
             return t === "string" || t === "number" || t === "null";
           },
-          cellEditor: "agTextCellEditor",
+          /* a long text writes in a box of its lines; Enter is a new line */
+          cellEditorSelector: function (params) {
+            var o = (bodyEl._lcCur || {}).opts || {}, n = o.longs && o.longs[params.data._key];
+            return n ? { component: "agLargeTextCellEditor", popup: true, params: { maxLength: 4000, rows: Math.max(3, n), cols: 60 } }
+                     : { component: "agTextCellEditor" };
+          },
           // Coerce string -> number for number cells (agTextCellEditor always returns string)
           valueParser: function(params) {
             var t = params.data._type;
@@ -825,7 +894,7 @@ Auto-included by docs/_layouts/default.html.
         var model = cls && row.obj != null ? (window.lcModels || {})[cls] : null;
         /* a subclass's object shows its own fields' rules and verbs */
         if (model && row._kind && (window.lcModels || {})[row._kind]) { cls = row._kind; model = window.lcModels[cls]; }
-        var locked = [], chips = [], picks = {}, refs = {}, refNames = {}, required = [];
+        var locked = [], chips = [], picks = {}, refs = {}, refNames = {}, required = [], longs = {};
         /* locked="as_a, so_that": fields shown, never typed in — a card on a
            plain list keeps its givens read-only (Michel, 2026-10-31) */
         (el.getAttribute("locked") || "").split(",").forEach(function (k) { k = k.trim(); if (k) locked.push(k); });
@@ -853,11 +922,15 @@ Auto-included by docs/_layouts/default.html.
           });
           Object.keys(row).forEach(function (k) { if (!(k in copy) && shown0(k)) copy[k] = row[k]; });
           if (model.state && model.state in row) copy[model.state] = row[model.state];
+          var notMine = window.lcNotMine && window.lcNotMine(model, row), saved = row.id != null && row.id !== "";
+          var offV = row._off || {};   /* the verbs whose guard fails for this reader */
           row = copy;
           Object.keys(model.fields).forEach(function (k) {
             var f = model.fields[k];
-            if (f.ro || f.state) locked.push(k);
+            /* another's row: every field read-only, the verbs stay (lcNotMine) */
+            if (f.ro || f.state || notMine || (f.col === "_owner" && saved)) locked.push(k);
             if (f.req) required.push(k);
+            if (f.lines) longs[k] = f.lines;   /* Attr(str, lines=6): a long text, markdown */
             /* a read-only datetime shows as the grid does: Oct 18 13:15 */
             if (f.t === "datetime" && f.ro && k in row && window.lcTimeShort) row[k] = window.lcTimeShort(row[k]);
             /* nothing picked yet reads blank, as in the grid — not the type's
@@ -892,7 +965,13 @@ Auto-included by docs/_layouts/default.html.
            field. And the value is missing!"). The rest follow. */
         var numbers = {}, shaped = row;
         var fieldSpec = (el.getAttribute("fields") || "").split(",").map(function (f) { return f.trim(); }).filter(Boolean);
-        if (fieldSpec.length && !model) {
+        /* a CLASS's card with fields="what, description": those, in that
+           order, nothing else — the ad shows what it sells (Michel,
+           2026-12-02: "a tab to preview the ad … another form behind") */
+        if (fieldSpec.length && model) {
+          shaped = {};
+          fieldSpec.forEach(function (f) { var k = f.split(":")[0].trim(); if (k in row) shaped[k] = row[k]; });
+        } else if (fieldSpec.length && !model) {
           shaped = {};
           fieldSpec.forEach(function (f) {
             var p = f.split(":"), k = p[0].trim(), t = (p[1] || "").trim().toLowerCase();
@@ -913,7 +992,7 @@ Auto-included by docs/_layouts/default.html.
                picklist to link with the first feature" — the backlog is a plain
                list the learner's 💾 saves); a class's enum wins for its field */
             locked: locked, chips: chips, options: model ? Object.assign({}, optionsMap, picks) : optionsMap, required: required, numbers: numbers,
-            refs: model ? refNames : undefined, model: model || undefined,
+            refs: model ? refNames : undefined, model: model || undefined, longs: longs,
             /* an edit lands on the master's own row (the shown object may be
                the derived copy), then the grid repaints */
             onChange: function(o, k, v){
@@ -932,7 +1011,7 @@ Auto-included by docs/_layouts/default.html.
             }
           });
           setFormTitle(wrapper, title || inferFormTitle(shown) || "Form");
-          if (model) renderVerbs(body, model, shown, cls, objName);
+          if (model) renderVerbs(body, model, shown, cls, objName, typeof offV === "object" ? offV : {});
         };
         if (compute) derive(shaped).then(paint); else paint(shaped);
       });

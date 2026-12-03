@@ -552,3 +552,27 @@ Feature: Component gallery behaviors
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
     Then the grid "joins_grid" lists "who" as "ada | Mike | wassim | zara"
+
+  Scenario: 🔎 filters a long grid like a spreadsheet, quiet until asked, cleared in one tap
+    Michel, 2026-12-02: "is there a generic way to filter interactively a grid? You know, like
+    in excel? without too much noise when we don't need that?"
+    When I navigate to "/components/datagrid"
+    And I wait for the page to be interactive
+    Then the grid "midwest_grid" shows 12 rows and a faint 🔎
+    When on the grid "midwest_grid" I filter "people" with ">500"
+    Then the grid "midwest_grid" shows 5 rows
+    When on the grid "midwest_grid" I filter "state" with "wi"
+    Then the grid "midwest_grid" shows 1 rows
+    When I tap 🔎 on the grid "midwest_grid"
+    Then the grid "midwest_grid" shows 12 rows and a faint 🔎
+
+  Scenario: 🔎 offers a column's choices as a pick list, and typing still works
+    Michel, 2026-12-03: "if the attribute/column is an enum or state, or object, it should
+    propose a picklist, etc … even if a text based expression is also already possible".
+    When I navigate to "/components/datagrid"
+    And I wait for the page to be interactive
+    And on the grid "midwest_grid" I filter "people" with ">500"
+    Then on the grid "midwest_grid" the filter of "state" offers "=IL, =IN, =MI, =MN, =OH, =WI"
+    And on the grid "midwest_grid" the filter of "people" offers nothing
+    When on the grid "midwest_grid" I filter "state" with "=IL"
+    Then the grid "midwest_grid" shows 1 rows

@@ -33,6 +33,9 @@ Auto-included by docs/_layouts/default.html.
 .lc-gate2 { margin: .4em 0 .2em; padding: .35em .7em; border-left: 3px solid #d97706; background: #fffbeb; color: #7c2d12; font-size: .85em; border-radius: 4px; }
 .lc-cell { color: #0066cc; font-variant-numeric: tabular-nums; }
 .lc-cell.lc-cell-err { color: #b91c1c; font-weight: 600; }
+.lc-cell.lc-cell-md { display: block; color: inherit; }
+.lc-cell.lc-cell-md > :first-child { margin-top: 0; } .lc-cell.lc-cell-md > :last-child { margin-bottom: 0; }
+.lc-cell.lc-cell-md img { max-width: 100%; border-radius: 6px; }
 /* hidden until a cell decides — the .lc-vis-show class (set by JS) wins */
 [visible^="="] { display: none; border-left: 3px solid #cde8cd; background: #fffdf5; padding: 6px 12px; border-radius: 6px; margin: 8px 0; }
 [visible^="="].lc-vis-show { display: block !important; }
@@ -277,6 +280,32 @@ body.lc-xray-deco [visible^="="]:not(.lc-vis-show)::before { content: "🚪 shut
     var cols = []; arr.slice(0, 50).forEach(function (r) { if (r && typeof r === "object") Object.keys(r).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
     return { source: { name: id, count: arr.length, empty: !arr.length, first: rows[0] || {}, rows: rows, columns: cols, row: row ? lower(JSON.parse(JSON.stringify(row))) : (rows[0] || {}) } };
   }
+  /* A CELL ALONE IN ITS PARAGRAPH IS A TEXT OF ITS OWN: its value is read
+     as markdown — {= my_list.row.description } is the listing's ad, its
+     heading, its bold, its list (Michel, 2026-12-02: "it should show only
+     the ad … Make it just a cell?"). A cell inside a sentence stays words;
+     a value that is one plain line looks as before. */
+  function aloneInParagraph(c) {
+    var p = c.parentNode;
+    if (!p || p.tagName !== "P") return false;
+    for (var n = p.firstChild; n; n = n.nextSibling)
+      if (n !== c && !(n.nodeType === 3 && !n.nodeValue.trim())) return false;
+    return true;
+  }
+  function paintMd(c, v) {
+    if (typeof v !== "string" || !v || v.charAt(0) === "⚠" || !aloneInParagraph(c)) return false;
+    if (!window.marked || !window.lcSafeHtml) {
+      if (window.lcLoadMarked && !paintMd._wait) { paintMd._wait = 1; window.lcLoadMarked(function () { paintMd._wait = 0; try { document.dispatchEvent(new CustomEvent("lc-model-changed", { detail: { source: "marked" } })); } catch (e) {} }); }
+      return false;
+    }
+    var html = window.lcSafeHtml(window.marked.parse(v)).trim();
+    var one = /^<p>([\s\S]*)<\/p>$/.exec(html);
+    if (one && one[1].indexOf("<p>") < 0) { c.innerHTML = one[1]; c.classList.remove("lc-cell-md"); return true; }
+    c.innerHTML = html;
+    c.classList.add("lc-cell-md");
+    return true;
+  }
+
   function evalExprs(m, exprs, selfs) {
     var inp = readInputs();
     window._lcCellSelfs = JSON.stringify(selfs || []);
@@ -307,7 +336,7 @@ body.lc-xray-deco [visible^="="]:not(.lc-vis-show)::before { content: "🚪 shut
     }
     if (!out || out.length !== cells.length + vis.length) { window._lcCellStale = 1; return; }
     cells.forEach(function (c, i) {
-      c.textContent = out[i];
+      if (!paintMd(c, out[i])) c.textContent = out[i];
       c.classList.toggle("lc-cell-err", (out[i] || "").charAt(0) === "⚠");
     });
     vis.forEach(function (v, i) {
@@ -401,7 +430,8 @@ body.lc-xray-deco [visible^="="]:not(.lc-vis-show)::before { content: "🚪 shut
   /* the names a setting holds: "a, b" → [a, b]; a form's "name: int" → name */
   function namesIn(v) {
     if (Array.isArray(v)) return v.map(String);
-    return String(v == null ? "" : v).split(/[,;]/).map(function (x) { return x.replace(/:.*$/, "").trim(); }).filter(Boolean);
+    /* sort="-knowledge" names knowledge: the minus is the order, not the name */
+    return String(v == null ? "" : v).split(/[,;]/).map(function (x) { return x.replace(/:.*$/, "").trim().replace(/^-\s*/, ""); }).filter(Boolean);
   }
   function gateCheck(w) {
     var knobs; try { knobs = JSON.parse(w.getAttribute("data-lc-cols") || "{}"); } catch (e) { return null; }

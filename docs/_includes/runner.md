@@ -1096,8 +1096,16 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
              an RT render read the verbatim fence source (ids auto-assigned
              when omitted — the author is never forced to set one). */
           var n = 0;
+          /* an id another render on the page already wears is skipped: an app
+             that embeds two files had two run_1 (Michel, 2026-12-02, Module 10's
+             app: "component ids are unique" red) */
+          var freeId = function () {
+            var t;
+            do { t = document.getElementById("run_" + (++n)); } while (t && !root.contains(t));
+            return "run_" + n;
+          };
           root.querySelectorAll("pre[class], div[class^='language-']").forEach(function (el) {
-            if (!el.id && el.className) el.id = "run_" + (++n);
+            if (!el.id && el.className) el.id = freeId();
           });
           /* the counter above restarts at 1 for every render, so run_1 on this
              page is a DIFFERENT block from run_1 on the last one. Drop the old
@@ -1127,6 +1135,17 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
           if (!fixedSrc && window.lcSlidesRebuild) window.lcSlidesRebuild(root);
           if (bar) courseAssistance(root, src);   /* the course's "Need assistance?", page-level only */
           status.style.display = "none";
+          /* an import that came all the way in: a pad's next drawing need not bring it again */
+          if (root.parentNode && root.parentNode.classList.contains("lc-runner-quiet")) {
+            /* the classes it declares, by name: it counts as in only once the page knows each one —
+               a phone runs the python a beat after the file lands (Michel's iPhone, 2026-12-02:
+               «2 broken wires: source «Listing», source «Wallet»») */
+            var names = [];
+            Array.prototype.forEach.call(root.querySelectorAll("pre, code"), function (c) {
+              String(c.textContent || "").replace(/^class\s+([A-Za-z_]\w*)/gm, function (m, n) { if (names.indexOf(n) < 0) names.push(n); return m; });
+            });
+            window._lcImported[src] = names;
+          }
           if (bar) {
             /* a bench (any gh: source that isn't the course vault) flips the
                topbar into the learner's safe playground */
@@ -1437,6 +1456,8 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
         var now = hashSrc();
         var moved = now && now !== lastSrc;
         lastSrc = now;
+        /* another lesson, in place: a new visit (dataset.md keeps a table's link per visit) */
+        if (moved) window._lcVisit = (window._lcVisit || 0) + 1;
         render(status, root, "", bar);
         if (moved) window.scrollTo({ top: 0, behavior: "instant" });
       });
@@ -1449,6 +1470,13 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
      [The projects](_projects.md) {: .import }; bench="true" reads the
      learner's copy first. It IS a quiet runner: one engine, two words — a
      runner shows a file, an import brings what it declares. */
+  window._lcImported = window._lcImported || {};   /* resolved src → brought once on this page */
+  /* what an import's link names, resolved — a pad keeps an import it already has (mdpad.md) */
+  window.lcImportSrc = function (el) {
+    var a = el.querySelector && el.querySelector("a[href]");
+    var href = el.getAttribute("src") || (a ? a.getAttribute("href") || "" : "");
+    return href && href !== "#" ? relativeSrc(el, href) : "";
+  };
   function upgradeImport(el) {
     if (el.dataset.lcUpgraded) return;
     if (!el.getAttribute("src")) {
@@ -1457,6 +1485,51 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
       if (href && href !== "#") el.setAttribute("src", href);
     }
     el.setAttribute("quiet", "true");
+    /* ONE FILE, IMPORTED ONCE (Michel, 2026-12-02, Module 10's app: the app
+       imports the marketplace, and so does the market page it runs): what a
+       file declares is the page's already — a second import of the same file
+       stays a quiet marker, its classes and its parts not made twice */
+    /* ONE FILE, IMPORTED ONCE — ONLY WHEN SAFE (Michel's iPhone, 2026-12-02:
+       «2 broken wires», then «NameError: name 'Listing' isn't defined»): a
+       twin on the page counts once it came all the way and every class it
+       declares is the page's; a twin still on its way is waited for, then
+       asked again — never assumed. A pad's redraw keeps its own import
+       instead (mdpad.md). */
+    var already = relativeSrc(el, el.getAttribute("src") || "");
+    if (already) {
+      /* in: the file came all the way, and every class it declares is the page's
+         (a file of data only — a query, a list — is in once it came) */
+      var known = function (needClasses) {
+        var had = window._lcImported[already], models = window.lcModels || {};
+        if (!had || (needClasses && !had.length)) return false;
+        return had.every(function (n) { return models[n]; });
+      };
+      var twinNow = function () {
+        return Array.prototype.some.call(document.querySelectorAll(".lc-runner-quiet > .lc-run[data-lc-src]"), function (r) {
+          return r.dataset.lcSrc === already && document.documentElement.contains(r);
+        });
+      };
+      var marker = function () {
+        el.dataset.lcUpgraded = "1";
+        el.className += " lc-import-twin";
+        el.style.display = "none";
+        el.setAttribute("data-lc-import-of", already);
+        if (el.id) el.removeAttribute("id");
+      };
+      if (twinNow() && known(false)) { marker(); return; }
+      if (twinNow()) {
+        /* the same file, on its way elsewhere on the page: wait for it, then decide */
+        el.dataset.lcUpgraded = "1";
+        var tries = 0;
+        (function wait() {
+          if (!document.documentElement.contains(el)) return;
+          if (known(false)) { marker(); return; }
+          if (!twinNow() || ++tries > 60) { delete el.dataset.lcUpgraded; upgradeRunner(el); return; }
+          setTimeout(wait, 250);
+        })();
+        return;
+      }
+    }
     upgradeRunner(el);
   }
   if (window.lcRegisterUpgrader) window.lcRegisterUpgrader("p.import", upgradeImport);

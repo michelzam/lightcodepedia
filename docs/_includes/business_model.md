@@ -343,9 +343,17 @@ cells, agents and proofs. Auto-included by docs/_layouts/default.html.
       var hs = rowsOf(o.hypotheses).filter(function (r) { return mentions(r, word); });
       if (hs.length) out += "<div class='lc-bmc-rel'><b>Hypotheses</b> " + hs.map(function (r) { return chips(box, r.id); }).join(" ") + "</div>";
     }
+    /* …and the rows the tapped one points at by id, the other way round (Michel,
+       2026-12-02, the CRM: "the persona should be under segment" — Betty names her
+       segment, the segment no longer names Betty) */
+    var own = rowsOf(o.personas).filter(function (r) { return String(r.name) === word; })[0]
+           || rowsOf(o.hypotheses).filter(function (r) { return String(r.id) === word; })[0];
+    var points = own ? Object.keys(own).map(function (k) { return String(own[k] == null ? "" : own[k]); }).filter(Boolean) : [];
     (o.related || []).forEach(function (ds) {
       var rows = rowsOf(ds), hits = [];
-      rows.forEach(function (r, i) { if (mentions(r, word)) hits.push([r, i]); });
+      rows.forEach(function (r, i) {
+        if (mentions(r, word) || (r.id != null && r.id !== "" && points.indexOf(String(r.id)) >= 0)) hits.push([r, i]);
+      });
       if (hits.length) out += "<div class='lc-bmc-rel'><b>" + esc(pretty(ds)) + "</b> " + hits.map(function (x) {
         return "<span class='lc-bmc-row' role='button' tabindex='0' data-row='" + esc(ds) + ":" + x[1] + "'>" + esc(relLabel(x[0])) +
           (x[0].stage ? " · " + esc(x[0].stage) : "") + " ›</span>";

@@ -130,6 +130,7 @@ association, and the mood statechart hangs below:
 | `hint="…"` | a tooltip on the row |
 | `State(["hungry", "fed"])` | the chips row — first state is the initial one, current highlighted |
 | `Attr("Pet")` | a **picklist** of live, type-compatible instances (subclasses count); wrong types raise |
+| `Attr("Company")` over a list | a class worn over a YAML or CSV list (`source="prospects"`) keeps the target's **id** in the row and holds the object itself — the class diagram draws the association, a detail grid follows with `filter="company=obj"` |
 | `@transition(pre=["hungry"], post="fed")` | a gated button — disabled outside `pre`, moves the state to `post` |
 | `def run(self): …` | **every public method is a button** — no decorator needed; `_underscore` methods stay internal |
 | `print(…)` in a method | the **console** under the cards — the call first, as typed (`>>> lucky.bark()`), then what it printed; a field edit echoes as `>>> lucky.colour = "Black"` |

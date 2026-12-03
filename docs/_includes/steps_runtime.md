@@ -136,6 +136,15 @@ try:
 except NameError:
     _LC_OBJS = []
 try:
+    _LC_IDX_VER       # bumped when an object is born or forgotten: the link index rebuilds
+except NameError:
+    _LC_IDX_VER = [0]
+    _LC_IDX = [-1, {}]
+try:
+    _LC_GEN           # bumped whenever a list lands or a link is re-attached: a page's
+except NameError:     # cache of computed values keys on it (the CRM's board, 2026-12-03)
+    _LC_GEN = [0]
+try:
     _LC_DECL          # model blocks: block id → the class names it declared
 except NameError:
     _LC_DECL = {}
@@ -177,6 +186,8 @@ try:
     _GUARDS
 except NameError:
     _GUARDS = {}       # function object → its guard, as the author wrote it
+    _GUARD_FN = {}     # "name()" → the function given as guard= (called with the object)
+    _GUARD_SAID = {}   # "name()" → that function's docstring: what a grey verb says
     _INVARIANTS = {}   # function object → True: a rule of the class, declared
 
 # Bases shown as a "➭ <icon>" marker in the class title instead of a drawn edge.
@@ -211,8 +222,20 @@ def transition(pre=(), post=None, state=None, guard=None):
     def deco(fn):
         _T_ORD[0] += 1
         _TRANSITIONS[fn] = ([pre] if isinstance(pre, str) else list(pre), post, state, _T_ORD[0])
-        if guard:
-            _GUARDS[fn] = str(guard).strip()
+        g = guard
+        # A FUNCTION IS A GUARD TOO (Michel, 2026-12-02: "make also this syntax
+        # valid … guard=_taken_by_me"): written "name()", it is called with the
+        # object — a method of the class or a function beside it — and its
+        # docstring is what a grey verb says
+        if callable(g):
+            nm = getattr(g, "__name__", "guard")
+            g = nm + "()"
+            _GUARD_FN[g] = guard
+            said = str(getattr(guard, "__doc__", None) or "").strip().split("\n")[0].strip()
+            if said:
+                _GUARD_SAID[g] = said
+        if g:
+            _GUARDS[fn] = str(g).strip()
         return fn
     return deco
 
@@ -285,6 +308,8 @@ class InvariantError(Exception):
 def _lc_guard_ok(obj, guard):
     """Does the guard hold for this object? Its bare names are the object's own
     attributes (ahead.free reads obj.ahead.free); self is the object."""
+    if guard in _GUARD_FN:
+        return bool(_GUARD_FN[guard](obj))
     ns = dict()
     ns["self"] = obj
     text = guard + " "
@@ -319,14 +344,15 @@ class Attr:
 
     Knobs: min/max/step (numbers), enum (choices), ro (read-only from outside —
     only a behaviour may change it, via self._set), unit, hint (tooltip),
-    secret (render as password), required (never blank). Values live
+    secret (render as password), required (never blank), lines (a long text,
+    markdown when read). Values live
     per-instance; writes validate.
     """
     _count = [0]
 
     def __init__(self, typ=str, default=None, min=None, max=None, step=None,
                  enum=None, ro=False, unit="", hint="", secret=False, hidden=False, was=None,
-                 required=False, column=None, of=None):
+                 required=False, column=None, of=None, lines=0):
         # of="source": the value names a column (or columns, comma-separated) of the part's source —
         # gate 2 checks it against the source's real columns (Michel, 2026-12-02, "go gate 2")
         self.of = of
@@ -375,6 +401,11 @@ class Attr:
         # owner on the _owner column without creating a new one"). A column
         # whose name starts with _ is the table's own note: read-only.
         self.col = column or None
+        # lines=6: a long text, several lines — the card writes it in a box of
+        # that many lines, and a card that only reads shows it as markdown, the
+        # ad (Michel, 2026-12-02: "make the field description a long string,
+        # multi line … and a tab to preview the ad")
+        self.lines = int(lines or 0)
         if self.col and self.col.startswith("_"):
             self.ro = True
         self.is_state = False
@@ -562,10 +593,23 @@ def _lc_isa(obj, cls_name):
 
 
 def _lc_name_of(inst):
-    """The bound global name of an instance (how learners know it)."""
+    """The bound global name of an instance (how learners know it). THE LINK
+    INDEX (Michel, 2026-12-02, "go link index": the CRM's 670 ratings drew in
+    9 s, every link's label a scan of the page's names): the object remembers
+    its name, checked in one step; a stale one (renamed, rebound) scans again."""
     g = globals()
+    try:
+        k = inst._lc_nm
+        if k and g.get(k) is inst:
+            return k
+    except Exception:
+        pass
     for k in g:
         if g[k] is inst and not k.startswith("_"):
+            try:
+                inst._lc_nm = k
+            except Exception:
+                pass
             return k
     return ""
 
@@ -630,7 +674,7 @@ def _lc_guard(name, fn, pre, post, sfn, guard=None):
                 raise PreconditionError(name + "() needs " + "/".join(pre)
                                         + " — " + sfn + " is " + str(cur))
         if guard and not _LC_OFF.get(type(self).__name__ + "." + name) and not _lc_guard_ok(self, guard):
-            raise PreconditionError(name + "() needs [" + guard + "]")
+            raise PreconditionError(name + "() needs [" + _GUARD_SAID.get(guard, guard) + "]")
         rec = _LC_REC[0]
         was = dict(self._v) if rec is not None else None
         self._lc_active = getattr(self, "_lc_active", 0) + 1
@@ -997,6 +1041,7 @@ class Object:
                     raise TypeError(cls.__name__ + "() needs " + ", ".join(missing))
             _LC_NEW.append(self)
             _LC_OBJS.append(self)
+            _LC_IDX_VER[0] += 1
             # THE CONSTRUCTOR WITH KEYWORDS IS ➕ NEW (Michel, 2026-10-19: a walk
             # made in a method "with the implicit intention to make it
             # persistent"): Walk(dog=rex, walker="Ana") takes the row, the
@@ -2357,6 +2402,19 @@ def _lc_rows_of(cls):
                     row[n] = _lc_prop_value(o, n)
             if "owner" not in row and _lc_isdb(getattr(cls, "_lc_source", None) or ""):
                 row["owner"] = o.owner       # hidden; owner: str = Attr(str, column="_owner") shows it
+            # the verbs whose guard fails for this reader, with their rule: the
+            # card and the row's ⋯ grey them (Michel, 2026-12-02, "go guards")
+            gs = getattr(type(o), "_lc_guards", None) or {}
+            if gs:
+                off = {}
+                for gn in gs:
+                    try:
+                        held = _lc_guard_ok(o, gs[gn])
+                    except Exception:
+                        held = False
+                    if not held:
+                        off[gn] = _GUARD_SAID.get(gs[gn], gs[gn])
+                row["_off"] = off
             rows.append(row)
     return rows
 
@@ -2392,10 +2450,13 @@ def _lc_publish_class(cls):
                             # as saved, never sent, gone on refresh)
                             setattr(o._js, "id", o._v.get("id"))
                             continue
-                        if f.ref and db:
-                            # the table keeps the id; an id not yet resolved stays as read
+                        if f.ref and not _lc_part_type(f.t):
+                            # the table keeps the id; an id not yet resolved stays as read —
+                            # a list's row too; a target with no id keeps its name
                             if v is not None and hasattr(v, "_v"):
                                 val = v._v.get("id")
+                                if (val is None or val == "") and not db:
+                                    val = _lc_name_of(v)
                             else:
                                 val = (getattr(o, "_lc_raw", None) or {}).get(f.n)
                             setattr(o._js, f.n, "" if val is None else val)
@@ -2468,6 +2529,7 @@ def _lc_model_spec_push(cls, subs=True):
                        "part": bool(f.ref and _lc_part_type(f.t)),
                        "req": bool(getattr(f, "required", False)),
                        "col": getattr(f, "col", None),
+                       "lines": getattr(f, "lines", 0) or 0,
                        # its place in the class as written — the card's order
                        # (a list's own columns carry none: the file placed them)
                        "ord": None if getattr(f, "src", False) else getattr(f, "_ord", None),
@@ -2581,6 +2643,7 @@ def _lc_forget(o):
     cls = type(o)
     while o in _LC_OBJS:
         _LC_OBJS.remove(o)
+    _LC_IDX_VER[0] += 1
     g = globals()
     for k in list(g):
         if g[k] is o and not k.startswith("_"):
@@ -2672,8 +2735,29 @@ def _lc_ref_by_id(tname, v):
     rc = globals().get(tname)
     if not isinstance(rc, type) or v is None or v == "":
         return None
+    # THE LINK INDEX (Michel, 2026-12-02, "go link index"): the page's objects
+    # filed by class and id, in memory only, rebuilt when an object is born or
+    # forgotten; a hit is checked against the object itself, a miss with no
+    # rebuild scans as before — the index can be slow, never wrong
+    key = str(v)
+    ver = _LC_IDX_VER[0]
+    if _LC_IDX[0] != ver:
+        idx = {}
+        for o in _LC_OBJS:
+            oid = o._v.get("id")
+            if oid is not None and oid != "":
+                idx.setdefault(str(oid), []).append(o)
+        _LC_IDX[0], _LC_IDX[1] = ver, idx
+        rebuilt = True
+    else:
+        rebuilt = False
+    for o in _LC_IDX[1].get(key, ()):
+        if isinstance(o, rc) and str(o._v.get("id")) == key:
+            return o
+    if rebuilt:
+        return None
     for o in _LC_OBJS:
-        if isinstance(o, rc) and str(o._v.get("id")) == str(v):
+        if isinstance(o, rc) and str(o._v.get("id")) == key:
             return o
     return None
 
@@ -2759,9 +2843,16 @@ def _lc_source_sync(src):
             v = getattr(row, getattr(f, "col", None) or f.n, None)   # column="…": the table's own name
             if v is None:
                 continue
-            if f.ref and db:
-                # the table holds the id; an id whose object is not read yet waits
+            if f.ref and not _lc_part_type(f.t):
+                # the table holds the id; an id whose object is not read yet waits.
+                # A YAML or CSV list too (Michel, 2026-12-02, the CRM: "why the class
+                # diagram has no associations" — company = Attr("Company") over
+                # prospects.yml was wiped to empty): by id first, then by the
+                # object's name, the way a list saved by an older page wrote it
                 ref = _lc_ref_by_id(f.t, v)
+                if ref is None and not db and isinstance(v, str):
+                    by_name = globals().get(v)
+                    ref = by_name if by_name is not None and _lc_isa(by_name, f.t) else None
                 inst._v[f.n] = ref
                 raw = getattr(inst, "_lc_raw", None)
                 if raw is None:
@@ -2778,8 +2869,10 @@ def _lc_source_sync(src):
             except Exception:
                 inst._v[f.n] = v
         kept.append(inst)
+    _LC_GEN[0] += 1
+    kept_ids = set(id(k) for k in kept)      # one step per object, not a scan of the kept (670² on the CRM)
     for o in list(_LC_OBJS):
-        if isinstance(o, cls) and getattr(o, "_js", None) is not None and not any(o is k for k in kept):
+        if isinstance(o, cls) and getattr(o, "_js", None) is not None and id(o) not in kept_ids:
             _lc_forget(o)
     _lc_publish_class(cls)
     # the classes that point here find their objects now (dogs read after walks)
@@ -2788,10 +2881,56 @@ def _lc_source_sync(src):
         try:
             for s2, cn in list(_LC_SOURCED.items()):
                 c2 = globals().get(cn)
-                if s2 != src and isinstance(c2, type) and any(f.ref and f.t == cls_name for f in c2._lc_fields):
-                    _lc_source_sync(s2)
+                if s2 != src and isinstance(c2, type):
+                    rf = [f for f in c2._lc_fields if f.ref and f.t == cls_name]
+                    if rf:
+                        _lc_relink(c2, rf, _lc_isdb(s2))
+            # A CLASS WITH COMPUTED COLUMNS IS DRAWN AGAIN when any list moves: its
+            # @property may read any of them (Michel, 2026-12-02, the CRM on his
+            # iPhone: ratings.yml landed after the companies, every score stayed 0,
+            # "not screened" — the companies were never drawn again)
+            # — the class whose list just landed too: it was drawn before the links
+            # that point at it were re-attached (the companies landing last on a phone)
+            for s2, cn in list(_LC_SOURCED.items()):
+                c2 = globals().get(cn)
+                if isinstance(c2, type) and _lc_props(c2):
+                    _lc_publish_class(c2)
         finally:
             _LC_RESYNC[0] = False
+
+
+def _lc_relink(cls, fields, db):
+    """The list a class points at has (re)arrived: re-attach only those links,
+    from the ids its rows keep — no full re-read of the pointing list (Michel,
+    2026-12-02, "go link index": the CRM's 670 ratings were read four times over,
+    once per list they point at). Publishes the class only when a link moved."""
+    moved = False
+    for o in _LC_OBJS:
+        if not isinstance(o, cls):
+            continue
+        row = getattr(o, "_js", None)
+        if row is None:
+            continue
+        for f in fields:
+            v = getattr(row, getattr(f, "col", None) or f.n, None)
+            if v is None or v == "":
+                continue
+            ref = _lc_ref_by_id(f.t, v)
+            if ref is None and not db and isinstance(v, str):
+                by_name = globals().get(v)
+                ref = by_name if by_name is not None and _lc_isa(by_name, f.t) else None
+            cur = o._v.get(f.n)
+            if ref is cur:
+                continue
+            raw = getattr(o, "_lc_raw", None)
+            if raw is None:
+                raw = o._lc_raw = {}
+            o._v[f.n] = ref
+            raw[f.n] = None if ref is not None else v
+            moved = True
+    if moved:
+        _LC_GEN[0] += 1
+        _lc_publish_class(cls)
 
 
 _LC_SETTER_SAID = []
@@ -4788,6 +4927,13 @@ _inject_store()
   window.lcSetDoc = function (name, doc) {
     if (!doc || typeof doc !== "object") return;
     DOCS[name] = { icon: doc.icon || "", text: doc.text || "", base: "", m: doc.m || {}, props: doc.props || [] };
+  };
+  /* what a guard says (Michel, 2026-12-02): guard=_taken_by_me arrives as
+     "_taken_by_me()" — MicroPython keeps no docstrings, the page's reading
+     of the class does: "its taker"; an expression says itself */
+  window.lcGuardSaid = function (cls, g) {
+    var m = /^([A-Za-z_]\w*)\(\)$/.exec(String(g || "")), d = m && window.lcDocOf(cls, m[1]);
+    return d && d.text ? d.text : String(g || "");
   };
   window.lcDocOf = function (cls, method) {
     var d = DOCS[cls], n = 0;

@@ -70,6 +70,40 @@ Write a YAML list of objects, then put `{: .datagrid }` on the very next line:
 
 Each object becomes a row; its keys become the column headers. Header labels are auto-prettified — `weight_kg` becomes **Weight Kg**.
 
+## 🔎 Filter like a spreadsheet — quiet until asked
+
+A grid bound to a list or a class (`source="…"`) and longer than ten rows
+wears a faint **🔎** in its corner. (A grid drawn straight from its own fence
+keeps the spreadsheet library's column menus for now.) Tap it: a box
+appears under each header. Type a word and only the rows that contain it stay;
+`>60`, `<=3` compare numbers, `=Paris` matches exactly, `!closed` leaves rows
+out. The boxes add up (every column must agree), the 🔎 counts what is left,
+and a second tap clears it all. The reader's own view: nothing is written,
+nothing is published, and a master/detail still follows the row you pick.
+
+```yaml
+- { city: Milwaukee, state: WI, people: 561 }
+- { city: Madison, state: WI, people: 280 }
+- { city: Green Bay, state: WI, people: 107 }
+- { city: Chicago, state: IL, people: 2665 }
+- { city: Springfield, state: IL, people: 113 }
+- { city: Minneapolis, state: MN, people: 425 }
+- { city: Saint Paul, state: MN, people: 303 }
+- { city: Detroit, state: MI, people: 633 }
+- { city: Grand Rapids, state: MI, people: 198 }
+- { city: Columbus, state: OH, people: 913 }
+- { city: Cleveland, state: OH, people: 362 }
+- { city: Indianapolis, state: IN, people: 880 }
+```
+{: .dataset #midwest }
+
+[Midwest cities, thousands of people — try 🔎, then >500](#)
+{: .datagrid source="midwest" #midwest_grid }
+
+A row whose list has a `url` column opens that address when tapped — on a
+plain grid only. A grid that feeds a card (it has an `#id`, or wears a class)
+selects its row instead; the card shows the address with **↗ Open**.
+
 ## 🔧 Knobs
 
 | Attribute | What it does |
@@ -84,6 +118,7 @@ Each object becomes a row; its keys become the column headers. Header labels are
 | `master="<id>"` | Filter this grid by the selected row in another grid — see below |
 | `save="dogs.yaml"` | The reader's edits persist in *their own* connected repo — relative lands beside the lesson, `/my/…` at the bench root; the fence stays the author's seed — see below |
 | `filter="<local>=<master>"` | Required with `master`: which field to match |
+| `sort="name"` · `sort="-knowledge"` | The order the table opens in; a leading `-` puts the highest first — a ranking. Numbers compare as numbers. A header click still re-sorts |
 | `columns="i_want, value"` | Show these columns, in this order; the rows keep every field, so a bound card and 💾 still see the whole row. A named column shows even before any row fills it |
 | `empty="…"` | What to show when the data is empty — a bound list that starts with no rows (`[]`) shows it, then paints as soon as rows arrive. Say it plainly when the grid is *waiting* on a choice made elsewhere — the default reads like a fault |
 

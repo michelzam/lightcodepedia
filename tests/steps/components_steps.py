@@ -1274,3 +1274,58 @@ def step_gate2_resolved(context, part, knob, value):
 def step_gate2_clean(context, part):
     bad = context.page.evaluate("(p) => window.lcColumnsReport().filter(r => r.part === p)", part)
     assert not bad, bad
+
+
+def _dg(gid):
+    return "[data-lc-id='%s']" % gid
+
+
+@then('the grid "{gid}" shows {n:d} rows and a faint 🔎')
+def step_dg_quiet(context, gid, n):
+    pg = context.page
+    pg.wait_for_selector(_dg(gid) + " tbody tr", timeout=20_000)
+    pg.mouse.move(1, 1)          # off the grid: at rest, not hovered
+    pg.wait_for_timeout(300)
+    got = pg.evaluate("""(s) => { const g = document.querySelector(s), b = g && g.querySelector('.lc-dg-findbtn');
+      return { rows: g ? g.querySelectorAll('tbody tr').length : 0, btn: !!b, boxes: g ? g.querySelectorAll('.lc-dg-finput').length : -1,
+               op: b ? getComputedStyle(b).opacity : null, hov: g ? g.matches(':hover') : null }; }""", _dg(gid))
+    assert got["rows"] == n and got["btn"] and got["boxes"] == 0, got
+    assert float(got["op"]) < 1, "the 🔎 is loud at rest: %r" % got
+
+
+@when('on the grid "{gid}" I filter "{col}" with "{q}"')
+def step_dg_filter(context, gid, col, q):
+    pg = context.page
+    if not pg.locator(_dg(gid) + " .lc-dg-finput").count():
+        pg.locator(_dg(gid) + " .lc-dg-findbtn").click()
+        pg.wait_for_timeout(300)
+    box = pg.locator(_dg(gid) + " .lc-dg-finput[data-fcol='%s']" % col)
+    box.fill("")
+    box.type(q)
+    pg.wait_for_timeout(700)
+
+
+@then('the grid "{gid}" shows {n:d} rows')
+def step_dg_rows(context, gid, n):
+    got = context.page.evaluate("(s) => document.querySelectorAll(s + ' tbody tr').length", _dg(gid))
+    assert got == n, "%d rows, not %d" % (got, n)
+
+
+@when('I tap 🔎 on the grid "{gid}"')
+def step_dg_unfilter(context, gid):
+    context.page.locator(_dg(gid) + " .lc-dg-findbtn").click()
+    context.page.wait_for_timeout(500)
+
+
+@then('on the grid "{gid}" the filter of "{col}" offers "{vals}"')
+def step_dg_offers(context, gid, col, vals):
+    got = context.page.evaluate("""([s, c]) => { const i = document.querySelector(s + " .lc-dg-finput[data-fcol='" + c + "']");
+      const dl = i && i.list; return dl ? [...dl.options].map(o => o.value) : null; }""", [_dg(gid), col])
+    want = [v.strip() for v in vals.split(",")]
+    assert got == want, "offers %r, not %r" % (got, want)
+
+
+@then('on the grid "{gid}" the filter of "{col}" offers nothing')
+def step_dg_offers_none(context, gid, col):
+    got = context.page.evaluate("""([s, c]) => { const i = document.querySelector(s + " .lc-dg-finput[data-fcol='" + c + "']"); return i ? !!i.list : null; }""", [_dg(gid), col])
+    assert got is False, "the filter of %s offers a list (or is missing): %r" % (col, got)

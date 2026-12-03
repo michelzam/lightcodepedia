@@ -107,6 +107,13 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-cbtn.lc-dg-save[disabled] { cursor: default; }
 .lc-dg-cbtn.lc-dg-refresh.lc-dg-pending { opacity: 1; position: relative; color: #0066cc; border-color: #93c5fd; }
 .lc-dg-cbtn.lc-dg-refresh.lc-dg-pending::after { content: ""; position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; }
+.lc-dg-cbtn.lc-dg-findbtn { opacity: .35; width: auto; min-width: 1.65em; padding: 0 .3em; border-radius: 1em; }
+.lc-datagrid:hover .lc-dg-cbtn.lc-dg-findbtn, .lc-dg-cbtn.lc-dg-findbtn:focus-visible, .lc-dg-cbtn.lc-dg-find-on { opacity: 1; }
+.lc-dg-cbtn.lc-dg-find-on { border-color: #0066cc; color: #0066cc; background: #eff6ff; }
+.lc-dg-cbtn.lc-dg-findbtn b { font-size: .8em; margin-left: .2em; }
+@media (hover: none) { .lc-dg-cbtn.lc-dg-findbtn { opacity: .6; } }
+.lc-dg-frow th { padding: 2px 4px; background: #f8fafc; }
+.lc-dg-finput { width: 100%; min-width: 3em; box-sizing: border-box; font: inherit; font-size: .85em; font-weight: normal; padding: .15em .35em; border: 1px solid #cbd5e1; border-radius: 5px; }
 .lc-dg-cbtn.lc-dg-st-ok { color: #16a34a; border-color: #bbf7d0; }
 /* live tables: the line's mark, always shown — green holds, grey is down (Michel, 2026-10-20) */
 .lc-dg-cbtn.lc-dg-live { border: 0; background: transparent; cursor: default; font-size: .8em; }
@@ -279,6 +286,22 @@ Auto-included by docs/_layouts/default.html.
       /* a pastel tint, no border (Michel, 2026-11-01: "more discreet") */
       out.style = "background:color-mix(in srgb, " + c + " 16%, transparent);color:inherit";
     return out;
+  };
+  /* NOT MINE, NOT TYPED IN (Michel, 2026-12-02, Build-AI Module 10: "as a
+     user, I should NOT be able to change another person's offer … only hit
+     a button"): a class with write="own" shows another's saved row as
+     plain cells, in the grid and in the card; its verbs stay, each one with
+     its own rules. A new row is the maker's; signed out, no saved row is. */
+  window.lcNotMine = function (model, row) {
+    if (!model || model.write !== "own" || !row || row.id == null || row.id === "") return false;
+    /* a door says no itself, with its reason; the unlisted path has no one
+       else to say it */
+    var rr = (window.lcRemote || {})[model.src];
+    if (!rr || !rr.unl) return false;
+    var of = Object.keys(model.fields || {}).filter(function (f) { return (model.fields[f] || {}).col === "_owner"; })[0];
+    var owner = String((of && row[of]) || row.owner || row._owner || "").toLowerCase();
+    var me = window.lcMeNow();
+    return !me || owner !== me ? (owner || "someone") : false;
   };
   /* the login this device already knows, at once (Python's mine reads it) */
   window.lcMeNow = function () {
@@ -738,6 +761,12 @@ Auto-included by docs/_layouts/default.html.
        walk still being saved a second, a third time. The same link is put
        back where the class now stands, its save in flight and all. */
     var keep = (window._lcDbTableEls = window._lcDbTableEls || {})[dsid];
+    /* PER VISIT MEANS PER LESSON (Michel, 2026-12-03: «a refresh would make
+       it work, but not a navigation from page 1»): Next ▶ swaps the lesson
+       in place — page 1's link, already read, came back on page 2 empty and
+       never read again. A link kept from another lesson is let go: this
+       lesson builds its own and reads the table. */
+    if (keep && keep._lcVisit !== (window._lcVisit || 0)) { delete window._lcDbTableEls[dsid]; keep = null; }
     if (keep) {
       if (near && near.parentNode) near.parentNode.insertBefore(keep, near.nextSibling); else document.body.appendChild(keep);
       return dsid;
@@ -750,6 +779,7 @@ Auto-included by docs/_layouts/default.html.
     a.textContent = table;
     p.appendChild(a);
     if (near && near.parentNode) near.parentNode.insertBefore(p, near.nextSibling); else document.body.appendChild(p);
+    p._lcVisit = window._lcVisit || 0;
     window._lcDbTableEls[dsid] = p;
     upgradeDataset(p);
     return dsid;
@@ -905,6 +935,15 @@ Auto-included by docs/_layouts/default.html.
     var m = window._lcDelOk = window._lcDelOk || {};
     (m[id] = m[id] || {})[String(rowId)] = 1;
   };
+  /* the class field worn over the table's _owner (by = Attr(str, column="_owner")) */
+  function ownerField(id) {
+    var M = window.lcModels || {}, out = "";
+    Object.keys(M).forEach(function (n) {
+      var m = M[n]; if (!m || m.src !== id || out) return;
+      Object.keys(m.fields || {}).forEach(function (f) { if ((m.fields[f] || {}).col === "_owner" && !out) out = f; });
+    });
+    return out;
+  }
   window.lcDatasetChanges = function (id) {
     var r = window.lcRemote[id], arr = window.lcDatasets[id];
     if (!r || !r.db || !Array.isArray(arr)) return null;
@@ -929,7 +968,11 @@ Auto-included by docs/_layouts/default.html.
       if (row.id == null || row.id === "") {
         /* new — no id yet: the table gives one */
         if (waits(row)) return;
-        var c = cut(dbRow(row)); delete c.id; ins.push(c); return;
+        var c = cut(dbRow(row)); delete c.id;
+        /* the name a new row was given in its owner's column (by= over
+           _owner): only the author's save keeps it — see 💾 below */
+        var of = ownerField(id); if (of && row[of]) c._lc_by = String(row[of]);
+        ins.push(c); return;
       }
       /* a row with an id came from the table: never inserted again, even
          when this page's picture of the table is not read yet (Michel,
@@ -971,6 +1014,7 @@ Auto-included by docs/_layouts/default.html.
        Walk saved with it failed too) */
     var blank = function (row) { var o = {}; for (var k in row) o[k] = row[k] === "" ? null : row[k]; return o; };
     ch = { n: ch.n, ins: ch.ins.map(blank), upd: ch.upd.map(blank), del: ch.del, wait: ch.wait, waitCols: ch.waitCols };
+    var bys = ch.ins.map(function (o) { var b = o._lc_by || ""; delete o._lc_by; return b; });
     if (r.unl) {
       var u = r.unl, author = lsGet(u.akey);
       if (!u.share) return Promise.reject(new Error("paste the list's unlisted name first"));
@@ -981,7 +1025,13 @@ Auto-included by docs/_layouts/default.html.
          signed-in login, as the door does for its clients (setup v4 keeps it) */
       var ruledM = Object.keys(window.lcModels || {}).some(function (k) { var mm = window.lcModels[k]; return mm && mm.src === id && ((mm.read && mm.read !== "all") || (mm.write && mm.write !== "all")); });
       var send = function (me) {
-        if (me) ch.ins = ch.ins.map(function (row) { var o = {}; for (var k in row) o[k] = row[k]; if (!o._owner) o._owner = me; return o; });
+        /* POSTING FOR SOMEONE ELSE (Michel, 2026-12-02, Module 10's zims):
+           a new row's owner is the one who saves it — except on the author's
+           device, where a name given in the owner's column stays. Anyone
+           else naming another owner is refused, never silently restamped. */
+        if (me && !author && bys.some(function (b) { return b && b !== me; }))
+          return Promise.reject(new Error("only the database's author posts in someone else's name"));
+        if (me) ch.ins = ch.ins.map(function (row, i) { var o = {}; for (var k in row) o[k] = row[k]; if (author && bys[i]) o._owner = bys[i]; else if (!o._owner) o._owner = me; return o; });
         return u.rpc("lc_save", { share: u.share, tbl: u.tbl, ins: ch.ins, upd: ch.upd, del: ch.del.map(Number) });
       };
       /* unruled, the save leaves at once, as it always did */
@@ -1740,7 +1790,16 @@ Auto-included by docs/_layouts/default.html.
       el.classList.add("lc-dg-titled");
     }
 
-    var sortCol = sortAttr, sortAsc = true, page = 0;
+    /* sort="-knowledge": a leading minus opens the table highest first — a
+       ranking (Michel, 2026-12-02, the marketplace's traders) */
+    var sortAsc = !(sortAttr && sortAttr.charAt(0) === "-");
+    var sortCol = sortAttr ? sortAttr.replace(/^-\s*/, "") : null, page = 0;
+    /* 🔎 THE QUIET FILTER (Michel, 2026-12-02: "a generic way to filter
+       interactively a grid? like in excel? without too much noise when we
+       don't need that"): one box under each header while 🔎 is on — text
+       keeps the rows that contain it, >60 <=3 =exact !not compare; 🔎 again
+       clears it. The reader's own view: nothing written, nothing published. */
+    var fOn = false, fVals = {}, fFocus = null, fTimer = null;
     var colW = {};   /* a column's width the reader dragged, kept across repaints */
     /* COLUMNS IN THE READER'S ORDER (Michel, 2026-11-01: "the end user should
        be able to change the columns' order with d&d"): dragged by the header,
@@ -1872,7 +1931,12 @@ Auto-included by docs/_layouts/default.html.
       }
       var allCols = data.length ? Object.keys(data[0])
         : (emptyModel.order || Object.keys(emptyModel.fields)).filter(function (c) { return !emptyModel.fields[c] || !emptyModel.fields[c].hidden; });
-      var urlCol  = allCols.indexOf("url") >= 0 ? "url" : null;
+      /* a row with a url opens it — only on a plain grid: a grid that feeds a
+         form or a detail (an id, a class) selects its row, the form's ↗ Open
+         navigates when asked (Michel, 2026-12-02, the CRM's companies: "when I
+         click a row, anywhere … it navigates to the website. So I can't even
+         select the line") */
+      var urlCol  = allCols.indexOf("url") >= 0 && !lcId && !model ? "url" : null;
       /* a grid on a CLASS (a class is a dataset): the model says which cell
          is the state, which are typed, which are locked; obj is the object's
          name, the grid's own business, never a column */
@@ -1948,7 +2012,7 @@ Auto-included by docs/_layouts/default.html.
           var curR = rr.filter(function (r) { return String(r.obj) === String(v); })[0];
           /* a part on another page keeps its id, shown as it is */
           var shown = curR ? nameOf(curR) : (f.part && v != null ? String(v) : "");   /* plain, like any other cell; the icon is the column's */
-          if (f.ro || editSaid === "false") return "<td>" + esc(shown) + "</td>";
+          if (f.ro || editSaid === "false" || window.lcNotMine(model, row)) return "<td>" + esc(shown) + "</td>";
           /* a rich pick, like AG Grid's (Michel, 2026-10-17: "the picklist is
              a bit narrow"): the value and its icon, a ▾, a roomy list */
           return "<td class='lc-dg-refcell' data-col='" + c + "' data-row='" + idx + "' data-ref='" + esc(f.ref) + "' title='pick a " + esc(f.ref) + "'>"
@@ -1956,7 +2020,8 @@ Auto-included by docs/_layouts/default.html.
         }
         /* a datetime reads as Oct 18 13:15, its date always (Michel, 2026-10-20; time-only today until then) */
         if (f && f.t === "datetime") v = window.lcTimeShort(v);
-        if (!f || f.ro || editSaid === "false") return "<td>" + esc(v) + "</td>";
+        if (!f || f.ro || editSaid === "false" || window.lcNotMine(model, row)
+            || (f.col === "_owner" && row.id != null && row.id !== "")) return "<td>" + esc(v) + "</td>";
         if (f.enum)
           return "<td><select class='lc-dg-pick' data-col='" + c + "' data-row='" + idx + "'>"
             + [""].concat(f.enum).map(function (o) { return "<option" + (String(o) === String(v) ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("")
@@ -1966,11 +2031,40 @@ Auto-included by docs/_layouts/default.html.
       }
 
       var sorted = data.slice();
+      var fText = function (row, c) {
+        var v = row[c], f = model && model.fields && model.fields[c];
+        if (f && f.ref && !f.part) {
+          var rr = (window.lcDatasets || {})[f.ref] || [], lab = window.lcRefLabel ? window.lcRefLabel(f.ref) : "obj";
+          for (var ri = 0; ri < rr.length; ri++) if (rr[ri] && String(rr[ri].obj) === String(v)) { v = rr[ri][lab]; break; }
+        }
+        return v == null ? "" : String(v);
+      };
+      var fPass = function (txt, q) {
+        q = String(q || "").trim();
+        if (!q) return true;
+        var m = /^(>=|<=|>|<|=|!)\s*(.*)$/.exec(q), low = txt.toLowerCase();
+        if (!m) return low.indexOf(q.toLowerCase()) >= 0;
+        var w = m[2].toLowerCase();
+        if (m[1] === "!") return !w || low.indexOf(w) < 0;
+        if (m[1] === "=") return low === w;
+        var a = parseFloat(txt), b = parseFloat(m[2]);
+        if (isNaN(a) || isNaN(b)) return false;
+        return m[1] === ">" ? a > b : m[1] === "<" ? a < b : m[1] === ">=" ? a >= b : a <= b;
+      };
+      var fShown = data.length;
+      if (fOn) {
+        sorted = sorted.filter(function (row) {
+          return cols.every(function (c) { return fPass(fText(row, c), fVals[c]); });
+        });
+        fShown = sorted.length;
+      }
       if (sortCol !== null) {
         sorted.sort(function (a, b) {
           var va = a[sortCol], vb = b[sortCol];
           /* words compare as a reader would: "abeera" before "DWLERS" */
-          var diff = (typeof va === "string" && typeof vb === "string")
+          var na = Number(va), nb = Number(vb), num = va !== "" && vb !== "" && va != null && vb != null && !isNaN(na) && !isNaN(nb);
+          var diff = num ? na - nb
+            : (typeof va === "string" && typeof vb === "string")
             ? va.localeCompare(vb, undefined, { sensitivity: "base" })
             : (va > vb ? 1 : va < vb ? -1 : 0);
           return sortAsc ? diff : -diff;
@@ -1997,7 +2091,35 @@ Auto-included by docs/_layouts/default.html.
             if (model && model.fields[c] && model.fields[c].req) label += " ✱";
             var cw = colW[c] ? " style='width:" + colW[c] + "px;min-width:" + colW[c] + "px'" : "";
             return "<th data-col='" + c + "'" + hint + cw + ">" + label + arrow + "<span class='lc-dg-grip' title='drag to resize'></span></th>";
-          }).join("") + "</tr></thead><tbody>"
+          }).join("") + "</tr>"
+        + (fOn ? "<tr class='lc-dg-frow'>" + (gut ? "<th class='lc-dg-gut'></th>" : "")
+            + cols.map(function (c, ci) {
+                /* a column with choices — an enum, a state, a link, or a dozen values at
+                   most — offers them as a pick list; typing an expression still works
+                   (Michel, 2026-12-02: "if the attribute/column is an enum or state, or
+                   object, it should propose a picklist … even if a text based
+                   expression is also already possible") */
+                var f = model && model.fields && model.fields[c], ch = null;
+                if (f && f.enum && f.enum.length) ch = f.enum.map(String);
+                else if (f && f.ref && !f.part) {
+                  var lab = window.lcRefLabel ? window.lcRefLabel(f.ref) : "obj";
+                  ch = ((window.lcDatasets || {})[f.ref] || []).map(function (r) { return r ? String(r[lab] != null ? r[lab] : r.obj) : ""; });
+                }
+                if (!ch) {
+                  var seen = {}, n = 0, words = false;   /* numbers compare (>500), they are not choices */
+                  for (var di = 0; di < data.length && n <= 12; di++) { var tv = fText(data[di], c); if (tv && !seen[tv]) { seen[tv] = 1; n++; if (isNaN(Number(tv))) words = true; } }
+                  if (n && n <= 12 && words) ch = Object.keys(seen);
+                }
+                var dl = ch && ch.length ? "lc-dl-" + (lcId || bindId || "g") + "-" + ci : "";
+                return "<th><input class='lc-dg-finput' type='search' data-fcol='" + c + "' value='" + esc(fVals[c] || "") + "'"
+                  + (dl ? " list='" + esc(dl) + "'" : "")
+                  + " placeholder='" + (dl ? "pick or type" : "filter") + "' aria-label='filter " + esc(c) + "' title='text: contains · >60 <=3: compare · =exact · !not'>"
+                  + (dl ? "<datalist id='" + esc(dl) + "'>" + ch.filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort().map(function (v) {
+                        var shown = f && f.state && window.lcStateLook ? window.lcStateLook(model, v).label : v;   /* ⚪ none, matched as none */
+                        return "<option value='=" + esc(v) + "' label='" + esc(shown) + "'></option>"; }).join("") + "</datalist>" : "")
+                  + "</th>";
+              }).join("") + "</tr>" : "")
+        + "</thead><tbody>"
         + slice.map(function (row) {
             var urlVal = urlCol ? (row[urlCol] || "") : "";
             var trAttrs = urlVal ? " data-url='" + urlVal.replace(/'/g, "&#39;") + "' style='cursor:pointer'" : "";
@@ -2064,6 +2186,10 @@ Auto-included by docs/_layouts/default.html.
         + (!dbR && roRemote ? "<button class='lc-dg-cbtn lc-dg-refresh lc-dg-roreload' type='button' title='read it again — the list lives elsewhere' aria-label='read the list again'>↻</button>" : "")
         + (filePath ? "<button class='lc-dg-cbtn lc-dg-filesave' type='button' title='" + esc("keep these rows in your own space (" + filePath + ")") + "' aria-label='💾 save'>💾</button>" : "")
         + (model ? "<button class='lc-dg-cbtn lc-dg-new' type='button' title='a new " + esc(bindId) + "' aria-label='a new " + esc(bindId) + "'>＋</button>" : "");
+      /* 🔎 where it helps: a list longer than ten rows (or a filter already on) */
+      if (fOn || data.length > 10) corner = "<button class='lc-dg-cbtn lc-dg-findbtn" + (fOn ? " lc-dg-find-on" : "") + "' type='button' aria-pressed='" + fOn + "'"
+        + " title='" + (fOn ? esc(fShown + " of " + data.length + " rows — tap to clear the filter") : "filter the rows") + "'"
+        + " aria-label='" + (fOn ? "clear the filter" : "filter the rows") + "'>🔎" + (fOn ? "<b>" + fShown + "</b>" : "") + "</button>" + corner;
       if (reorderOk && colOrder) corner = "<button class='lc-dg-cbtn lc-dg-colreset' type='button' title='the columns in their first order' aria-label='the columns in their first order'>↺</button>" + corner;
       el.classList.toggle("lc-dg-cornered", !!corner);
       var dbBtns = "";
@@ -2299,10 +2425,16 @@ Auto-included by docs/_layouts/default.html.
             window.lcTransOrder(rm).forEach(function (n) {
               var tr = rm.transitions[n], ok = !tr.pre.length || tr.pre.indexOf(cur) >= 0;
               var sl = function (x) { return window.lcStateLook(rm, x).label; };
-              items.push({ n: n, ok: ok, hint: ok ? ("→ " + sl(tr.post || cur)) : ("needs " + tr.pre.map(sl).join(" / ")) });
+              var g = row._off && row._off[n];   /* its guard fails for this reader (form.md) */
+              items.push({ n: n, ok: ok && !g, hint: !ok ? ("needs " + tr.pre.map(sl).join(" / ")) : g ? ("needs [" + (window.lcGuardSaid ? window.lcGuardSaid(row._kind || bindId, g) : g) + "]") : ("→ " + sl(tr.post || cur)) });
             });
             rm.verbs.forEach(function (n) { items.push({ n: n, ok: true, hint: "" }); });
-            items.push({ n: "delete", ok: true, hint: "", label: "🗑 Delete", danger: true });
+            /* another's row (write="own"): 🗑 said, greyed — theirs to remove */
+            var theirs = window.lcNotMine(rm, row);
+            /* a class that declares its own delete — @transition("open",
+               guard=…) — says when itself: its verb above stands for 🗑 */
+            if (!(rm.transitions && rm.transitions["delete"]))
+              items.push({ n: "delete", ok: !theirs, hint: theirs ? "not yours — " + theirs + "'s row" : "", label: "🗑 Delete", danger: true });
             var menu = document.createElement("div");
             menu.className = "lc-dg-menu";
             menu._lcFor = td;
@@ -2582,6 +2714,27 @@ Auto-included by docs/_layouts/default.html.
           g.addEventListener("pointercancel", up);
         });
       });
+      var fb = el.querySelector(".lc-dg-findbtn");
+      if (fb) fb.addEventListener("click", function (e) {
+        e.stopPropagation();
+        fOn = !fOn; fVals = {}; page = 0;
+        fFocus = fOn ? { c: cols[0], at: 0 } : null;
+        render(window.lcDatasets[bindId] || data);
+      });
+      el.querySelectorAll(".lc-dg-finput").forEach(function (inp) {
+        ["click", "pointerdown", "keydown"].forEach(function (ev) { inp.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+        inp.addEventListener("input", function () {
+          fVals[inp.getAttribute("data-fcol")] = inp.value;
+          fFocus = { c: inp.getAttribute("data-fcol"), at: inp.selectionStart };
+          page = 0;
+          clearTimeout(fTimer);
+          fTimer = setTimeout(function () { render(window.lcDatasets[bindId] || data); }, 180);
+        });
+      });
+      if (fOn && fFocus) {
+        var fi = el.querySelector(".lc-dg-finput[data-fcol='" + fFocus.c + "']");
+        if (fi) { fi.focus(); try { fi.setSelectionRange(fFocus.at, fFocus.at); } catch (e) {} }
+      }
       var cr = el.querySelector(".lc-dg-colreset");
       if (cr) cr.addEventListener("click", function (e) { e.stopPropagation(); saveOrder(null); colW = {}; render(window.lcDatasets[bindId] || data); });
       /* a header dragged sideways moves its column: a mouse at once, a finger

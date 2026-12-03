@@ -78,7 +78,9 @@ datasets, classes and queries — but not its window imports it: the link
 names the file, and nothing is drawn. `bench="true"` reads the learner's
 copy first, as a runner does. (It is a runner with `quiet="true"`: one
 engine, two words — a runner shows a file, an import brings what it
-declares.)
+declares.) A file is imported **once** per page: an app that imports a
+file, and runs a page importing it too, gets its classes and parts once —
+the second import stays a quiet marker.
 
 [Teams](/run_samples/teams.md)
 {: .import #teams_data }

@@ -164,7 +164,9 @@ class, a card with its verbs, a diagram of it. What a class can say:
 
 - **Attributes**, typed: `name = Attr(str)`, `laps = Attr(int)`,
   `hour = Attr(datetime)`; `ro=True` for one nobody types; `enum=`,
-  `min=`, `max=`, `unit=`, `hint=`.
+  `min=`, `max=`, `unit=`, `hint=`; `lines=6` for a long text — the card
+  writes it in a box of six lines, and a card that only reads shows it as
+  markdown.
 - **A required attribute**: `walker = Attr(str, required=True)` — never
   blank. Off by default: only what says so is checked. A blank written
   over it is refused, and `Walk(dog="Rex")` without it says
@@ -178,12 +180,29 @@ class, a card with its verbs, a diagram of it. What a class can say:
   code) and never when a row is read back: `Attr(datetime, datetime.now)`.
 - **A state and its verbs**: `stage = State("asked", "met", "home")`,
   `@transition("asked", "met")` on the method that moves it; the grid shows
-  the stage as a chip, the card's buttons are live or grey by it.
+  the stage as a chip, the card's buttons are live or grey by it. Who may
+  press goes on the verb itself: `@transition("taken", "retired",
+  guard="taken_by == me()")` — its bare names are the object's own — or a
+  function, `guard=_taken_by_me` (a method of the class, or a function
+  beside it, called with the object; its docstring, *its taker*, is what
+  a grey verb says). Checked before the method runs, drawn on the
+  diagram's arrow; the card and the row's ⋯ grey a verb whose guard fails
+  for this reader (a tap says `retire needs [its taker]`). **Delete is a
+  verb too**: `@transition("open", guard=_posted_by_me)` over
+  `def delete(self): super().delete()` stands for 🗑 — only from those
+  states, only for whom the guard holds.
 - **Another column**: `owner = Attr(str, column="_owner")` — the
   attribute reads the table's column of that name instead of making its
   own; a column starting with `_` is the table's note (`_owner`: who made
   the row, stamped on insert), read-only. `Owner()` is its shortcut. Who
-  may read and write is the class line's `read=` / `write=`.
+  may read and write is the class line's `read=` / `write=`. A new row is
+  stamped with whoever saves it — except on the database author's device,
+  where a name given in that column stays (seeding rows on behalf of
+  others: Build-AI's 🤖 zims); anyone else naming another owner is
+  refused at 💾, never silently restamped. On a shared (unlisted) table, `write="own"`
+  also shows: another's saved row is plain cells in the grid and the card,
+  its 🗑 greyed ("not yours — ana's row"), its verbs pressable, each with
+  its own rules; a door says no itself.
 - **A dressed state**: `State("draft::✏️", "offered", "sold:green:🏷️",
   "canceled:gray")` — after the value, a colour and an icon, each optional;
   only the value is stored (`sold`), the chip, the hints and the diagram

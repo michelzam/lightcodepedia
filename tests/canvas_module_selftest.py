@@ -212,3 +212,10 @@ def test_the_little_markdown_an_intro_needs():
     assert "<ul><li>one</li><li>two &amp; three</li></ul>" in html, html
     assert "<iframe src=\"u\" allow=\"display-capture; camera; microphone\"></iframe>" in html, html   # framed pages may record
     assert html.endswith("<p>Bye.</p>")
+
+
+def test_a_picture_in_an_intro_is_an_image_at_a_badge_size():
+    """Michel, 2026-12-02: the Build-AI badge on Module 10's intro"""
+    html = cm.md_html("# T\n\n![The BUILD-AI badge](https://lightcodepedia.org/assets/badges/build-ai.png)\n\nSee [the map](x).")
+    assert '<p><img src="https://lightcodepedia.org/assets/badges/build-ai.png" alt="The BUILD-AI badge" width="220"></p>' in html, html
+    assert '<a href="x">the map</a>' in html and "!<a" not in html, html
