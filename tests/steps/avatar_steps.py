@@ -516,6 +516,14 @@ def step_no_direct_licence(context):
     assert "course AUTHOR" not in joined, joined[:400]
 
 
+@then('the question reached the model with Doc\'s rule "{rule}"')
+def step_doc_rule(context, rule):
+    calls = getattr(context, "model_calls", [])
+    assert calls, "the model was never asked"
+    joined = " ".join(calls).replace("**", "")
+    assert rule in joined, "Doc's briefing lost the rule: " + joined[:400]
+
+
 @then("the question reached the model with the author's licence")
 def step_direct_licence(context):
     calls = getattr(context, "model_calls", [])

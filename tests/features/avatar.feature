@@ -517,3 +517,37 @@ Feature: Avatar — speaking overlay instructor
     And I wait for the page to be interactive
     And the guide "prof_avatar" stands at the top of the screen and says a long line
     Then the whole bubble is on screen, under the character
+
+  Scenario: Doc never writes the feedback a learner must gather
+    Module 09, page 4: a learner told Doc "I don't have a partner to review
+    my app"; Doc answered "fake a demo round" and handed her a line to
+    paste, "Alex (tester): show a loading spinner" — and "Alex, my tester"
+    reached her Canvas essay (Michel, 2026-12-03: "go a"). Doc's own
+    briefing forbids it, and every question carries it to the model.
+
+    Given I have a clean browser page
+    And a marked shim is preinstalled
+    And a learner key is connected to their own bench
+    And the AI provider key is connected
+    And the "doc" bot is served from the repo
+    And the viewer cannot push to "acme/demo"
+    And the model endpoint answers in full with "1. Who could try it today?"
+    And the GitHub contents API serves "courses/demo/mod/guide4.md" with the document:
+      """
+      # Demo page
+
+      Ask one person to take a listing, and write what they would change.
+
+      ```yaml
+      bot: doc
+      script:
+        - say: "Hello."
+      stories: {}
+      ```
+      {: .avatar #guide dock="true" size="115" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/mod/guide4.md"
+    And I wait for the page to be interactive
+    And I open the guide's ask panel
+    When I ask "I don't have anyone who will give me feedback." in the open panel
+    Then the question reached the model with Doc's rule "Never invent what the learner must gather"
