@@ -143,10 +143,15 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
     }
     return out;
   }
-  function colourBricks(img, W, Hh, plateName) {
+  /* THE READING WINDOW (Michel, 2026-12-03: "limit the window where the recognition happen, to avoid
+     scanning ceiling, and other things in the background" — "+ drag-a-window fallback"): win, when
+     given, is a box of the picture as fractions {x, y, w, h}; nothing outside it is read */
+  function colourBricks(img, W, Hh, plateName, win) {
     var cfg = PLATES[plateName] || PLATES.green;
     var cw = 240, sc = W / cw, ch = Math.max(1, Math.round(Hh / sc)), cls = new Array(cw * ch), d = img.data;
+    var wx0 = win ? Math.floor(win.x * cw) : 0, wx1 = win ? Math.ceil((win.x + win.w) * cw) : cw, wy0 = win ? Math.floor(win.y * ch) : 0, wy1 = win ? Math.ceil((win.y + win.h) * ch) : ch;
     for (var y = 0; y < ch; y++) for (var x = 0; x < cw; x++) {
+      if (x < wx0 || x >= wx1 || y < wy0 || y >= wy1) { cls[y * cw + x] = ""; continue; }
       var px = (Math.min(Hh - 1, Math.round(y * sc + sc / 2)) * W + Math.min(W - 1, Math.round(x * sc + sc / 2))) * 4;
       cls[y * cw + x] = pixelClass(d[px], d[px + 1], d[px + 2], cfg);
     }
@@ -168,6 +173,27 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
        typical brick, it goes */
     var areas = blobs.map(function (b) { return b.n; }).sort(function (a, b) { return b - a; }), typical = areas[Math.floor((areas.length - 1) / 3)] || 0;
     blobs = blobs.filter(function (b) { return b.n >= typical * 0.25; });
+    /* ONLY WHAT STANDS ON THE PLATE (Michel, 2026-12-03, his live shot: his head beside the plate and
+       his fingers holding it read as four and two "data"): a brick is surrounded by the plate — around
+       its box, most cells are the plate's (or another brick's colour); a head, a hand, a lamp beside
+       the plate are surrounded by the room. */
+    function ringOf(b, near) {
+      var r = Math.max(2, Math.round(Math.min(b.x1 - b.x0, b.y1 - b.y0) * 0.3)), on = 0, all = 0;
+      for (var y = b.y0 - r; y <= b.y1 + r; y++) for (var x = b.x0 - r; x <= b.x1 + r; x++) {
+        if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) continue;
+        if (x < 0 || y < 0 || x >= cw || y >= ch) continue;
+        var k = cls[y * cw + x];
+        if (!k) continue;   /* the dark table (or what the window leaves out) says nothing: a title at the plate's top edge has the table above it (Michel's first photo) */
+        all++;
+        if (k === cfg.plate || (k !== b.k && "OYRBP".indexOf(k) >= 0) ||
+            near.some(function (o) { return o !== b && x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1; })) on++;
+      }
+      return all ? on / all : 0;
+    }
+    /* first the bricks clearly on the plate; then one that touches them (the title over a grey brick)
+       counts its neighbours as plate */
+    var sure = blobs.filter(function (b) { return ringOf(b, []) >= 0.5; });
+    blobs = blobs.filter(function (b) { return sure.indexOf(b) >= 0 || ringOf(b, sure) >= 0.5; });
     /* same-coloured bricks that touch: a region far taller than its peers is cut */
     var hs = blobs.map(function (b) { return b.y1 - b.y0 + 1; }).sort(function (a, b) { return a - b; }), med = hs[Math.floor(hs.length / 2)] || 1;
     var out = [];
@@ -197,6 +223,7 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
         "<button type='button' data-shot aria-pressed='false' title='Freeze the picture, find the bricks on it, propose them on the side — again for live'>📸 Shot</button>" +
         "<label class='lc-cam-plate' title='The plate the bricks stand on'>plate <select data-plate><option value='green'>🟩 green</option><option value='grey'>⬜ grey</option></select></label>" +
         "<button type='button' data-print>🖨 Print tags</button>" +
+        "<button type='button' data-win hidden title='Read the whole picture again'>▭ Whole picture</button>" +
       "</div>" +
       "<div class='lc-cam-main'><div class='lc-cam-stage'><video playsinline muted></video><canvas></canvas><p class='lc-cam-empty'>Lay the bricks on the plate, 📷 Camera, then 📸 Shot (or 🖼 a photo of them).</p></div>" +
       /* THE PROPOSAL (Michel, 2026-11-30: "lay on the board should first take a shot (with a button), then
@@ -207,7 +234,7 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
         "<p class='lc-cam-hint'>× removes a brick; ✕ forgets the shot.</p></aside></div>" +
       "<div class='lc-cam-tags' aria-live='polite'></div>" +
       "<p class='lc-cam-plan' hidden aria-label='What the proposal lays'></p>" +
-      "<p class='lc-cam-note'>🎨 Lay coloured bricks on the plate (green or grey — the plate setting): the colour is the part (the legend; on a grey plate, green bricks are data), top to bottom is the page's order, side by side stand beside. 📸 Shot freezes the picture and proposes its bricks on the side: × removes one, ⤓ Lay on the pad lays the rest, ▶ Live goes back. 🏷 Tags name a brick (dogs) where colours only say its kind. Frames never leave this browser.</p>";
+      "<p class='lc-cam-note'>🎨 Lay coloured bricks on the plate (green or grey — the plate setting): the colour is the part (the legend; on a grey plate, green bricks are data), top to bottom is the page's order, side by side stand beside. 📸 Shot freezes the picture and proposes its bricks on the side: × removes one, ⤓ Lay on the pad lays the rest, ▶ Live goes back. 🏷 Tags name a brick (dogs) where colours only say its kind. Drag on the picture to read only a window (the plate, not the ceiling). Frames never leave this browser.</p>";
     sec.innerHTML = ""; sec.appendChild(root);
     var video = root.querySelector("video"), cv = root.querySelector("canvas"), ctx = cv.getContext("2d", { willReadFrequently: true });
     var empty = root.querySelector(".lc-cam-empty"), tagsEl = root.querySelector(".lc-cam-tags"), planEl = root.querySelector(".lc-cam-plan"), note = root.querySelector(".lc-cam-note");
@@ -304,20 +331,50 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
       stage.toggleAttribute("data-frozen", on);
       if (!on) { shot = null; seen = []; plate = null; proposal(); if (!stream) { cv.width = 0; cv.height = 0; empty.style.display = ""; } }
     }
-    function frame(src, w, h, scan) {
+    /* THE READING WINDOW, DRAGGED (Michel, 2026-12-03: "drag-a-window fallback"): drag on the picture,
+       only that box is read — kept in this browser as fractions of the picture; ▭ reads it all again */
+    var WKEY = "lc_camera_window", win = null;
+    try { win = JSON.parse(localStorage.getItem(WKEY) || "null"); } catch (e) {}
+    var still = document.createElement("canvas"), sctx = still.getContext("2d", { willReadFrequently: true });
+    var winBtn = root.querySelector("[data-win]");
+    function showWin() { winBtn.hidden = !win; }
+    function paintWin() {
+      if (!win || !cv.width) return;
+      var x = win.x * cv.width, y = win.y * cv.height, w = win.w * cv.width, h = win.h * cv.height;
+      ctx.fillStyle = "rgba(0,0,0,.45)";
+      ctx.fillRect(0, 0, cv.width, y); ctx.fillRect(0, y + h, cv.width, cv.height - y - h);
+      ctx.fillRect(0, y, x, h); ctx.fillRect(x + w, y, cv.width - x - w, h);
+      ctx.setLineDash([8, 5]); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
+    }
+    function inWin(m) {
+      if (!win) return true;
+      var cx = 0, cy = 0; m.corners.forEach(function (p) { cx += p.x / 4; cy += p.y / 4; });
+      return cx >= win.x * cv.width && cx <= (win.x + win.w) * cv.width && cy >= win.y * cv.height && cy <= (win.y + win.h) * cv.height;
+    }
+    function overlay() { if (mode === "colours") paintBlobs(); else paint(seen); paintWin(); }
+    /* live: quiet (no proposal, no note); a shot or a photo: read once, said, kept as the still */
+    function frame(src, w, h, scan, live) {
       cv.width = w; cv.height = h; ctx.drawImage(src, 0, 0, w, h);
       empty.style.display = "none";
       if (!scan) return;
-      if (mode === "colours") { var rd = colourBricks(ctx.getImageData(0, 0, w, h), w, h, plateName); plate = rd.plate; seen = rd.bricks; paintBlobs(); if (!plate) say("No " + plateName + " plate in sight — lay the bricks on it, or change the plate."); }
-      else { seen = detect(w, h); paint(seen); list(); }
-      empty.style.display = "none";
+      if (!live && src !== still) { still.width = w; still.height = h; sctx.drawImage(src, 0, 0, w, h); }
+      if (mode === "colours") { var rd = colourBricks(ctx.getImageData(0, 0, w, h), w, h, plateName, win); plate = rd.plate; seen = rd.bricks; if (!plate && !live) say("No " + plateName + " plate in sight — lay the bricks on it, or change the plate."); }
+      else { seen = detect(w, h).filter(inWin); list(); }
+      overlay();
     }
+    /* LIVE RECOGNITION (Michel, 2026-12-03: "to see in real time the recognition thing, not only when I
+       freeze"): the picture every 60 ms, read about three times a second, its outlines kept between
+       readings; 📸 Shot still freezes, reads full size and proposes */
+    var lastRead = 0;
     function tick(t) {
       raf = requestAnimationFrame(tick);
-      if (frozen || t - last < 60 || video.readyState < 2) return;   /* live: the camera's picture, nothing read */
+      if (frozen || t - last < 60 || video.readyState < 2) return;
       last = t;
       var w = Math.min(640, video.videoWidth || 640), h = Math.round(w * (video.videoHeight || 480) / (video.videoWidth || 640));
-      frame(video, w, h, false);
+      var read = t - lastRead >= 330 && (mode === "colours" || (window.AR && window.AR.Detector));
+      if (read) lastRead = t;
+      frame(video, w, h, read, true);
+      if (!read) overlay();
     }
     function lay() {
       var r = chosen();
@@ -361,6 +418,30 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
       var img = new Image(); img.onload = function () { see(img); URL.revokeObjectURL(img.src); }; img.src = URL.createObjectURL(f);
     });
     root.querySelector("[data-print]").addEventListener("click", function () { printSheet(); });
+    /* the window: set by a drag on the picture; a frozen still is read again inside it */
+    function rereadStill() {
+      if (!frozen || !still.width) { if (cv.width) overlay(); return; }
+      frame(still, still.width, still.height, true); take();
+    }
+    function setWin(w) { win = w; try { if (w) localStorage.setItem(WKEY, JSON.stringify(w)); else localStorage.removeItem(WKEY); } catch (e) {} showWin(); rereadStill(); }
+    winBtn.addEventListener("click", function () { setWin(null); });
+    showWin();
+    cv.style.cursor = "crosshair"; cv.style.touchAction = "none";
+    var drag = null;
+    function at(e) { var r = cv.getBoundingClientRect(); return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) }; }
+    cv.addEventListener("pointerdown", function (e) { if (!cv.width) return; drag = { a: at(e) }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); });
+    cv.addEventListener("pointermove", function (e) {
+      if (!drag) return; var b = at(e), a = drag.a;
+      drag.w = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+      if (frozen && still.width) { ctx.drawImage(still, 0, 0, cv.width, cv.height); }
+      var keep = win; win = drag.w; if (frozen) paintWin(); win = keep;
+      if (frozen) { ctx.setLineDash([8, 5]); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.strokeRect(drag.w.x * cv.width, drag.w.y * cv.height, drag.w.w * cv.width, drag.w.h * cv.height); ctx.setLineDash([]); }
+    });
+    cv.addEventListener("pointerup", function () {
+      var d = drag; drag = null;
+      if (d && d.w && d.w.w > 0.05 && d.w.h > 0.05) { setWin(d.w); say("▭ Only the window is read — ▭ Whole picture reads it all again."); }
+      else if (cv.width) rereadStill();
+    });
     tagsEl.addEventListener("change", function (e) {
       var tag = e.target.closest("[data-id]"); if (!tag || e.target.tagName !== "INPUT") return;
       setName(+tag.getAttribute("data-id"), e.target.value);
@@ -394,7 +475,7 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
         w.document.close();
       });
     }
-    host._lcCamera = { see: see, rows: chosen, lay: lay, names: names, setName: setName, mode: function (m) { if (m && m !== mode) modeBtn.click(); return mode; },
+    host._lcCamera = { see: see, rows: chosen, lay: lay, window: function (w) { if (w !== undefined) setWin(w); return win; }, seen: function () { return seen.map(nameIn); }, names: names, setName: setName, mode: function (m) { if (m && m !== mode) modeBtn.click(); return mode; },
                        plate: function (pn) { if (pn) { plateSel.value = pn; plateSel.dispatchEvent(new Event("change")); } return plateName; } };
     host._lcCameraTeardown = function () { stop(); host._lcCamera = null; host._lcCameraTeardown = null; };
     /* the tool unticked: the camera goes off at once */
