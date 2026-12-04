@@ -69,6 +69,8 @@ export function configFromEnv(env = process.env) {
     sessionSecret: s('SESSION_SECRET', ''),
     linkTtlMin: n('LINK_TTL_MIN', 15),
     sessionTtlDays: n('SESSION_TTL_DAYS', 7),
+    editorSessionHours: n('EDITOR_SESSION_HOURS', 12),
+    validatedField: s('VALIDATED_FIELD', 'workflow.validated'),
     rateLimitPerMin: n('RATE_LIMIT_PER_MIN', 5),
     rateLimitPerHour: n('RATE_LIMIT_PER_HOUR', 10),
     mailPerDay: n('MAIL_PER_DAY', 200),

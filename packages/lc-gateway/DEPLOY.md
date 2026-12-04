@@ -54,6 +54,8 @@ address. The gateway sends plain-text mail through `POST /v3/smtp/email`.
 | `COAUTHOR_EMAIL` | yes | The service address every volunteer is credited with; never a personal one |
 | `LINK_TTL_MIN` | no | 15 |
 | `SESSION_TTL_DAYS` | no | 7 |
+| `EDITOR_SESSION_HOURS` | no | 12 — an editor's session (0.4.0) |
+| `VALIDATED_FIELD` | no | `workflow.validated` — the field « Valider » sets (0.4.0) |
 | `RATE_LIMIT_PER_MIN` | no | 5 sign-in requests per address per minute |
 | `RATE_LIMIT_PER_HOUR` | no | 10 sign-in requests per address per hour |
 | `MAIL_PER_DAY` | no | 200 sign-in mails a day for everyone together: the ceiling on your Brevo quota. Once spent, every request answers 429 until tomorrow |

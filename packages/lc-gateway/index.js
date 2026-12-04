@@ -19,7 +19,7 @@ import { createHmac, createSign, randomBytes, createHash, timingSafeEqual } from
 import { patch } from '@karmicsoft/lc-patch';
 import { load, dump } from '@karmicsoft/lc-serialize';
 
-export const GATEWAY_VERSION = '0.3.5';
+export const GATEWAY_VERSION = '0.4.0';
 
 const DEFAULTS = {
   baseBranch: 'main',
@@ -27,6 +27,8 @@ const DEFAULTS = {
   prTitle: '{type}: {title} — {name}',
   linkTtlMin: 15,
   sessionTtlDays: 7,
+  editorSessionHours: 12,           // 0.4.0: an editor validates and refuses, so a shorter session
+  validatedField: 'workflow.validated',  // the field « Valider » sets
   rateLimitPerMin: 5,
   rateLimitPerHour: 10,             // sign-in requests per address per hour
   mailPerDay: 200,                  // sign-in mails per day, all addresses together (the mail quota)
@@ -71,8 +73,9 @@ export function createGateway(config, deps = {}) {
   // ── sessions: a signed, self-contained cookie ────────────────────────
   const b64u = (b) => Buffer.from(b).toString('base64url');
   const sign = (s) => createHmac('sha256', cfg.sessionSecret).update(s).digest('base64url');
-  function issueSession(email) {
-    const payload = b64u(JSON.stringify({ e: email, x: now() + cfg.sessionTtlDays * 86400000 }));
+  const ttlMs = (role) => role === 'editor' ? cfg.editorSessionHours * 3600000 : cfg.sessionTtlDays * 86400000;
+  function issueSession(email, role) {
+    const payload = b64u(JSON.stringify({ e: email, r: role || 'contributor', x: now() + ttlMs(role) }));
     return payload + '.' + sign(payload);
   }
   function readSession(cookie) {
@@ -84,13 +87,19 @@ export function createGateway(config, deps = {}) {
     let s; try { s = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch (e) { return null; }
     if (!s || !s.e || !s.x || s.x < now()) return null;
     const a = who(s.e);
-    return a ? { email: norm(s.e), name: a.name, role: a.role || 'contributor' } : null;   // removal revokes
+    if (!a) return null;                                                     // removal revokes
+    const role = a.role || 'contributor';
+    /* a role change asks for a new sign-in (0.4.0): a contributor's 7-day
+       session never becomes an editor's; a session from before 0.4.0 carries
+       no role and stays good, except for an editor */
+    if (s.r ? s.r !== role : role === 'editor') return null;
+    return { email: norm(s.e), name: a.name, role };
   }
   function sameSig(a, b) {           // constant time: the length leaks nothing, the bytes must not
     const x = Buffer.from(String(a)), y = Buffer.from(String(b));
     return x.length === y.length && timingSafeEqual(x, y);
   }
-  const cookieFor = (sess) => 'lc_session=' + sess + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + (cfg.sessionTtlDays * 86400);
+  const cookieFor = (sess, role) => 'lc_session=' + sess + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + Math.floor(ttlMs(role) / 1000);
 
   // ── sign-in links ────────────────────────────────────────────────────
   const hash = (t) => createHash('sha256').update(t).digest('hex');
@@ -199,7 +208,10 @@ export function createGateway(config, deps = {}) {
   const ownerMark = (email) => '<!-- lc-gateway:owner=' +
     createHmac('sha256', cfg.sessionSecret).update('owner:' + norm(email)).digest('base64url').slice(0, 22) + ' -->';
   const isMine = (pr, sess) => !!(pr && sess && String(pr.body || '').includes(ownerMark(sess.email)));
-  const pendingOf = (pr, sess) => pr ? { number: pr.number, url: pr.html_url, mine: isMine(pr, sess) } : null;
+  const isEditor = (sess) => !!(sess && sess.role === 'editor');
+  /* canSave (0.4.0): the author, or an editor, saves into a waiting contribution */
+  const pendingOf = (pr, sess) => pr ? { number: pr.number, url: pr.html_url, mine: isMine(pr, sess),
+                                         canSave: isMine(pr, sess) || isEditor(sess) } : null;
   /* a bundle (0.3.1) names every file it carries in its description, so a
      waiting contribution is found for each of them, not only the first */
   const pathsMark = (paths) => '<!-- lc-gateway:paths=' + paths.join('|') + ' -->';
@@ -242,14 +254,104 @@ export function createGateway(config, deps = {}) {
                   : 'Files:\n' + files.map((f) => '- `' + f.path + '`').join('\n')) +
                 '\n\n' + ownerMark(sess.email) + (files.length > 1 ? '\n' + pathsMark(files.map((f) => f.path)) : '') } });
     if (!pr.ok) throw new Error('cannot open the pull request (' + pr.status + ')');
-    let autoMerge = false;
-    if (sess.role === 'trusted' && pr.json.node_id) {
-      const q = 'mutation($id:ID!,$m:PullRequestMergeMethod!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:$m}){clientMutationId}}';
-      const g = await gh('/graphql', { method: 'POST', body: { query: q, variables: { id: pr.json.node_id, m: cfg.mergeMethod } } });
-      autoMerge = g.ok && !(g.json && g.json.errors);
-      if (!autoMerge) log('auto-merge not enabled on #' + pr.json.number + ': ' + JSON.stringify(g.json && g.json.errors));
-    }
+    const autoMerge = sess.role === 'trusted' ? await enableAutoMerge(pr.json) : false;
     return { number: pr.json.number, url: pr.json.html_url, branch, autoMerge };
+  }
+  /* GitHub's auto-merge, tried and never required: a private repository on a
+     free plan refuses it (Toni, 2026-12-04), and a merge job may take over */
+  async function enableAutoMerge(pr) {
+    if (!pr || !pr.node_id) return false;
+    const q = 'mutation($id:ID!,$m:PullRequestMergeMethod!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:$m}){clientMutationId}}';
+    const g = await gh('/graphql', { method: 'POST', body: { query: q, variables: { id: pr.node_id, m: cfg.mergeMethod } } });
+    const ok = g.ok && !(g.json && g.json.errors);
+    if (!ok) log('auto-merge not enabled on #' + pr.number + ': ' + JSON.stringify(g.json && g.json.errors));
+    return ok;
+  }
+
+  /* ── THE EDITOR (0.4.0, Toni: question 11) ─────────────────────────────
+     An editor lists the waiting contributions, saves corrections into any of
+     them, validates or refuses. The gateway still never writes on main: a
+     validation commits the validated field on the contribution's branch and
+     marks the pull request with THAT commit — the merge (GitHub's auto-merge,
+     or the repository's own merge job) must find the mark's commit at the head,
+     so a save after the validation is never merged unreviewed. */
+  const editorTag = (email) => createHmac('sha256', cfg.sessionSecret).update('editor:' + norm(email)).digest('base64url').slice(0, 22);
+  const validatedMark = (sha, email) => '<!-- lc-gateway:validated=' + sha + ' by=' + editorTag(email) + ' -->';
+  const VALIDATED_RE = /<!-- lc-gateway:validated=([^ ]+) by=[^ ]+ -->/;
+  const stripValidated = (body) => String(body || '').replace(/\n?<!-- lc-gateway:validated=[^>]* -->/g, '');
+  const isGatewayPr = (pr) => !!(pr && pr.state === 'open' && pr.head && String(pr.head.ref).startsWith(cfg.branchPrefix + '/')
+    && /<!-- lc-gateway:owner=/.test(String(pr.body || '')));
+  function filesOf(pr) {
+    const b = String(pr.body || '');
+    const m = /<!-- lc-gateway:paths=([^>]*) -->/.exec(b);
+    if (m) return m[1].split('|').filter(Boolean);
+    const one = /File: `([^`]+)`/.exec(b);
+    return one ? [one[1]] : [];
+  }
+  const setPath = (o, path, v) => { const ks = path.split('.'); let x = o;
+    for (const k of ks.slice(0, -1)) { if (!x[k] || typeof x[k] !== 'object') x[k] = {}; x = x[k]; } x[ks[ks.length - 1]] = v; };
+  async function gatewayPr(number) {
+    const n = Number(number);
+    if (!Number.isInteger(n) || n <= 0) return null;
+    const r = await gh('/repos/' + cfg.repo + '/pulls/' + n);
+    return r.ok && isGatewayPr(r.json) ? r.json : null;
+  }
+  async function listPending() {
+    const r = await gh('/repos/' + cfg.repo + '/pulls?state=open&per_page=100');
+    const prs = (r.ok && Array.isArray(r.json) ? r.json : []).filter(isGatewayPr);
+    return json(200, { pending: prs.map((pr) => { const v = VALIDATED_RE.exec(String(pr.body || ''));
+      return { number: pr.number, url: pr.html_url, title: pr.title, branch: pr.head.ref, head: pr.head.sha, files: filesOf(pr),
+               validated: !!(v && pr.head.sha && v[1] === pr.head.sha) }; }) }, { 'cache-control': 'no-store' });
+  }
+  /* « Valider » validates what the editor read: the head they saw (from
+     /pending) is required and must still be the head; each commit the gateway
+     writes must sit on the previous one; the mark names the last commit the
+     gateway wrote (or the head they saw, when nothing needed writing). */
+  async function validate(sess, body) {
+    if (!body.head) return json(400, { error: 'head required', message: 'send the head commit the contribution had when you read it (/pending gives it)', keep: true });
+    const pr = await gatewayPr(body.number);
+    if (!pr) return json(404, { error: 'no such waiting contribution', keep: true });
+    const changed = (head) => json(409, { error: 'changed', message: 'the contribution changed since you read it — reload it', head, keep: true });
+    if (pr.head.sha !== body.head) return changed(pr.head.sha);
+    const branch = pr.head.ref, files = filesOf(pr);
+    if (!files.length || !files.every(insideContent)) return json(409, { error: 'the contribution names no file the gateway may write', keep: true });
+    let expect = body.head;
+    for (const path of files) {
+      const cur = await gh('/repos/' + cfg.repo + '/contents/' + path + '?ref=' + encodeURIComponent(branch));
+      if (!cur.ok) return json(409, { error: 'no such record on ' + branch, path, keep: true });
+      const before = Buffer.from(cur.json.content || '', 'base64').toString('utf8');
+      const rec = load(before);
+      if (getPath(rec, cfg.validatedField) === true) continue;               // already validated: no commit
+      setPath(rec, cfg.validatedField, true);
+      const put = await gh('/repos/' + cfg.repo + '/contents/' + path, { method: 'PUT',
+        body: { message: 'Validated: ' + String(rec.title || slugOf(path)) + '\n\nCo-authored-by: ' + sess.name + ' <' + cfg.coauthorEmail + '>',
+                content: Buffer.from(patch(before, rec), 'utf8').toString('base64'), branch, sha: cur.json.sha } });
+      if (!put.ok) throw new Error('cannot write ' + path + ' (' + put.status + ')');
+      const c = put.json && put.json.commit;
+      if (!c || !c.sha) throw new Error('GitHub did not name the commit it wrote');
+      if (!(c.parents || []).some((x) => x.sha === expect)) return changed(c.sha);   // someone wrote in between: no mark
+      expect = c.sha;
+    }
+    const upd = await gh('/repos/' + cfg.repo + '/pulls/' + pr.number, { method: 'PATCH',
+      body: { body: stripValidated(pr.body) + '\n' + validatedMark(expect, sess.email) } });
+    if (!upd.ok) throw new Error('cannot mark the pull request (' + upd.status + ')');
+    if (upd.json && upd.json.head && upd.json.head.sha && upd.json.head.sha !== expect) {   // moved while marking
+      await gh('/repos/' + cfg.repo + '/pulls/' + pr.number, { method: 'PATCH', body: { body: stripValidated(pr.body) } });
+      return changed(upd.json.head.sha);
+    }
+    const autoMerge = await enableAutoMerge(pr);
+    return json(200, { ok: true, pr: { number: pr.number, url: pr.html_url }, sha: expect, autoMerge });
+  }
+  async function refuse(sess, body) {
+    const reason = String(body.reason || '').trim();
+    if (!reason) return json(400, { error: 'reason required', message: 'say why: the reason is kept on the pull request', keep: true });
+    const pr = await gatewayPr(body.number);
+    if (!pr) return json(404, { error: 'no such waiting contribution', keep: true });
+    const c = await gh('/repos/' + cfg.repo + '/issues/' + pr.number + '/comments', { method: 'POST', body: { body: sess.name + ' — ' + reason } });
+    if (!c.ok) throw new Error('cannot comment (' + c.status + ')');
+    const r = await gh('/repos/' + cfg.repo + '/pulls/' + pr.number, { method: 'PATCH', body: { state: 'closed' } });
+    if (!r.ok) throw new Error('cannot close the pull request (' + r.status + ')');
+    return json(200, { ok: true, pr: { number: pr.number, url: pr.html_url }, closed: true });
   }
 
   // ── the abstract request ─────────────────────────────────────────────
@@ -284,8 +386,8 @@ export function createGateway(config, deps = {}) {
       if (m === 'POST' && p === '/auth/verify') {                // the button: the one use
         const a = useLink(body.t || url.searchParams.get('t'));
         if (!a) return json(401, { error: 'link refused', message: 'this link is no longer valid — ask for a new one' });
-        const s = issueSession(a.email);
-        const h = { 'set-cookie': cookieFor(s) };
+        const s = issueSession(a.email, a.role);
+        const h = { 'set-cookie': cookieFor(s, a.role) };
         if (cfg.appUrl) return { status: 302, headers: { ...h, location: cfg.appUrl }, body: '' };
         return json(200, { ok: true, name: a.name, role: a.role || 'contributor' }, h);
       }
@@ -300,7 +402,7 @@ export function createGateway(config, deps = {}) {
         /* a contribution of mine waiting on this fiche: the form reopens MY
            version, from its branch, and says which pull request it is */
         const open = await openPrFor(path);
-        const mine = isMine(open, sess);
+        const mine = isMine(open, sess) || (!!open && isEditor(sess));     // an editor reads it too (0.4.0)
         const ref = mine ? open.head.ref : cfg.baseBranch;
         const cur = await gh('/repos/' + cfg.repo + '/contents/' + path + '?ref=' + encodeURIComponent(ref));
         if (!cur.ok) return json(404, { error: 'no such record on ' + ref });
@@ -315,7 +417,13 @@ export function createGateway(config, deps = {}) {
         if (Array.isArray(body.files)) return await contributeMany(sess, body);
         return await contribute(sess, body);
       }
-      return json(404, { error: 'no such route' });
+      if ((m === 'GET' && p === '/pending') || (m === 'POST' && (p === '/validate' || p === '/refuse'))) {
+        if (!sess) return json(401, { error: 'not signed in', keep: true });
+        if (!isEditor(sess)) return json(403, { error: 'editors only', keep: true });
+        if (p === '/pending') return await listPending();
+        return p === '/validate' ? await validate(sess, body) : await refuse(sess, body);
+      }
+            return json(404, { error: 'no such route' });
     } catch (e) {
       log('error: ' + (e && e.message));
       return json(502, { error: String(e && e.message || e), keep: true });
@@ -333,7 +441,7 @@ export function createGateway(config, deps = {}) {
        created lives only on my branch until it is merged */
     const open = await openPrFor(path);
     const cur = await gh('/repos/' + cfg.repo + '/contents/' + path + '?ref=' + encodeURIComponent(cfg.baseBranch));
-    if (open && isMine(open, sess)) return await addToMine(sess, body, path, open, cur.ok ? cur : null);
+    if (open && (isMine(open, sess) || isEditor(sess))) return await addToMine(sess, body, path, open, cur.ok ? cur : null);
     if (!cur.ok) {
       if (open) return json(409, { error: 'open pull request', keep: true,
         message: 'this record is new and still waiting: #' + open.number,
@@ -369,7 +477,12 @@ export function createGateway(config, deps = {}) {
     if (body.baseSha !== mine.json.sha)
       return json(409, { error: 'stale', message: 'your waiting version changed since it was opened — reload it', keep: true });
     const published = Buffer.from((main || mine).json.content || '', 'base64').toString('utf8');
-    const touched = touchedProtected(load(published), body.record);
+    /* the validated field is judged against the contribution's own version
+       (0.4.0): after « Valider » the branch says true and main does not, and a
+       later save that leaves it as it is must not be refused for it */
+    const branchRec = load(Buffer.from(mine.json.content || '', 'base64').toString('utf8'));
+    const touched = touchedProtected(load(published), body.record)
+      .filter((f) => !(f === cfg.validatedField && sameValue(getPath(branchRec, f), getPath(body.record, f))));
     if (touched.length) return json(403, { error: 'protected fields', fields: touched, keep: true,
       message: 'these fields are not the form\'s to change: ' + touched.join(', ') });
     const before = Buffer.from(mine.json.content || '', 'base64').toString('utf8');
@@ -380,6 +493,9 @@ export function createGateway(config, deps = {}) {
     const put = await gh('/repos/' + cfg.repo + '/contents/' + path, { method: 'PUT',
       body: { message: commitMsg, content: Buffer.from(text, 'utf8').toString('base64'), branch, sha: mine.json.sha } });
     if (!put.ok) throw new Error('cannot write the file (' + put.status + ')');
+    /* a validation names the commit it saw: any later save removes it (0.4.0) */
+    if (VALIDATED_RE.test(String(open.body || '')))
+      await gh('/repos/' + cfg.repo + '/pulls/' + open.number, { method: 'PATCH', body: { body: stripValidated(open.body) } });
     return json(200, { ok: true, updated: true,
       pr: { number: open.number, url: open.html_url, branch, autoMerge: !!open.auto_merge } });
   }

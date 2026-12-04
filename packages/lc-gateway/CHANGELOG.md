@@ -1,5 +1,30 @@
 # Changelog — @karmicsoft/lc-gateway
 
+## 0.4.0 — 2026-12-04
+
+Asked by Toni (PASSERELLE.md question 11): review, correct, validate and
+refuse contributions from the form, without GitHub.
+
+- **An `editor` role.** `GET /pending` lists the waiting contributions the
+  gateway opened; `GET /fiche` gives an editor the waiting version
+  (`pending.canSave`), and `/contrib` saves the editor's correction into it,
+  same pull request; `POST /validate { number, head }` refuses with `409 changed`
+  a contribution that moved since the editor read it, then commits the validated field
+  (`VALIDATED_FIELD`, default `workflow.validated`) on every file and marks the
+  pull request `<!-- lc-gateway:validated=<sha> by=<editor> -->`, `<sha>` the last
+  commit the gateway wrote, each checked to sit on the previous;
+  `POST /refuse` comments the reason and closes it.
+- **The gateway still never writes on `main`.** Auto-merge is tried and never
+  required (a private repository on a free plan refuses it); the mark names the
+  head commit and any later save removes it, so a merge job that requires the
+  mark's commit at the head never merges an unreviewed save.
+- **Sessions per role:** an editor's lasts `EDITOR_SESSION_HOURS` (12); a role
+  change asks for a new sign-in; pre-0.4.0 sessions stay good except for an editor.
+- On a save into a waiting contribution, the validated field is judged against
+  the contribution's own version: a save after « Valider » that leaves it as it
+  is passes (the editor's own fix included).
+- `pending` gains `canSave` (additive).
+
 ## 0.3.5 — 2026-11-30
 
 Asked by Toni after contribution 14 (Tour Montparnasse, PASSERELLE.md

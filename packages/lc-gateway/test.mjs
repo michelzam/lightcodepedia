@@ -45,17 +45,31 @@ if (existsSync(FIX)) {
 // ── a small GitHub, in memory ──────────────────────────────────────────
 function fakeGitHub(files) {
   const sha = (t) => createHash('sha1').update(t).digest('hex');
-  const g = { main: { ...files }, branches: {}, commits: [], prs: [], graphql: [], nextPr: 100, tokens: 0 };
+  const g = { main: { ...files }, branches: {}, commits: [], prs: [], graphql: [], nextPr: 100, tokens: 0,
+              heads: {}, comments: [], autoMergeFails: false };
+  const withHead = (pr) => ({ ...pr, head: { ...pr.head, sha: g.heads[pr.head.ref] || 'main-sha' } });
   g.fetch = async (url, init = {}) => {
     const u = new URL(url), p = u.pathname, m = (init.method || 'GET').toUpperCase();
     const body = init.body ? JSON.parse(init.body) : {};
     const reply = (status, json) => ({ ok: status < 400, status, json: async () => json });
     let mm;
-    if (p === '/graphql') { g.graphql.push(body); return reply(200, { data: { enablePullRequestAutoMerge: { clientMutationId: null } } }); }
+    if (p === '/graphql') { g.graphql.push(body);
+      if (g.autoMergeFails) return reply(200, { errors: [{ message: 'Pull request Auto merge is not allowed for this repository' }] });
+      return reply(200, { data: { enablePullRequestAutoMerge: { clientMutationId: null } } }); }
     if (p === '/repos/acme/fiches/installation') return reply(200, { id: 42 });
     if (p === '/app/installations/42/access_tokens') { g.tokens++; return reply(201, { token: 'ghs_fake', expires_at: new Date(Date.now() + 3600000).toISOString() }); }
     if (p === '/repos/acme/fiches/git/ref/heads/main') return reply(200, { object: { sha: 'main-sha' } });
-    if (p === '/repos/acme/fiches/git/refs' && m === 'POST') { g.branches[body.ref.replace('refs/heads/', '')] = { ...g.main }; return reply(201, {}); }
+    if (p === '/repos/acme/fiches/git/refs' && m === 'POST') { const b = body.ref.replace('refs/heads/', ''); g.branches[b] = { ...g.main }; g.heads[b] = 'main-sha'; return reply(201, {}); }
+    if ((mm = /^\/repos\/acme\/fiches\/git\/ref\/heads\/(.+)$/.exec(p))) {
+      const b = decodeURIComponent(mm[1]); return g.heads[b] ? reply(200, { object: { sha: g.heads[b] } }) : reply(404, { message: 'Not Found' }); }
+    if ((mm = /^\/repos\/acme\/fiches\/pulls\/(\d+)$/.exec(p))) {
+      const pr = g.prs.find((x) => x.number === Number(mm[1]));
+      if (!pr) return reply(404, { message: 'Not Found' });
+      if (m === 'PATCH') { if (body.body !== undefined) pr.body = body.body; if (body.state) pr.state = body.state; }
+      return reply(200, withHead(pr));
+    }
+    if ((mm = /^\/repos\/acme\/fiches\/issues\/(\d+)\/comments$/.exec(p)) && m === 'POST') {
+      g.comments.push({ number: Number(mm[1]), body: body.body }); return reply(201, { id: g.comments.length }); }
     if ((mm = /^\/repos\/acme\/fiches\/contents\/(.+)$/.exec(p))) {
       const path = decodeURIComponent(mm[1]);
       if (m === 'GET') {
@@ -69,15 +83,16 @@ function fakeGitHub(files) {
         if (!store) return reply(404, { message: 'no branch' });
         store[path] = Buffer.from(body.content, 'base64').toString('utf8');
         g.commits.push({ branch: body.branch, path, message: body.message, author: body.author || null, committer: body.committer || null });
-        return reply(201, { content: { sha: sha(store[path]) } });
+        const parent = g.heads[body.branch]; g.heads[body.branch] = 'c' + g.commits.length;
+        return reply(201, { content: { sha: sha(store[path]) }, commit: { sha: g.heads[body.branch], parents: [{ sha: parent }] } });
       }
     }
-    if (p === '/repos/acme/fiches/pulls' && m === 'GET') return reply(200, g.prs.filter((x) => x.state === 'open'));
+    if (p === '/repos/acme/fiches/pulls' && m === 'GET') return reply(200, g.prs.filter((x) => x.state === 'open').map(withHead));
     if (p === '/repos/acme/fiches/pulls' && m === 'POST') {
       const pr = { number: g.nextPr++, node_id: 'PR_' + g.nextPr, state: 'open', title: body.title, body: body.body,
                    head: { ref: body.head }, base: { ref: body.base }, html_url: 'https://github.com/acme/fiches/pull/' + (g.nextPr - 1),
                    user: { login: 'contrib-app[bot]' }, autoMerge: false };
-      g.prs.push(pr); return reply(201, pr);
+      g.prs.push(pr); return reply(201, withHead(pr));
     }
     return reply(500, { message: 'unexpected ' + m + ' ' + p });
   };
@@ -91,6 +106,7 @@ const PEM = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.expor
 const ALLOW = [
   { email: 'ada@example.org', name: 'Ada Test', role: 'contributor' },
   { email: 'zoe@example.org', name: 'Zoé Test', role: 'trusted' },
+  { email: 'rita@example.org', name: 'Rita Rédaction', role: 'editor' },
 ];
 function rig(over = {}) {
   const gh = fakeGitHub(fixtures);
@@ -460,7 +476,7 @@ await scenario('Reopening a fiche with my waiting contribution shows my version 
   const r = await call('GET', '/fiche?path=' + lmPath, null, ada);
   eq(r.status, 200);
   eq(r.body.record.gender, 'femme', 'the published version came back');
-  deep(r.body.pending, { number: first.body.pr.number, url: first.body.pr.url, mine: true });
+  deep(r.body.pending, { number: first.body.pr.number, url: first.body.pr.url, mine: true, canSave: true });
   ok(!JSON.stringify(gh.prs).includes('ada@example.org'), 'the owner mark is the address itself');
 });
 await scenario('A second save adds a commit to my pull request, not a second one', async () => {
@@ -488,7 +504,7 @@ await scenario("Someone else's waiting contribution: the published version, and 
   const zoe = await signIn('zoe@example.org');
   const r = await call('GET', '/fiche?path=' + lmPath, null, zoe);
   eq(r.body.sha, gh.sha(LM)); eq(r.body.text, fixtures[LM]);
-  deep(r.body.pending, { number: first.body.pr.number, url: first.body.pr.url, mine: false });
+  deep(r.body.pending, { number: first.body.pr.number, url: first.body.pr.url, mine: false, canSave: false });
   const w = await call('POST', '/contrib', { path: LM, baseSha: r.body.sha, record: edit(LM, (o) => { o.gender = 'autre'; }) }, zoe);
   eq(w.status, 409); eq(w.body.pending.mine, false); eq(gh.commits.length, 1);
 });
@@ -710,6 +726,132 @@ await scenario('A body over the limit is refused, counted in bytes', async () =>
   async function* packets() { yield Buffer.alloc(600_000, 0x61); yield Buffer.from('é'.repeat(300_000), 'utf8'); }
   const r = await readBody(packets(), 1_000_000);
   eq(r.tooLarge, true);
+});
+
+feature('An editor reviews contributions from the form (0.4.0, Toni: question 11)');
+/* a fiche NOT validated on main, the same with or without the partner fixtures */
+const NV = 'fiches/persons/sans-validation.yaml';
+const withNV = (gh) => { gh.main[NV] = 'id: sans-validation\nslug: sans-validation\ntype: person\ntitle: Sans Validation\ngender: féminin\nworkflow:\n  validated: false\n'; };
+const headOf = async (call, cookie, n) => (await call('GET', '/pending', null, cookie)).body.pending.find((w) => w.number === n).head;
+const VMARK = /<!-- lc-gateway:validated=([0-9a-zA-Z-]+) by=[A-Za-z0-9_-]+ -->/;
+await scenario('An editor session lasts 12 hours, and a role change asks for a new sign-in', async () => {
+  const { gw, call, signIn, clock } = rig();
+  const rita = await signIn('rita@example.org');
+  eq((await call('GET', '/me', null, rita)).body.role, 'editor');
+  clock.t += 13 * 3600000;
+  eq((await call('GET', '/me', null, rita)).status, 401, 'an editor session outlived 12 hours');
+  const ada = await signIn('ada@example.org');
+  gw.setAllowlist(ALLOW.map((a) => (a.email === 'ada@example.org' ? { ...a, role: 'editor' } : { ...a })));
+  eq((await call('GET', '/me', null, ada)).status, 401, 'a contributor session became an editor one');
+});
+await scenario('The editor lists the contributions waiting, a contributor may not', async () => {
+  const { call, gh, signIn, clock } = rig();
+  const ada = await signIn('ada@example.org');
+  const c = await call('POST', '/contrib', { path: LM, baseSha: gh.sha(LM), record: edit(LM, (o) => { o.gender = 'femme'; }) }, ada);
+  clock.t += 60000;
+  eq((await call('GET', '/pending', null, ada)).status, 403);
+  const rita = await signIn('rita@example.org');
+  const r = await call('GET', '/pending', null, rita);
+  eq(r.status, 200, JSON.stringify(r.body)); eq(r.body.pending.length, 1);
+  const w = r.body.pending[0];
+  eq(w.number, c.body.pr.number); deep(w.files, [LM]); eq(w.validated, false); ok(w.title.includes('Ada Test'));
+  ok(!JSON.stringify(r.body).includes('ada@example.org'), 'an address leaked');
+});
+await scenario('The editor reopens someone else\'s contribution and saves a correction into it', async () => {
+  const { call, gh, signIn, clock } = rig();
+  const ada = await signIn('ada@example.org');
+  const c = await call('POST', '/contrib', { path: LM, baseSha: gh.sha(LM), record: edit(LM, (o) => { o.gender = 'femme'; }) }, ada);
+  clock.t += 60000;
+  const rita = await signIn('rita@example.org');
+  const f = await call('GET', '/fiche?path=' + encodeURIComponent(LM), null, rita);
+  eq(f.body.record.gender, 'femme', 'the editor reads the waiting version'); eq(f.body.pending.mine, false); eq(f.body.pending.canSave, true);
+  const rec = f.body.record; rec.addresses[0].period = 1871;
+  const r = await call('POST', '/contrib', { path: LM, baseSha: f.body.sha, record: rec }, rita);
+  eq(r.status, 200, JSON.stringify(r.body)); eq(r.body.pr.number, c.body.pr.number);
+  eq(gh.prs.length, 1); ok(gh.commits[1].message.includes('Rita Rédaction'));
+  const v = f.body.record; v.workflow = { ...(v.workflow || {}), validated: !(v.workflow && v.workflow.validated) };
+  const p403 = await call('POST', '/contrib', { path: LM, baseSha: (await call('GET', '/fiche?path=' + encodeURIComponent(LM), null, rita)).body.sha, record: v }, rita);
+  eq(p403.status, 403, 'a plain save set validated');
+});
+await scenario('Valider sets validated on every file, the mark carries the head, a refused auto-merge is no failure', async () => {
+  const { call, gh, signIn, clock } = rig();
+  gh.autoMergeFails = true;
+  const ada = await signIn('ada@example.org');
+  const c = await call('POST', '/contrib', { files: [
+    { kind: 'persons', title: 'Jeanne Test', record: { type: 'person' } },
+    { path: LM, baseSha: gh.sha(LM), record: edit(LM, (o) => { o.gender = 'femme'; }) },
+  ] }, ada);
+  clock.t += 60000;
+  eq((await call('POST', '/validate', { number: c.body.pr.number }, ada)).status, 403);
+  const rita = await signIn('rita@example.org');
+  const r = await call('POST', '/validate', { number: c.body.pr.number, head: await headOf(call, rita, c.body.pr.number) }, rita);
+  eq(r.status, 200, JSON.stringify(r.body)); eq(r.body.autoMerge, false);
+  const branch = gh.prs[0].head.ref;
+  eq(load(gh.branches[branch][LM]).workflow.validated, true);
+  eq(load(gh.branches[branch][JT]).workflow.validated, true);
+  const mk = VMARK.exec(gh.prs[0].body); ok(mk, gh.prs[0].body);
+  eq(mk[1], gh.heads[branch], 'the mark names the head'); eq(r.body.sha, gh.heads[branch]);
+  eq(gh.graphql.length, 1, 'auto-merge was tried');
+  eq(gh.main[LM], fixtures[LM], 'main was written');
+  const l = await call('GET', '/pending', null, rita);
+  eq(l.body.pending[0].validated, true);
+});
+await scenario('A save after Valider removes the mark, is not refused for validated, and validating again marks the new head', async () => {
+  const { call, gh, signIn, clock } = rig(); withNV(gh);
+  const ada = await signIn('ada@example.org');
+  const c = await call('POST', '/contrib', { path: NV, baseSha: gh.sha(NV), record: { ...load(gh.main[NV]), gender: 'femme' } }, ada);
+  eq(c.status, 201, JSON.stringify(c.body));
+  clock.t += 60000;
+  const rita = await signIn('rita@example.org');
+  const v = await call('POST', '/validate', { number: c.body.pr.number, head: await headOf(call, rita, c.body.pr.number) }, rita);
+  eq(v.status, 200, JSON.stringify(v.body));
+  eq(load(gh.branches[gh.prs[0].head.ref][NV]).workflow.validated, true);
+  eq(VMARK.exec(gh.prs[0].body)[1], v.body.sha); eq(v.body.sha, gh.heads[gh.prs[0].head.ref], 'the mark names the commit the gateway wrote');
+  const mine = await call('GET', '/fiche?path=' + encodeURIComponent(NV), null, ada);
+  const rec = mine.body.record; rec.gender = 'autre';
+  const s1 = await call('POST', '/contrib', { path: NV, baseSha: mine.body.sha, record: rec }, ada);
+  eq(s1.status, 200, 'a later save was refused for validated: ' + JSON.stringify(s1.body));
+  ok(!VMARK.test(gh.prs[0].body), 'the mark survived a later save');
+  const fix = await call('GET', '/fiche?path=' + encodeURIComponent(NV), null, rita);
+  const r2 = fix.body.record; r2.title = 'Sans Validation (corrigé)';
+  eq((await call('POST', '/contrib', { path: NV, baseSha: fix.body.sha, record: r2 }, rita)).status, 200, 'the editor\'s own fix');
+  const n = gh.commits.length;
+  const again = await call('POST', '/validate', { number: c.body.pr.number, head: await headOf(call, rita, c.body.pr.number) }, rita);
+  eq(again.status, 200, JSON.stringify(again.body)); eq(gh.commits.length, n, 'validated was already true: no new commit');
+  eq(VMARK.exec(gh.prs[0].body)[1], gh.heads[gh.prs[0].head.ref]);
+  eq((gh.prs[0].body.match(/lc-gateway:validated=/g) || []).length, 1, 'two marks');
+});
+await scenario('Valider refuses a head the editor did not read: 409, no commit, no mark', async () => {
+  const { call, gh, signIn, clock } = rig(); withNV(gh);
+  const ada = await signIn('ada@example.org');
+  const c = await call('POST', '/contrib', { path: NV, baseSha: gh.sha(NV), record: { ...load(gh.main[NV]), gender: 'femme' } }, ada);
+  clock.t += 60000;
+  const rita = await signIn('rita@example.org');
+  const seen = await headOf(call, rita, c.body.pr.number);
+  const mine = await call('GET', '/fiche?path=' + encodeURIComponent(NV), null, ada);
+  const rec = mine.body.record; rec.gender = 'autre';
+  eq((await call('POST', '/contrib', { path: NV, baseSha: mine.body.sha, record: rec }, ada)).status, 200);
+  const n = gh.commits.length;
+  const r = await call('POST', '/validate', { number: c.body.pr.number, head: seen }, rita);
+  eq(r.status, 409, JSON.stringify(r.body)); eq(r.body.error, 'changed');
+  eq(gh.commits.length, n, 'a commit was written'); ok(!VMARK.test(gh.prs[0].body), 'a mark was written');
+  eq((await call('POST', '/validate', { number: c.body.pr.number }, rita)).status, 400, 'a validation without the head it saw');
+});
+await scenario('Refuser closes the contribution with its reason; only the gateway\'s own pull requests', async () => {
+  const { call, gh, signIn, clock } = rig();
+  const ada = await signIn('ada@example.org');
+  const c = await call('POST', '/contrib', { path: LM, baseSha: gh.sha(LM), record: edit(LM, (o) => { o.gender = 'femme'; }) }, ada);
+  clock.t += 60000;
+  const rita = await signIn('rita@example.org');
+  eq((await call('POST', '/refuse', { number: c.body.pr.number }, rita)).status, 400, 'a refusal without its reason');
+  eq((await call('POST', '/refuse', { number: c.body.pr.number, reason: 'x' }, ada)).status, 403);
+  const r = await call('POST', '/refuse', { number: c.body.pr.number, reason: 'Source introuvable.' }, rita);
+  eq(r.status, 200, JSON.stringify(r.body)); eq(gh.prs[0].state, 'closed');
+  eq(gh.comments[0].number, c.body.pr.number); ok(gh.comments[0].body.includes('Source introuvable.'));
+  gh.prs.push({ number: 999, node_id: 'X', state: 'open', title: 'by hand', body: 'opened on GitHub', head: { ref: 'feature/x' }, base: { ref: 'main' }, html_url: 'u' });
+  eq((await call('POST', '/validate', { number: 999, head: 'x' }, rita)).status, 404);
+  eq((await call('POST', '/refuse', { number: 999, reason: 'x' }, rita)).status, 404);
+  eq(gh.prs[1].state, 'open');
 });
 })();
 

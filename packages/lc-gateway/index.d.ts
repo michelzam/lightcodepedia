@@ -106,3 +106,6 @@ export function slugify(title: string): string;
 
 /** Read a request body as bytes and decode it once as UTF-8; `tooLarge` past `limit` bytes (0.3.5). */
 export function readBody(stream: AsyncIterable<Buffer | string>, limit: number): Promise<{ tooLarge: boolean; body: string }>;
+
+/** 0.4.0 routes, for an allowlist entry with role 'editor': GET /pending, POST /validate { number }, POST /refuse { number, reason }. */
+export type EditorRoute = '/pending' | '/validate' | '/refuse';
