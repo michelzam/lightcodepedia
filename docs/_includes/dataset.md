@@ -63,6 +63,14 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-table td[data-lc-missing] { background: #fff7ed; box-shadow: inset 3px 0 #f59e0b; }
 .lc-dg-table td.lc-dg-typed:focus { outline: 2px solid #0066cc; outline-offset: -2px; background: #fff; }
 .lc-dg-table td.lc-dg-state { white-space: nowrap; }
+/* wrap="true" — LONG CELLS WRAP, THE TABLE FITS THE PAGE (Michel, 2026-12-04:
+   "all the data fully visible without horizontal scroll … a cell, word wrap"):
+   text breaks at words, a long link anywhere, the row grows instead */
+.lc-datagrid.lc-dg-wrap .lc-dg-table td,
+.lc-datagrid.lc-dg-wrap .lc-dg-table th { white-space: normal; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto;
+  vertical-align: top; padding: 0.4em 0.5em; }
+.lc-datagrid.lc-dg-wrap .lc-dg-table th { vertical-align: bottom; }
+.lc-datagrid.lc-dg-wrap .lc-dg-table .lc-dg-chip { min-width: 0 !important; }
 /* the chip and the ⌄ sit on the row's own text line: an inline chip (its
    padding never lifts the line), the ⌄ nudged up to the x-height — a block
    chip rode high and a floated ⌄ sank (Michel, 2026-10-16) */
@@ -1769,7 +1777,7 @@ Auto-included by docs/_layouts/default.html.
     var link = el.querySelector ? el.querySelector("a") : null;
     var gridTitle = el.getAttribute("title") || (link ? (link.textContent || "").trim() : "");
     var wrap = document.createElement("div");
-    wrap.className = "lc-datagrid";
+    wrap.className = "lc-datagrid" + (/^(true|1|on|yes)$/i.test(el.getAttribute("wrap") || "") ? " lc-dg-wrap" : "");
     wrap.setAttribute("data-bind", bindId);
     if (lcId) wrap.setAttribute("data-lc-id", lcId);
     /* GATE 2 — the column settings this part declares, for the page's one check (cells.md) */

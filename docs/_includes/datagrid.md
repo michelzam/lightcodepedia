@@ -388,6 +388,7 @@ Auto-included by docs/_layouts/default.html (before dataset.md so the
         rowData: data,
         defaultColDef: {
           sortable: true, filter: true, resizable: true, flex: 1, minWidth: 80,
+          wrapText: !!opts.wrap, autoHeight: !!opts.wrap,
           editable: !!opts.editable,
           cellClass: opts.cellClass || null,
           valueFormatter: function(params){
@@ -767,6 +768,7 @@ Auto-included by docs/_layouts/default.html (before dataset.md so the
          generic line does — and in a wiring lesson that sentence IS the
          hint. */
       empty: el.getAttribute(prefix + "empty") || "",
+      wrap: /^(true|1|on|yes)$/i.test(el.getAttribute(prefix + "wrap") || ""),
       resize: !/^(false|0|off|no)$/i.test(el.getAttribute(prefix + "resize") || "")
     };
   }

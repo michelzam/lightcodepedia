@@ -59,8 +59,8 @@ Auto-included by docs/_layouts/default.html.
 .lc-form-cellbox { display: flex; align-items: center; height: 100%; overflow: hidden; }
 .lc-form-grid .ag-cell-wrap-text { line-height: 1.5; padding-top: 6px; padding-bottom: 6px; word-break: normal; }
 .lc-form-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; line-height: 1.2; padding: 4px 0; }
-.lc-form-long { white-space: pre-wrap; line-height: 1.4; padding: 4px 0; }
-.lc-form-md { line-height: 1.45; padding: 2px 0; white-space: normal; }
+.lc-form-long { white-space: pre-wrap; line-height: 1.4; padding: 4px 0; overflow-wrap: anywhere; }
+.lc-form-md { line-height: 1.45; padding: 2px 0; white-space: normal; overflow-wrap: anywhere; }
 .lc-form-md > :first-child { margin-top: .2em; } .lc-form-md > :last-child { margin-bottom: .2em; }
 .lc-form-md img { max-width: 100%; border-radius: 6px; }
 .lc-form-pill { display: inline-flex; align-items: center; padding: 1px 9px; border-radius: 12px; background: #e7f1fe; color: #1756a9; font-size: 0.82em; border: 1px solid #c5dcf5; white-space: nowrap; line-height: 1.4; }

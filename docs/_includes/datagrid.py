@@ -20,6 +20,7 @@ class Datagrid(Block):
     locked       = Attr(str, of="source")                     # columns kept read-only on an editable grid
     compute      = Attr(str)                     # ƒ columns computed from others (a fence grid)
     reorder      = Attr(bool, True)              # the reader may drag columns (a link-line grid)
+    wrap         = Attr(bool)                    # long cells wrap: the table fits the page, no sideways scroll
     detail_of    = Attr(str, column="detail-of")  # the older name of master
     source       = Attr("Dataset")               # the dataset it shows, or file:path
     master       = Attr("Datagrid")              # the grid whose picked row filters this one
