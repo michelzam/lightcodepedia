@@ -190,6 +190,20 @@ except NameError:
     _GUARD_SAID = {}   # "name()" → that function's docstring: what a grey verb says
     _INVARIANTS = {}   # function object → True: a rule of the class, declared
 
+# THE PAGE'S CLASSES OUTLIVE A RE-RUN (Michel, 2026-12-04, the CRM on his
+# iPhone: "why is this still empty?"). A proof, a diagram or a button runs
+# this preamble again in the same interpreter, and its built-in components
+# are plain class lines: a page class that shares a name (the CRM's Pitch,
+# the engine's .pitch) was silently replaced by the built-in — so a list that
+# landed after the proof had no class to wear it. The page's classes are set
+# aside here and put back at the end: the page chose the name, the page wins.
+_LC_PAGE_KEEP = {}
+for _ns in _LC_DECL.values():
+    for _n in _ns:
+        _c = _CLASSES.get(_n)
+        if _c is not None and globals().get(_n) is _c:
+            _LC_PAGE_KEEP[_n] = (_c, _MODEL.get(_n))
+
 # Bases shown as a "➭ <icon>" marker in the class title instead of a drawn edge.
 # Object and Block are notorious roots — almost everything descends from them,
 # so arrows to them are obvious noise. The marker keeps the fact without the
@@ -4222,6 +4236,13 @@ def _inject_store():
         _STORE_KEYS.add(_k)
 
 _inject_store()
+
+for _n in _LC_PAGE_KEEP:           # the page's classes, back over the built-ins
+    _c, _m = _LC_PAGE_KEEP[_n]
+    globals()[_n] = _c
+    _CLASSES[_n] = _c
+    if _m is not None:
+        _MODEL[_n] = _m
 </script>
 
 <style>
@@ -5257,7 +5278,7 @@ _inject_store()
         /* the fence's text is known BEFORE its classes run: the first publish
            already orders the verbs as written */
         runPy(mp, pre + "\n_LC_SNAP_M = set(_CLASSES)\n_LC_SRC[" + JSON.stringify(mid) + "] = " + JSON.stringify(code) + "\n" + code + classicReg(code) + bind +
-          "\n_LC_DECL[" + JSON.stringify(mid) + "] = [n for n in _CLASSES if n not in _LC_SNAP_M]\n" +
+          "\n_LC_DECL[" + JSON.stringify(mid) + "] = [n for n in _CLASSES if n not in _LC_SNAP_M or n in " + JSON.stringify(names) + "]\n" +
           "_LC_NEW[:] = []\n_lc_publish_all()\n");
         window._lcModelPreIn = mp;
         (window._lcModelReady = window._lcModelReady || {})[mid] = 1;
