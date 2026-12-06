@@ -129,6 +129,7 @@ association, and the mood statechart hangs below:
 | `ro=True` | a locked value 🔒 — outside writes raise; the object's **own behaviours** simply assign it |
 | `hint="…"` | a tooltip on the row |
 | `State(["hungry", "fed"])` | the chips row — first state is the initial one, current highlighted |
+| `Attr(str, enum=["email:blue:✉️", "call:green:📞"])` | a **dressed enum** — a state whose moves are all free: the pick list shows the emoji and a tint, only the value is stored; `Attr(int, enum=["1:gray:⚪", "5:green:🟢"])` stores the number (see *An enum, dressed like a state* on the dataset page) |
 | `Attr("Pet")` | a **picklist** of live, type-compatible instances (subclasses count); wrong types raise |
 | `Attr("Company")` over a list | a class worn over a YAML or CSV list (`source="prospects"`) keeps the target's **id** in the row and holds the object itself — the class diagram draws the association, a detail grid follows with `filter="company=obj"` |
 | `@transition(pre=["hungry"], post="fed")` | a gated button — disabled outside `pre`, moves the state to `post` |

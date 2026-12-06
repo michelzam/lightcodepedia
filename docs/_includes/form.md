@@ -316,12 +316,14 @@ Auto-included by docs/_layouts/default.html.
           ph.value = ""; ph.textContent = (v == null || v === "") ? "— pick —" : String(v);
           sel.appendChild(ph);
         }
+        var dz = opts.dresses && opts.dresses[params.data._key];
         picks.forEach(function (o) {
           var op = document.createElement("option");
-          op.value = o; op.textContent = o;
+          op.value = o; op.textContent = dz && window.lcEnumLook ? window.lcEnumLook(dz, o).label : o;
           if (String(v) === o) op.selected = true;
           sel.appendChild(op);
         });
+        if (dz && window.lcEnumLook) { var lk0 = window.lcEnumLook(dz, v); if (lk0.style) sel.setAttribute("style", "flex:1;" + lk0.style); }
         if (opts.editable) {
           sel.addEventListener("mousedown", function (e) { e.stopPropagation(); });
           sel.addEventListener("click", function (e) { e.stopPropagation(); });
@@ -436,6 +438,16 @@ Auto-included by docs/_layouts/default.html.
         return nSpan;
       }
 
+      /* a dressed enum, read-only: its chip, as a state's (2026-12-06) */
+      var dz2 = opts.dresses && opts.dresses[params.data._key];
+      if (dz2 && window.lcEnumLook && v != null && v !== "") {
+        var ec = document.createElement("span");
+        ec.className = "lc-dg-chip";
+        var lk2 = window.lcEnumLook(dz2, v);
+        ec.textContent = lk2.label;
+        if (lk2.style) ec.setAttribute("style", lk2.style);
+        return ec;
+      }
       /* a web address opens only when asked: an ↗ Open beside it (Michel,
          2026-12-02, the CRM: "an explicit button in the detailed form so I can
          click to navigate but only when I want") */
@@ -908,7 +920,7 @@ Auto-included by docs/_layouts/default.html.
         var model = cls && row.obj != null ? (window.lcModels || {})[cls] : null;
         /* a subclass's object shows its own fields' rules and verbs */
         if (model && row._kind && (window.lcModels || {})[row._kind]) { cls = row._kind; model = window.lcModels[cls]; }
-        var locked = [], chips = [], picks = {}, refs = {}, refNames = {}, required = [], longs = {};
+        var locked = [], chips = [], picks = {}, refs = {}, refNames = {}, required = [], longs = {}, dresses = {};
         /* locked="as_a, so_that": fields shown, never typed in — a card on a
            plain list keeps its givens read-only (Michel, 2026-10-31) */
         (el.getAttribute("locked") || "").split(",").forEach(function (k) { k = k.trim(); if (k) locked.push(k); });
@@ -950,6 +962,7 @@ Auto-included by docs/_layouts/default.html.
             /* nothing picked yet reads blank, as in the grid — not the type's
                zero, a value the list does not hold (Michel, 2026-11-17: the
                effort showed "0" before Bill's estimate was picked) */
+            if (f.dress && Object.keys(f.dress).length && !f.state) dresses[k] = f;   /* a dressed enum (2026-12-06) */
             if (f.enum && !f.ro && !f.state) {
               picks[k] = [""].concat(f.enum.map(String));
               if (k in row && f.enum.map(String).indexOf(String(row[k])) < 0) row[k] = "";
@@ -1005,7 +1018,7 @@ Auto-included by docs/_layouts/default.html.
                on a card with its own fence (Michel, 2026-11-15, Module 09: "a
                picklist to link with the first feature" — the backlog is a plain
                list the learner's 💾 saves); a class's enum wins for its field */
-            locked: locked, chips: chips, options: model ? Object.assign({}, optionsMap, picks) : optionsMap, required: required, numbers: numbers,
+            locked: locked, chips: chips, options: model ? Object.assign({}, optionsMap, picks) : optionsMap, dresses: dresses, required: required, numbers: numbers,
             refs: model ? refNames : undefined, model: model || undefined, longs: longs,
             /* an edit lands on the master's own row (the shown object may be
                the derived copy), then the grid repaints */

@@ -1329,3 +1329,37 @@ def step_dg_offers(context, gid, col, vals):
 def step_dg_offers_none(context, gid, col):
     got = context.page.evaluate("""([s, c]) => { const i = document.querySelector(s + " .lc-dg-finput[data-fcol='" + c + "']"); return i ? !!i.list : null; }""", [_dg(gid), col])
     assert got is False, "the filter of %s offers a list (or is missing): %r" % (col, got)
+
+
+def _ticket_select(context, gid, col):
+    context.page.wait_for_selector("[data-lc-id='%s'] select.lc-dg-pick[data-col='%s']" % (gid, col), timeout=20_000)
+    return context.page.locator("[data-lc-id='%s'] tbody tr" % gid).first.locator("select.lc-dg-pick[data-col='%s']" % col)
+
+
+@then('the grid "{gid}" shows "{shown}" for the first ticket\'s channel, keeping "{value}"')
+def step_enum_shown(context, gid, shown, value):
+    sel = _ticket_select(context, gid, "channel")
+    got = sel.evaluate("s => [s.value, s.options[s.selectedIndex].textContent, s.getAttribute('style') || '']")
+    assert got[0] == value and got[1] == shown, got
+    assert "color-mix" in got[2], "no tint: %r" % got
+
+
+@then('the first ticket\'s priority is the number {n:d}, shown "{shown}"')
+def step_enum_int(context, n, shown):
+    sel = _ticket_select(context, "tickets_grid", "priority")
+    got = sel.evaluate("s => s.options[s.selectedIndex].textContent")
+    assert got == shown, got
+    v = context.page.evaluate("() => (window.lcDatasets.Ticket || [])[0].priority")
+    assert v == n and isinstance(v, int), repr(v)
+
+
+@when('I pick "{label}" for the first ticket\'s channel in "{gid}"')
+def step_enum_pick(context, label, gid):
+    _ticket_select(context, gid, "channel").select_option(label=label)
+    context.page.wait_for_timeout(1200)
+
+
+@then('the tickets list keeps "{value}" for the first ticket')
+def step_enum_kept(context, value):
+    got = context.page.evaluate("() => (window.lcDatasets.tickets || [])[0].channel")
+    assert got == value, got

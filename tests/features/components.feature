@@ -576,3 +576,13 @@ Feature: Component gallery behaviors
     And on the grid "midwest_grid" the filter of "people" offers nothing
     When on the grid "midwest_grid" I filter "state" with "=IL"
     Then the grid "midwest_grid" shows 1 rows
+
+  Scenario: An enum dressed like a state — the grid shows the emoji, the list keeps the value, a number stays a number
+    Michel, 2026-12-06, "go enums": "let's use the enums a bit like states, with the format
+    label:color:emoji, where only the label is stored … there is also a type: can be other than str".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the grid "tickets_grid" shows "✉️ email" for the first ticket's channel, keeping "email"
+    And the first ticket's priority is the number 3, shown "🟡 3"
+    When I pick "📞 call" for the first ticket's channel in "tickets_grid"
+    Then the tickets list keeps "call" for the first ticket

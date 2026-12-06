@@ -408,6 +408,36 @@ Feature: A grid shows a few columns and publishes the whole row
 ```
 {: .feature #columns_proof tags="data" visible="true" status="passing" }
 
+## 🎨 An enum, dressed like a state
+
+An enum is a state whose moves are all free. It takes the same spelling,
+`"value:color:emoji"`, and only the **value** is stored; grids and cards
+show the emoji and a tint of the colour, the pick list stays free. The value
+takes the field's type: `Attr(int, enum=["1:gray:⚪", …])` stores the number.
+An entry dresses only with two colons, so a value like `10:30` stays a value.
+
+```csv
+ticket,channel,priority
+Login fails,email,3
+Invoice copy,call,1
+Outage,email,5
+```
+{: .dataset #tickets }
+
+```python
+class Ticket(Object, source="tickets"):
+    ticket = Attr(str)
+    channel = Attr(str, enum=["email:blue:✉️", "call:green:📞", "chat:purple:💬"])
+    priority = Attr(int, enum=["1:gray:⚪", "3:gold:🟡", "5:orange:🔥"])
+```
+{: .model }
+
+[the tickets](#)
+{: .datagrid source="Ticket" #tickets_grid }
+
+[the ticket](#)
+{: .form master="tickets_grid" #ticket_card }
+
 ## 🧥 A class as source — the list, dressed
 
 A class **is** a dataset: its name is a dataset id. Say `source="<dataset>"`

@@ -288,6 +288,17 @@ Auto-included by docs/_layouts/default.html.
      — the spec's torder; a dict's keys only when an older spec has none */
   /* A DRESSED STATE (Michel, 2026-11-01): State("sold:green:🏷️") — the chip
      wears the icon and a tint of the colour; the stored value stays "sold" */
+  /* A DRESSED ENUM (Michel, 2026-12-06, "go enums"): the field's own dress, as a state's */
+  window.lcEnumLook = function (f, v) {
+    var d = (f && f.dress && f.dress[String(v)]) || null, out = { icon: "", style: "", label: String(v == null ? "" : v) };
+    if (!d) return out;
+    out.icon = d.icon || "";
+    if (out.icon) out.label = out.icon + " " + out.label;
+    var c = d.color || "";
+    if (c && window.CSS && CSS.supports && CSS.supports("color", c))
+      out.style = "background:color-mix(in srgb, " + c + " 16%, #fff)";
+    return out;
+  };
   window.lcStateLook = function (m, v) {
     var d = (m && m.sdress && m.sdress[v]) || null, out = { icon: "", style: "", label: String(v == null ? "" : v) };
     if (!d) return out;
@@ -2228,8 +2239,9 @@ Auto-included by docs/_layouts/default.html.
         if (!f || f.ro || editSaid === "false" || window.lcNotMine(model, row)
             || (f.col === "_owner" && row.id != null && row.id !== "")) return "<td>" + esc(v) + "</td>";
         if (f.enum)
-          return "<td><select class='lc-dg-pick' data-col='" + c + "' data-row='" + idx + "'>"
-            + [""].concat(f.enum).map(function (o) { return "<option" + (String(o) === String(v) ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("")
+          return "<td><select class='lc-dg-pick' data-col='" + c + "' data-row='" + idx + "'"
+            + (f.dress && window.lcEnumLook(f, v).style ? " style='" + window.lcEnumLook(f, v).style + "'" : "") + ">"
+            + [""].concat(f.enum).map(function (o) { return "<option value='" + esc(o) + "'" + (String(o) === String(v) ? " selected" : "") + ">" + esc(f.dress ? window.lcEnumLook(f, o).label : o) + "</option>"; }).join("")
             + "</select></td>";
         return "<td class='lc-dg-typed' title='double click to edit' data-col='" + c + "' data-row='" + idx + "'"
           + " inputmode='" + (f.t === "int" || f.t === "float" ? "decimal" : "text") + "'>" + esc(v) + "</td>";

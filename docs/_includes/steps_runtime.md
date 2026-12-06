@@ -353,6 +353,32 @@ def _lc_guard_ok(obj, guard):
     return bool(eval(guard, globals(), ns))
 
 
+def _lc_undress(items, typ="str", strict=False):
+    """"value:color:emoji" → the values, and their dress {str(value): {color, icon}}. A
+    state reads any colon ("draft::✏️", "sold:green"); an enum only an entry with two
+    colons ("email:blue:✉️"), so a value like "10:30" stays a value. The value takes the
+    field's type (Attr(int, enum=["1:gray:⚪", "5:green:🟢"]) stores 1 and 5) — Michel,
+    2026-12-06, "go enums": an enum is a state whose transitions are all free."""
+    clean, dress = [], {}
+    for it in items:
+        s = str(it)
+        parts = s.split(":")
+        if not isinstance(it, str) or (strict and len(parts) < 3) or len(parts) < 2:
+            clean.append(it)
+            continue
+        v = parts[0].strip()
+        try:
+            v = int(v) if typ == "int" else (float(v) if typ == "float" else v)
+        except Exception:
+            pass
+        clean.append(v)
+        col = parts[1].strip()
+        ico = ":".join(parts[2:]).strip() if len(parts) > 2 else ""
+        if col or ico:
+            dress[str(v)] = {"color": col, "icon": ico}
+    return clean, dress
+
+
 class Attr:
     """A declarative field: Attr(float, 30, min=20, max=60, unit="kg", ...).
 
@@ -394,6 +420,9 @@ class Attr:
         self.max = max
         self.step = step
         self.enum = list(enum) if enum else None
+        self.dress = {}
+        if self.enum:     # dressed like a state: "email:blue:✉️" — only the value is stored
+            self.enum, self.dress = _lc_undress(self.enum, self.t, strict=True)
         self.ro = bool(ro)
         self.unit = unit
         self.hint = hint
@@ -529,6 +558,8 @@ class Attr:
             d["step"] = self.step
         if self.enum is not None:
             d["enum"] = list(self.enum)
+        if self.dress and not self.is_state:
+            d["dress"] = dict(self.dress)
         return d
 
 
@@ -551,16 +582,7 @@ class State(Attr):
         # DRESSED STATES (Michel, 2026-11-01): "sold:green:🏷️" — the value is
         # the part before the first ":", then a colour and an icon, each
         # optional ("draft::✏️", "canceled:gray"); only the value is stored
-        dress = {}
-        clean = []
-        for st in states:
-            parts = str(st).split(":")
-            n = parts[0].strip()
-            clean.append(n)
-            col = parts[1].strip() if len(parts) > 1 else ""
-            ico = ":".join(parts[2:]).strip() if len(parts) > 2 else ""
-            if col or ico:
-                dress[n] = {"color": col, "icon": ico}
+        clean, dress = _lc_undress([str(s) for s in states])
         initial = str(initial).split(":")[0].strip()
         Attr.__init__(self, "str", initial, enum=clean, ro=True, hint=hint)
         self.is_state = True
@@ -2538,7 +2560,7 @@ def _lc_model_spec_push(cls, subs=True):
     fmap0 = set(f.n for f in cls._lc_fields)
     for f in cls._lc_fields:
         dbid = f.n == "id" and bool(getattr(f, "src", False))   # the table's own id: kept, never shown
-        fields[f.n] = {"t": f.t, "enum": f.enum, "ro": f.ro or dbid, "state": f.is_state,
+        fields[f.n] = {"t": f.t, "enum": f.enum, "dress": dict(getattr(f, "dress", None) or {}) if not f.is_state else {}, "ro": f.ro or dbid, "state": f.is_state,
                        "src": bool(getattr(f, "src", False)), "hidden": dbid or bool(getattr(f, "hidden", False)),
                        "ref": f.t if f.ref else None, "was": getattr(f, "was", None),
                        "part": bool(f.ref and _lc_part_type(f.t)),
