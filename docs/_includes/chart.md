@@ -21,7 +21,10 @@ Dataset-bound (SVG) — re-renders on every dataset update:
   a line can carry more (2026-09-15, the desk's activity chart):
     series="col"  one line per value; with a master, the selected one in
                   blue and the others grey (hover a line for its name)
-    bars="col"    a second measure as bars behind the line, its own scale
+    bars="col"    a second measure as bars behind the line, its own scale;
+                  bars="a, b" sets two bars side by side on one scale, the
+                  second lighter (the desk's map: minutes at the pad, and
+                  minutes the page was in view — doing beside reading)
     marks="col"   rows whose value is set become diamonds — a key point,
                   its text on hover
     hover="col"   extra text on every point's hover
@@ -572,11 +575,12 @@ Auto-included by docs/_layouts/default.html.
     /* bars behind the line: a second measure on its own scale (its ticks at
        the right), for the focused series only */
     if (o.bars) {
-      var bmax = Math.max.apply(null, data.map(function (d) { return +d[o.bars] || 0; })) || 1;
+      var bcols = String(o.bars).split(",").map(function (c) { return c.trim(); }).filter(Boolean).slice(0, 2);
+      var bmax = Math.max.apply(null, [].concat.apply([], data.map(function (d) { return bcols.map(function (c) { return +d[c] || 0; }); }))) || 1;
       /* the right scale tops at a round number, the tallest bar near 60–80 % */
       var btop = bmax / 0.6, mag = Math.pow(10, Math.floor(Math.log10(btop)));
       btop = [1, 2, 2.5, 5, 10].map(function (k) { return k * mag; }).filter(function (v) { return v >= bmax / 0.8; })[0] || btop;
-      var bw = Math.max(3, Math.min(18, step * 0.5));
+      var bw = Math.max(3, Math.min(18, step * 0.5)) / (bcols.length > 1 ? 1.6 : 1);
       [0, 0.5, 1].forEach(function (f) {
         var rt = svgEl(svg, NS, "text", { x: pL + cW + 4, y: pT + cH - f * cH + 4, "text-anchor": "start", "font-size": 9, fill: multi ? "#be185d" : "#3b82f6", "data-axis": "bars" });
         rt.textContent = tickLabel(btop * f, btop);
@@ -584,11 +588,13 @@ Auto-included by docs/_layouts/default.html.
       });
       data.forEach(function (d) {
         if (o.series && o.focus != null && String(d[o.series]) !== o.focus) return;
-        var v = +d[o.bars] || 0; if (!v) return;
-        var h = v / btop * cH;
-        var r = svgEl(svg, NS, "rect", { x: X(d) - bw / 2, y: pT + cH - h, width: bw, height: h,
-          fill: multi ? BAR_COLOR : "#93c5fd", opacity: 0.6, rx: 2, "data-bar": v });
-        svgEl(r, NS, "title", {}).textContent = d[xCol] + " — " + o.bars + ": " + v + (hints.bars ? "\n" + hints.bars : "") + (o.hover && d[o.hover] ? "\n" + d[o.hover] : "");
+        bcols.forEach(function (bc, bi) {
+          var v = +d[bc] || 0; if (!v) return;
+          var h = v / btop * cH, dx = bcols.length > 1 ? (bi ? 0.05 : -1.05) * bw : -bw / 2;
+          var r = svgEl(svg, NS, "rect", { x: X(d) + dx, y: pT + cH - h, width: bw, height: h,
+            fill: multi ? BAR_COLOR : bi ? "#dbeafe" : "#93c5fd", opacity: bi ? 0.8 : 0.6, rx: 2, "data-bar": v, "data-bar-col": bc });
+          svgEl(r, NS, "title", {}).textContent = d[xCol] + " — " + bc + ": " + v + (hints.bars ? "\n" + hints.bars : "") + (o.hover && d[o.hover] ? "\n" + d[o.hover] : "");
+        });
       });
     }
 
@@ -729,7 +735,7 @@ Auto-included by docs/_layouts/default.html.
           (bar ? "height:10px;opacity:.6" : "height:3px") + "'></i>" + name.replace(/</g, "&lt;") + "</span>";
       };
       lg.innerHTML = ys.map(function (c, i) { return item(LINE_COLORS[i % LINE_COLORS.length], c + " (left)"); }).join("") +
-        (o.bars ? item(BAR_COLOR, o.bars + " (right)", true) : "");
+        (o.bars ? String(o.bars).split(",").map(function (c, i) { return item(i ? "#dbeafe" : BAR_COLOR, c.trim() + " (right)", true); }).join("") : "");
       el.appendChild(lg);
     }
   }

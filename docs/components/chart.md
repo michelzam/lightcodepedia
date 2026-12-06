@@ -144,20 +144,22 @@ A customer journey map draws experiences over time, positive above the axis
 and negative below, with the stages named above and the touchpoints below.
 The line chart draws that in three bands: `top=` the stage's title, the line
 in the middle with `dips=` for the setbacks met before each point, `bottom=`
-the touchpoints as chips, and `hints=` so every part explains itself on hover.
+the touchpoints as chips, and `hints=` so every part explains itself on hover. Two
+columns in `bars=` set two bars side by side on one scale, the second
+lighter: here the minutes spent doing, beside the minutes spent reading.
 
 ```json
 [
-  {"stage":"1 research","title":"🔍 Researching","mood":1,"setbacks":0,"minutes":20,"touch":"web · dealer","tone":"#86efac"},
-  {"stage":"2 finance","title":"💳 Financing","mood":1,"setbacks":2,"runs":"✗?✓✗✓","minutes":45,"touch":"dealer · bank · phone","tone":"#15803d"},
-  {"stage":"3 wait","title":"⏳ Waiting","mood":-1,"setbacks":0,"minutes":5,"touch":"email","tone":"#dc2626"},
-  {"stage":"4 ride","title":"🚗 First ride","mood":1,"setbacks":0,"minutes":60,"touch":"car","tone":"#86efac"}
+  {"stage":"1 research","title":"🔍 Researching","mood":1,"setbacks":0,"minutes":20,"reading":35,"touch":"web · dealer","tone":"#86efac"},
+  {"stage":"2 finance","title":"💳 Financing","mood":1,"setbacks":2,"runs":"✗?✓✗✓","minutes":45,"reading":10,"touch":"dealer · bank · phone","tone":"#15803d"},
+  {"stage":"3 wait","title":"⏳ Waiting","mood":-1,"setbacks":0,"minutes":5,"reading":15,"touch":"email","tone":"#dc2626"},
+  {"stage":"4 ride","title":"🚗 First ride","mood":1,"setbacks":0,"minutes":60,"reading":0,"touch":"car","tone":"#86efac"}
 ]
 ```
 {: .dataset #car_journey }
 
 [Car purchase](#)
-{: .chart #car_journey_chart bind="car_journey" type="line" x="stage" y="mood" bars="minutes" dips="setbacks" trail="runs" top="title" bottom="touch" color="tone" height="220" title="🚗 [title] and after" hints="trail: one visit, in order — ✗ it went wrong, ✓ it went well | y: the experience — above the line it went well, below it did not | bars: minutes spent at this stage, on the right scale | x: the stage, in order | top: the stage as the customer names it | bottom: who or what the customer touched here | dips: setbacks met before this stage turned out well" }
+{: .chart #car_journey_chart bind="car_journey" type="line" x="stage" y="mood" bars="minutes, reading" dips="setbacks" trail="runs" top="title" bottom="touch" color="tone" height="220" title="🚗 [title] and after" hints="trail: one visit, in order — ✗ it went wrong, ✓ it went well | y: the experience — above the line it went well, below it did not | bars: minutes spent at this stage, on the right scale | x: the stage, in order | top: the stage as the customer names it | bottom: who or what the customer touched here | dips: setbacks met before this stage turned out well" }
 
 Financing carries its beats (`trail="runs"`, ✗?✓✗✓): a refusal, a question
 to the bank, an offer, a refusal, the offer that held — a sawtooth before the
@@ -245,7 +247,7 @@ Browse the [🧩 component gallery](/components/) and [🔬 live examples](/comp
 
 A dataset-bound line can ride the master/detail road a detail grid rides —
 `master="grid-id" filter="col=col"` — and carry more than one measure:
-`bars="col"` draws a second measure as bars behind the line, `marks="col"`
+`bars="col"` draws a second measure as bars behind the line (`bars="a, b"`: two, side by side), `marks="col"`
 turns the rows whose value is set into diamonds (hover for the text),
 `hover="col"` adds a line to every point's hover, and `series="col"` draws
 one line per value: with a master, the selected one in blue, the others grey.

@@ -693,7 +693,7 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
         if (e >= 0) text = nl >= 0 ? text.slice(nl + 1) : "";
       }
       if (!text.trim()) return;
-      var plain = text.split("\n").filter(function (l) { return !/^#{1,6}\s/.test(l) && !/\{(helpers|tools)\}/.test(l); }).join("\n").replace(/\*\*/g, "").trim();
+      var plain = text.split("\n").filter(function (l) { return !/^#{1,6}\s/.test(l) && !/\{(helpers|tools)\}/.test(l) && !/^\{:/.test(l); }).join("\n").replace(/\*\*/g, "").trim();
       return offerPageTool(root, plain).then(function (offered) { return { text: text, offered: offered }; });
     }).then(function (got) {
       if (!got || root.dataset.lcSrc !== src || !root.isConnected) return;
