@@ -131,51 +131,31 @@ def gmail_door_that_travels():
 
 
 def store_address_that_travels():
-    """The visits store's address stays in the lab until a dedicated
-    microserver stands in front of it (Michel, 2026-11-27: "I don't want to
-    disclose the supabase entry point right away"). It lives in one file,
-    docs/_data/visits_door.yml, listed in docs.txt. This check refuses a
-    publish view in which that file, or any file quoting its address or
-    key, would travel."""
+    """The visits door TRAVELS since 2026-12-06 (Michel: "publish the door" —
+    the learners study on pedia; the pair is write-only and capped, and it was
+    already on the lab's unlisted pages). Before that it stayed in the lab
+    (2026-11-27, "not before a dedicated microserver" — that server is now
+    Next). What must never travel is a key that READS: this check refuses a
+    door whose key is not a publishable one (Supabase's sb_publishable_…, or
+    a legacy anon JWT)."""
+    import base64, json as _json
     door = os.path.join(ROOT, "docs", "_data", "visits_door.yml")
-    if not os.path.isfile(DOCS_EXCLUDES) or not os.path.isfile(door):
-        return []                        # not the lab, or no store named
-    with open(DOCS_EXCLUDES, encoding="utf-8") as fh:
-        listed = [ln.strip() for ln in fh if ln.strip() and not ln.startswith("#")]
+    if not os.path.isfile(door):
+        return []
+    key = ""
     with open(door, encoding="utf-8") as fh:
-        secrets = [w.strip('"') for ln in fh if not ln.startswith("#")
-                   for w in ln.split()[1:2] if len(w.strip('"')) > 12]
-    out = [] if "_data/visits_door.yml" in listed else ["docs/_data/visits_door.yml (not listed in docs.txt)"]
-
-    def stays(rel):
-        parts = rel.split("/")
-        for pat in listed:
-            if pat.endswith("/"):
-                if pat.rstrip("/") in parts[:-1]:
-                    return True
-            elif "/" in pat:
-                if rel == pat or rel.endswith("/" + pat):
-                    return True
-            elif pat in parts:
-                return True
-        return False
-
-    docs = os.path.join(ROOT, "docs")
-    for folder, names, files in os.walk(docs):
-        names[:] = [n for n in names if n != "_site"]
-        for name in files:
-            path = os.path.join(folder, name)
-            rel = os.path.relpath(path, docs).replace(os.sep, "/")
-            if stays(rel):
-                continue
-            try:
-                with open(path, encoding="utf-8", errors="ignore") as fh:
-                    text = fh.read()
-            except OSError:
-                continue
-            if any(sec in text for sec in secrets):
-                out.append("docs/" + rel)
-    return out
+        for ln in fh:
+            if ln.startswith("key:"):
+                key = ln.split(":", 1)[1].strip().strip('"')
+    if not key or key.startswith("sb_publishable_"):
+        return []
+    try:
+        claims = _json.loads(base64.urlsafe_b64decode(key.split(".")[1] + "==="))
+        if claims.get("role") == "anon":
+            return []
+    except Exception:
+        pass
+    return ["docs/_data/visits_door.yml (its key is not a publishable one)"]
 
 
 def colon_steps_without_twin():
@@ -241,8 +221,8 @@ def main():
 
     leaks = store_address_that_travels()
     for name in leaks:
-        print("%s would carry the visits store's address to pedia — it stays "
-              "in the lab until a microserver stands in front of the store." % name)
+        print("%s would carry a visits key that can READ to pedia — only a "
+              "publishable (add-only) key may travel." % name)
     gleaks = gmail_door_that_travels()
     for name in gleaks:
         print("%s would carry the Gmail door to pedia — it stays in the lab." % name)

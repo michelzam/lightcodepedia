@@ -122,6 +122,8 @@ Auto-included by docs/_layouts/default.html.
 @media (hover: none) { .lc-dg-cbtn.lc-dg-findbtn { opacity: .6; } }
 .lc-dg-frow th { padding: 2px 4px; background: #f8fafc; }
 .lc-dg-finput { width: 100%; min-width: 3em; box-sizing: border-box; font: inherit; font-size: .85em; font-weight: normal; padding: .15em .35em; border: 1px solid #cbd5e1; border-radius: 5px; }
+.lc-dg-cbtn.lc-dg-filesave.lc-dg-saving { opacity: .6; cursor: progress; }
+.lc-dg-cbtn.lc-dg-filesave.lc-dg-saved { border-color: #bbf7d0; color: #16a34a; }
 .lc-dg-cbtn.lc-dg-filesave.lc-dg-pending { position: relative; border-color: #f59e0b; background: #fffbeb; }
 .lc-dg-cbtn.lc-dg-filesave.lc-dg-pending::after { content: ""; position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; }
 .lc-dg-cbtn.lc-dg-st-ok { color: #16a34a; border-color: #bbf7d0; }
@@ -1735,8 +1737,48 @@ Auto-included by docs/_layouts/default.html.
     }
     cb.addEventListener("click", connect);
     rb.addEventListener("click", function () { pull(true); });
+    /* ONE QUESTION, FRESH (Michel, 2026-12-06: "i only see a drafted touch … not detected by
+       sync button … no hourglass"): a page asks Gmail one search (a pitch's subject, its
+       addresses), reads the whole conversations it finds, adds them to the list, says what it
+       found, then runs the page's Python `then` — a few requests, never the cache */
+    function rowOf(g) {
+      var h = {}; ((g.payload || {}).headers || []).forEach(function (x) { h[String(x.name).toLowerCase()] = x.value; });
+      var at = new Date(parseInt(g.internalDate || "0", 10));
+      return { id: g.id, thread: g.threadId, at: isNaN(at) ? "" : at.toISOString().slice(0, 10),
+               sender: gmailAddr(h.from), to: gmailAddr([h.to, h.cc].filter(Boolean).join(",")), subject: h.subject || "",
+               snippet: String(g.snippet || "").slice(0, 160),
+               direction: (g.labelIds || []).indexOf("SENT") >= 0 ? "sent" : "received" };
+    }
+    function search(qq, then) {
+      var tok = gmailToken(), back = function (n) { if (then && window.lcPySend) window.lcPySend(String(then).replace("{n}", String(n))); };
+      show();
+      if (!tok) { say("📬 connect Gmail first (🔑 above)"); if (window.lcxToast) window.lcxToast("📬 Connect Gmail first — 🔑 in section 4", false); back(-1); return; }
+      say("⏳ asking Gmail: " + qq);
+      if (window.lcxToast) window.lcxToast("⏳ Reading Gmail…", true);
+      var rows = [];
+      api("messages?q=" + encodeURIComponent(qq) + "&maxResults=50", tok).then(function (j) {
+        var th = [];
+        (j.messages || []).forEach(function (x) { if (th.indexOf(x.threadId) < 0) th.push(x.threadId); });
+        return th.slice(0, 12).reduce(function (p, tid, k) {
+          return p.then(function () {
+            say("⏳ reading conversation " + (k + 1) + " of " + Math.min(th.length, 12) + "…");
+            return api("threads/" + tid + "?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject", tok)
+              .then(function (g) { (g.messages || []).forEach(function (msg) { rows.push(rowOf(msg)); }); });
+          });
+        }, Promise.resolve());
+      }).then(function () {
+        var cur = (window.lcDatasets[id] || []).slice(), at = {};
+        cur.forEach(function (r, i) { at[r.id] = i; });
+        rows.forEach(function (r) { if (at[r.id] != null) cur[at[r.id]] = r; else { at[r.id] = cur.length; cur.push(r); } });
+        window.lcSetDataset(id, cur);
+        say("📬 " + rows.length + " message" + (rows.length === 1 ? "" : "s") + " found for this question — " + cur.length + " in this page");
+        back(rows.length);
+      }).catch(function (e) { say("⚠ " + (e.message || e)); if (window.lcxToast) window.lcxToast("⚠ " + (e.message || e), false); back(-1); });
+    }
     window.lcGmailPull = window.lcGmailPull || {};
     window.lcGmailPull[id] = pull;
+    window.lcGmailSearch = window.lcGmailSearch || {};
+    window.lcGmailSearch[id] = search;
     pull();
   }
 
@@ -2320,6 +2362,17 @@ Auto-included by docs/_layouts/default.html.
       if (filePath) {
         fileDirty = fileEl._lcSavedSig != null && JSON.stringify(fileRows()) !== fileEl._lcSavedSig;
         fileEl._lcDirty = fileDirty;
+        /* AUTOSAVE (Michel, 2026-12-06: "not clear if the result should be autosaved … I would
+           prefer autosave"): a list with save= and autosave="true" keeps itself, 2.5 s after the
+           last change — for a reader whose key may write there (the author on the lab's HQ pages) */
+        if (fileDirty && fileEl.getAttribute("autosave") === "true") {
+          var canWrite = false;
+          try { var tw = window.lcBench.target(fileEl, filePath); canWrite = !!(tw && tw.repo && tw.pat && !tw.frozen && !tw.readonly); } catch (e) {}
+          if (canWrite) {
+            clearTimeout(fileEl._lcAutoT);
+            fileEl._lcAutoT = setTimeout(function () { if (fileEl._lcDirty && fileEl._lcSaveNow) fileEl._lcSaveNow(true); }, 2500);
+          }
+        }
         if (!window._lcUnsavedArmed) {
           window._lcUnsavedArmed = true;
           window.addEventListener("beforeunload", function (ev) {
@@ -2671,8 +2724,42 @@ Auto-included by docs/_layouts/default.html.
            a pick of the class and each one; the new row gets selected
            (Michel, 2026-10-16) */
         var fsb = el.querySelector(".lc-dg-filesave");
+        if (fsb && fileEl) fileEl._lcSaveNow = function (quiet) {
+          if (fileEl._lcSaving) { fileEl._lcSaveAgain = true; return; }
+          fileEl._lcSaving = true;
+          var b = el.querySelector(".lc-dg-filesave");
+          if (b) { b.disabled = true; b.classList.add("lc-dg-saving"); }
+          var rows = fileRows(), text;
+          try { text = /\.json$/i.test(filePath) ? JSON.stringify(rows, null, 2) + "\n" : window.jsyaml.dump(rows, { lineWidth: -1, noRefs: true }); }
+          catch (e1) { fileEl._lcSaving = false; if (b) b.disabled = false; return; }
+          window.lcBench.read(filePath, fileEl).catch(function () { return null; }).then(function (cur) {
+            var head = "";
+            if (cur && cur.text && !/\.json$/i.test(filePath)) {
+              var lines = String(cur.text).split("\n"), hl = [];
+              for (var li = 0; li < lines.length && /^\s*#/.test(lines[li]); li++) hl.push(lines[li]);
+              if (hl.length) head = hl.join("\n") + "\n";
+            }
+            return window.lcBench.write(filePath, head + text, "✍️ " + (lcId || bindId) + (quiet ? " (autosave)" : ""), cur ? cur.sha : (fileEl._lcBenchSha || null), fileEl);
+          }).then(function (sha) {
+            fileEl._lcBenchSha = sha || fileEl._lcBenchSha;
+            fileEl._lcSavedSig = JSON.stringify(rows);
+            fileEl._lcDirty = JSON.stringify(fileRows()) !== fileEl._lcSavedSig;
+            fileEl.setAttribute("data-lc-mine", "1");
+            try { document.dispatchEvent(new CustomEvent("lc-saved", { detail: { id: lcId } })); } catch (e2) {}
+            if (!quiet && window.lcxToast) window.lcxToast("Saved ✓ " + window.lcBench.resolve(filePath, fileEl), true);
+            var b2 = el.querySelector(".lc-dg-filesave");
+            if (b2 && !fileEl._lcDirty) { b2.classList.remove("lc-dg-pending"); b2.classList.add("lc-dg-saved"); b2.title = "saved ✓ " + filePath; }
+          }).catch(function (e3) { if (window.lcxToast) window.lcxToast("Save failed: " + (e3.message || e3), false); })
+            .then(function () {
+              fileEl._lcSaving = false;
+              var b3 = el.querySelector(".lc-dg-filesave");
+              if (b3) { b3.disabled = false; b3.classList.remove("lc-dg-saving"); }
+              if (fileEl._lcSaveAgain) { fileEl._lcSaveAgain = false; fileEl._lcSaveNow(quiet); }
+            });
+        };
         if (fsb) fsb.addEventListener("click", function (e) {
           e.stopPropagation();
+          if (fileEl._lcSaveNow) { fileEl._lcSaveNow(false); return; }
           /* the LIST's own rows — a class's view carries links by object name and its
              computed columns; the list keeps ids (Michel, 2026-12-05, "go save") */
           var rows = fileRows();

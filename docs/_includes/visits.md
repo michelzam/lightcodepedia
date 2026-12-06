@@ -17,7 +17,8 @@ browser as coarse words, and a mark for "the same visitor today" that it
 cannot undo (tools/visits_setup.sql). The address is never kept.
 
 Where it goes: the site's visits door — an address and a PUBLIC key in
-_data/visits_door.yml, a file that stays in the lab. That pair is meant to be read by anyone: it opens
+_data/visits_door.yml, which travels to pedia since 2026-12-06 (the course runs
+there). That pair is meant to be read by anyone: it opens
 one function that only adds a capped row (tools/visits_setup.sql). It reads
 nothing. With no door configured the line stays a sentence and nothing is
 sent. (Michel, same day: "if the public pedia repo holds a … unlisted url

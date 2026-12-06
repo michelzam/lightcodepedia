@@ -1,0 +1,10 @@
+# 👣 The visits door — where a page wearing {: .visits } sends its anonymous
+# rows, and where the lab's private page reads them. It TRAVELS to pedia since
+# 2026-12-06 (Michel: "publish the door" — the course runs there). Until then
+# it stayed in the lab (2026-11-27: "I don't want to disclose the supabase
+# entry point right away before we define a dedicated microserver" — that
+# server is Next). The pair is a public address and a publishable key: it adds
+# a capped row and reads nothing (tools/visits_setup.sql); publish_parity.py
+# refuses any other key.
+url: "https://ubbultxxfcilgvhazvda.supabase.co"
+key: "sb_publishable_8UmFU9zP0h7SCir9fmwQcw_K7Fn_WwC"
