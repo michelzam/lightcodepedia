@@ -212,6 +212,11 @@ class, a card with its verbs, a diagram of it. What a class can say:
   written, the base class first.
 - **A computed column**: `@property`; with a `.setter`, one you can edit.
 - **A reference**: `dog = Attr(Dog)` — picked by name, stored by id.
+- **A rule between fields**: `at_the_firm = Rule("contact.firm == firm",
+  "a meeting's contact works at the meeting's firm")` — a path along the links,
+  checked on every edit, the sentence as the refusal; the pick lists offer
+  only what keeps it; the diagram lists it on its own floor (📏, the details
+  on hover). [Worked example](dataset#-a-rule-between-fields).
 - **Inheritance**: `class Sprint(Walk)` adds its own attributes and verbs;
   ➕ New offers both kinds.
 - **Classes the reader writes**: `{: .model #shop editable="true" }` turns

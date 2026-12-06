@@ -161,6 +161,9 @@ ICON = {
     "date": "📅", "datetime": "🕗", "password": "🔒",
     "ref": "📦", "event": "⚡", "method": "▸", "list": "⦙",
     "guard": "▹", "trans": "▹", "fsm": "🎛️", "init": "➡️",
+    # an enum picks one of its list (Michel, 2026-12-06: "a different emoji for
+    # enum"); a rule between fields, its own floor of the class
+    "enum": "🔽", "rule": "📏",
 }
 
 # The registries persist across preamble re-runs (every button click re-runs
@@ -274,6 +277,249 @@ def invariant(what):
         _INVARIANTS[fn] = str(what).strip() or True
         return fn
     return deco
+
+
+class RuleError(ValueError):
+    pass
+
+
+def _lc_rule_tokens(text):
+    """A rule's words: paths (contact.company), literals, == != < <= > >= in,
+    and or not, brackets. A call is refused: a rule reads, it never runs code."""
+    toks, i, n = [], 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch in " \t\n":
+            i += 1
+        elif ch.isalpha() or ch == "_":
+            j = i
+            while j < n and (text[j].isalpha() or text[j].isdigit() or text[j] in "_."):
+                j += 1
+            w = text[i:j].strip(".")
+            k = j
+            while k < n and text[k] == " ":
+                k += 1
+            if k < n and text[k] == "(":
+                raise SyntaxError("a rule calls nothing: " + w + "(…)")
+            if w in ("and", "or", "not", "in"):
+                toks.append(("op", w))
+            elif w in ("None", "True", "False"):
+                toks.append(("lit", {"None": None, "True": True, "False": False}[w]))
+            else:
+                toks.append(("path", w))
+            i = j
+        elif ch.isdigit() or (ch == "-" and i + 1 < n and text[i + 1].isdigit()):
+            j = i + 1
+            while j < n and (text[j].isdigit() or text[j] == "."):
+                j += 1
+            w = text[i:j]
+            toks.append(("lit", float(w) if "." in w else int(w)))
+            i = j
+        elif ch in "\"'":
+            j = i + 1
+            while j < n and text[j] != ch:
+                j += 1
+            toks.append(("lit", text[i + 1:j]))
+            i = j + 1
+        elif text[i:i + 2] in ("==", "!=", "<=", ">="):
+            toks.append(("op", text[i:i + 2]))
+            i += 2
+        elif ch in "<>()[],":
+            toks.append(("op", ch))
+            i += 1
+        else:
+            raise SyntaxError("a rule does not know " + repr(ch))
+    return toks
+
+
+def _lc_rule_parse(text):
+    """A rule's text → a small tree of lists, the same the page's grids read:
+    ["or", a, b] ["and", a, b] ["not", a] ["cmp", op, l, r] ["path", "a.b"]
+    ["lit", v] ["list", [...]]."""
+    toks = _lc_rule_tokens(text)
+    pos = [0]
+
+    def peek():
+        return toks[pos[0]] if pos[0] < len(toks) else (None, None)
+
+    def take(v=None):
+        t = peek()
+        if v is not None and t[1] != v:
+            raise SyntaxError("a rule expects " + v + " in: " + text)
+        pos[0] += 1
+        return t
+
+    def p_or():
+        a = p_and()
+        while peek() == ("op", "or"):
+            take()
+            a = ["or", a, p_and()]
+        return a
+
+    def p_and():
+        a = p_not()
+        while peek() == ("op", "and"):
+            take()
+            a = ["and", a, p_not()]
+        return a
+
+    def p_not():
+        if peek() == ("op", "not"):
+            take()
+            return ["not", p_not()]
+        return p_cmp()
+
+    def p_cmp():
+        a = p_term()
+        t = peek()
+        if t[0] == "op" and t[1] in ("==", "!=", "<", "<=", ">", ">=", "in"):
+            take()
+            return ["cmp", t[1], a, p_term()]
+        if t == ("op", "not") and pos[0] + 1 < len(toks) and toks[pos[0] + 1] == ("op", "in"):
+            take()
+            take()
+            return ["cmp", "not in", a, p_term()]
+        return a
+
+    def p_term():
+        t = take()
+        if t[0] == "path":
+            return ["path", t[1]]
+        if t[0] == "lit":
+            return ["lit", t[1]]
+        if t == ("op", "("):
+            a = p_or()
+            take(")")
+            return a
+        if t == ("op", "["):
+            items = []
+            while peek() != ("op", "]"):
+                items.append(p_term())
+                if peek() == ("op", ","):
+                    take()
+            take("]")
+            return ["list", items]
+        raise SyntaxError("a rule cannot read: " + text)
+
+    tree = p_or()
+    if pos[0] != len(toks):
+        raise SyntaxError("a rule cannot read the end of: " + text)
+    return tree
+
+
+def _lc_rule_heads(tree, out=None):
+    """The attributes a rule starts from (contact, pitch): an edit of one of
+    them is checked against it."""
+    out = [] if out is None else out
+    if isinstance(tree, list) and tree:
+        if tree[0] == "path":
+            h = tree[1].split(".")[0]
+            if h == "self" and "." in tree[1]:
+                h = tree[1].split(".")[1]
+            if h not in out:
+                out.append(h)
+        else:
+            for x in tree[1:]:
+                if isinstance(x, list):
+                    _lc_rule_heads(x, out)
+    return out
+
+
+def _lc_rule_val(v):
+    """An object compares by its name — the grids see names too."""
+    if v is not None and hasattr(v, "_v"):
+        return _lc_name_of(v) or id(v)
+    return v
+
+
+def _lc_rule_eval(tree, obj):
+    """True, False — or None when a side is not known yet (nothing picked): a
+    rule with an empty side holds, it waits for both sides."""
+    k = tree[0]
+    if k == "lit":
+        return tree[1]
+    if k == "list":
+        return [_lc_rule_eval(x, obj) for x in tree[1]]
+    if k == "path":
+        cur = obj
+        for seg in tree[1].split("."):
+            if seg == "self" and cur is obj:
+                continue
+            if cur is None:
+                return None
+            try:
+                cur = getattr(cur, seg)
+            except Exception:
+                return None
+        return _lc_rule_val(cur)
+    if k == "not":
+        v = _lc_rule_eval(tree[1], obj)
+        return None if v is None else not v
+    if k in ("and", "or"):
+        a, b = _lc_rule_eval(tree[1], obj), _lc_rule_eval(tree[2], obj)
+        a = True if a is None else bool(a)
+        b = True if b is None else bool(b)
+        return (a and b) if k == "and" else (a or b)
+    op, l, r = tree[1], _lc_rule_eval(tree[2], obj), _lc_rule_eval(tree[3], obj)
+    if l is None or r is None:
+        return None
+    try:
+        if op == "==":
+            return l == r
+        if op == "!=":
+            return l != r
+        if op == "<":
+            return l < r
+        if op == "<=":
+            return l <= r
+        if op == ">":
+            return l > r
+        if op == ">=":
+            return l >= r
+        if op == "in":
+            return l in r
+        if op == "not in":
+            return l not in r
+    except Exception:
+        return None
+    return None
+
+
+class Rule:
+    """📏 A rule between fields, written as a path — found in the class like an
+    Attr or a State (Michel, 2026-12-06: "rules = Rule('...') so that it can be
+    detected/scanned"):
+
+        class Touch(Object, source="touches"):
+            contact = Attr("Contact")
+            pitch = Attr("Pitch")
+            one_company = Rule("contact.company == pitch.company",
+                               "a touch's contact and pitch belong to one company")
+
+    Paths follow links (pitch.company.segment); == != < <= > >= in, and or
+    not; literals; no calls. Checked on every edit of an attribute it starts
+    from — a grid, a card, code — the sentence is the refusal. A side not
+    picked yet holds. The grids' pick lists offer only what keeps it true.
+    obj.one_company reads True or False. @invariant stays for what no path
+    can say."""
+
+    def __init__(self, expr, said=""):
+        self.expr = str(expr).strip()
+        self.said = str(said or "").strip()
+        self.tree = _lc_rule_parse(self.expr)
+        self.heads = _lc_rule_heads(self.tree)
+        self.n = None
+
+    def holds(self, obj):
+        return _lc_rule_eval(self.tree, obj) is not False
+
+    def _spec(self):
+        return {"n": self.n, "expr": self.expr, "said": self.said or self.expr,
+                "tree": self.tree, "heads": list(self.heads)}
+
+
+def _lc_rule_prop(r):
+    return property(lambda self: r.holds(self))
 
 
 def _prop(attr, typ, default, settable):
@@ -679,7 +925,20 @@ def _lc_field_prop(f):
         # (@transition methods bracket themselves) plain assignment works.
         if f.ro and not getattr(self, "_lc_active", 0):
             raise AttributeError(f.n + " is read-only — only a behaviour can change it")
-        self._v[f.n] = f._coerce(val)
+        nv = f._coerce(val)
+        rls = getattr(type(self), "_lc_rules", None)
+        if rls:
+            had, was = f.n in self._v, self._v.get(f.n)
+            self._v[f.n] = nv
+            for rn in rls:
+                r = rls[rn]
+                if f.n in r.heads and not r.holds(self):
+                    if had:
+                        self._v[f.n] = was
+                    else:
+                        self._v.pop(f.n, None)
+                    raise RuleError(r.said or (rn + ": " + r.expr))
+        self._v[f.n] = nv
         _lc_push_obj(self)
     return property(fget, fset)
 
@@ -833,6 +1092,21 @@ def _lc_harvest(cls):
             continue
     cls._lc_invs = invs
     cls._lc_guards = guards
+    # THE CLASS'S RULES (Rule objects), found as fields are — by their type's
+    # name, whichever load of the engine made them; inherited ones come along
+    rls = dict(getattr(cls, "_lc_rules", {}) or {})
+    for n in dir(cls):
+        if n.startswith("_"):
+            continue
+        try:
+            v = getattr(cls, n)
+        except Exception:
+            continue
+        if type(v).__name__ == "Rule" and hasattr(v, "tree"):
+            v.n = n
+            rls[n] = v
+            setattr(cls, n, _lc_rule_prop(v))
+    cls._lc_rules = rls
     pub = {}
     if _root is not None and cls is not _root:
         pub = dict(getattr(cls, "_lc_pub", {}) or {})
@@ -1410,6 +1684,25 @@ class Object:
                             " — ".join([x for x in [n + ": " + (t or "any") + ", computed", doc(n)] if x]))
         except Exception:
             pass
+        # 📏 THE RULES' FLOOR (Michel, 2026-12-06: "for the rule, make a separate
+        # layer (vs attr and methods) with name only and make the details
+        # visible just on hover, to avoid too much noise"): its own Rule
+        # objects and @invariant methods, a name each; the path and the
+        # sentence in the row's tooltip
+        rl = ""
+        base0 = cls.__bases__[0] if cls.__bases__ else None
+        inh_r = getattr(base0, "_lc_rules", None) or {}
+        own_r = getattr(cls, "_lc_rules", None) or {}
+        for n in sorted(own_r):
+            if n not in inh_r:
+                r = own_r[n]
+                rl += row(ICON["rule"] + " " + n.replace("_", " "),
+                          " — ".join([x for x in [n + ": " + r.expr, r.said] if x]))
+        inh_i = getattr(base0, "_lc_invs", None) or {}
+        own_i = getattr(cls, "_lc_invs", None) or {}
+        for n in sorted(own_i):
+            if n not in inh_i:
+                rl += row(ICON["rule"] + " " + n.replace("_", " "), n + "(), always — " + str(own_i[n]))
         meth = ""
         for e in sp["events"]:
             meth += row(ICON["event"] + " " + str(e).replace("_", " "), e)
@@ -1426,6 +1719,8 @@ class Object:
         comps = [_dot_esc(title)]                   # only non-empty compartments
         if rows:
             comps.append(rows)
+        if rl:
+            comps.append(rl)
         if meth:
             comps.append(meth)
         return "  " + cn + ' [tooltip="' + ttip.replace('"', "'") + '", label="{' + "|".join(comps) + '}"]'
@@ -2613,6 +2908,9 @@ def _lc_model_spec_push(cls, subs=True):
             "torder": [n for n in sorted(tmeta, key=lambda k: tmeta[k][3])],
             # the class's declared rules, in words (rules(), the diagram, a prover)
             "invariants": dict(getattr(cls, "_lc_invs", None) or {}),
+            # its Rule objects, the tree included: a grid's pick list keeps the
+            # choices that hold it (dataset.md, lcRuleOk)
+            "rules": [getattr(cls, "_lc_rules")[k]._spec() for k in sorted(getattr(cls, "_lc_rules", None) or {})],
             "read": getattr(cls, "_lc_read", "all"), "write": getattr(cls, "_lc_write", "all"),
             "was": getattr(cls, "was", None) if isinstance(getattr(cls, "was", None), str) else None,
             "subs": [k.__name__ for k in kids], "order": [f.n for f in cls._lc_fields] + [n for n in props if n not in fmap0]}
@@ -3738,6 +4036,11 @@ def rules(*classes):
         for n in sorted(invs):
             if n not in inherited:
                 out.append(cn + ", always: " + invs[n])
+        rls = getattr(cls, "_lc_rules", None) or {}
+        inh = getattr(base, "_lc_rules", None) or {}
+        for n in sorted(rls):
+            if n not in inh:
+                out.append(cn + "." + n + ": " + rls[n].expr + ((" — " + rls[n].said) if rls[n].said else ""))
     return out
 
 
@@ -3997,6 +4300,8 @@ def _disp(name):
 
 def _attr_icon(a):
     t = a.get("t", "ref")
+    if a.get("enum") and t != "fsm" and not a.get("state"):
+        return ICON["enum"]
     # a custom type shows the referenced class's own icon (🐟 for a Fish ref)
     ico = ICON.get(t) or _MODEL.get(t, {}).get("icon") or "📦"
     if a.get("list"):
@@ -4010,11 +4315,11 @@ _LC_DOT_TIPS = {}   # class → [[row text, tooltip], …] for the drawn diagram
 def _dot_legend():
     # Reproduces the original ModuleDecorator legend verbatim (record label).
     types_ = ("🔤 str or 🔡 long str\\l🔢 int or float\\l🔘 bool\\l🕗 datetime\\l"
-              "🔒 password\\l🔤 ⦙ list of 🔤\\l◻️ Object from kore\\l📦 any\\l"
+              "🔒 password\\l🔽 enum, one of a list\\l🔤 ⦙ list of 🔤\\l◻️ Object from kore\\l📦 any\\l"
               "🐟 custom type Fish\\l /  derived\\l _  private\\l"
               " =  default value\\l *  required\\l⤴️ reflexive reference\\l"
               "↩️ ⦙ reflexive collection\\l ♢ composite or owned\\l")
-    behav = ("⚡️ event or code\\l ▸ method\\l ▹ conditionnal method\\l"
+    behav = ("📏 rule between fields\\l⚡️ event or code\\l ▸ method\\l ▹ conditionnal method\\l"
              " ▹ with transition ▹\\l")
     state = "🎛️ state machine\\l➡️ initial state\\l"
     inher = " ➭  inherits from\\l"

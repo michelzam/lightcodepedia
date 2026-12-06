@@ -577,6 +577,31 @@ Feature: Component gallery behaviors
     When on the grid "midwest_grid" I filter "state" with "=IL"
     Then the grid "midwest_grid" shows 1 rows
 
+  Scenario: ☷ a class grid shows its card on demand, under itself, following the picked row
+    Michel, 2026-12-06: "I would start with a simple card (master/detail) under the grid" → "go card".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the grid "tickets_bare" wears ☷ and the grid "tickets_grid" does not
+    When I tap ☷ on the grid "tickets_bare"
+    And I pick the row "Invoice copy" in the grid "tickets_bare"
+    Then the card under "tickets_bare" shows "Invoice copy"
+    When I tap ☷ on the grid "tickets_bare"
+    Then no card stands under "tickets_bare"
+
+  Scenario: 📏 a Rule between fields narrows the pick list, refuses a breaking edit and has its floor on the diagram
+    Michel, 2026-12-06: "rules = Rule('...') so that it can be detected/scanned" → "go rule";
+    "for the rule, make a separate layer (vs attr and methods) with name only and make the details visible just on hover".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the class "Meeting" publishes the rule "at_the_firm" over "contact, firm"
+    When I open the "contact" pick of the meeting "Follow-up" in "meetings_grid"
+    Then the pick offers "Ana, Ben" and not "Cleo"
+    When the meeting "Kickoff" is given the contact "Cleo"
+    Then the meeting "Kickoff" keeps the contact "Ana"
+    And the page refuses it with "⛔ a meeting's contact works at the meeting's firm"
+    And the diagram of "Meeting" draws "📏 at the firm" with "contact.firm == firm" on hover
+    And the diagram of "Meeting" draws its enum legend "🔽"
+
   Scenario: An enum dressed like a state — the grid shows the emoji, the list keeps the value, a number stays a number
     Michel, 2026-12-06, "go enums": "let's use the enums a bit like states, with the format
     label:color:emoji, where only the label is stored … there is also a type: can be other than str".

@@ -438,6 +438,81 @@ class Ticket(Object, source="tickets"):
 [the ticket](#)
 {: .form master="tickets_grid" #ticket_card }
 
+## ☷ A card on demand
+
+A grid on a class, with an id, wears **☷** in its corner: a tap shows the
+card of the picked row under the grid, a second tap hides it. Nothing to
+write — it is the same card a page declares with `master=`. A grid that a
+written card already follows does not need one, so it shows no ☷.
+
+[the tickets, bare](#)
+{: .datagrid source="Ticket" #tickets_bare }
+
+## 📏 A rule between fields
+
+A class says how its links agree with a **`Rule`**: a path along the links,
+compared, in one line, with the sentence a person reads. It is found in the
+class as an `Attr` or a `State` is, under the name you give it.
+
+```yaml
+- { id: acme, name: Acme }
+- { id: bolt, name: Bolt }
+```
+{: .dataset #firms }
+
+```yaml
+- { id: ana, name: Ana, firm: acme }
+- { id: ben, name: Ben, firm: acme }
+- { id: cleo, name: Cleo, firm: bolt }
+```
+{: .dataset #people }
+
+```yaml
+- { subject: Kickoff, firm: acme, contact: ana }
+- { subject: Demo, firm: bolt, contact: cleo }
+- { subject: Follow-up, firm: acme }
+```
+{: .dataset #meetings }
+
+```python
+class Firm(Object, source="firms"):
+    name = Attr(str)
+    id = Attr(str)
+
+
+class Person(Object, source="people"):
+    name = Attr(str)
+    id = Attr(str)
+    firm = Attr("Firm")
+
+
+class Meeting(Object, source="meetings"):
+    subject = Attr(str)
+    firm = Attr("Firm")
+    contact = Attr("Person")
+    at_the_firm = Rule("contact.firm == firm", "a meeting's contact works at the meeting's firm")
+```
+{: .model }
+
+[the meetings](#)
+{: .datagrid source="Meeting" #meetings_grid }
+
+- **The pick list keeps the rule**: *Follow-up* is with Acme, so its
+  contact offers Ana and Ben, never Cleo.
+- **An edit that breaks it is refused**, from the grid, a card or code,
+  with the sentence as the reason; the value stays as it was.
+- **A side not picked yet holds**: a meeting with no contact keeps the rule.
+- `meeting.at_the_firm` reads `True` or `False`; `rules(Meeting)` lists it.
+- **The paths**: `contact.firm.name`, `self.x`; `==` `!=` `<` `<=` `>` `>=`
+  `in` `not in`, `and` `or` `not`, numbers, text, `None`, lists. No calls: a
+  rule reads, it runs nothing. `@invariant` stays for what no path says.
+- **On the class diagram** the rules have their own floor, between the
+  attributes and the methods: 📏 and the name; the path and the sentence on
+  hover. An enum wears 🔽.
+
+[Meeting](#)
+{: .diagram scope="Meeting" }
+
 ## 🧥 A class as source — the list, dressed
 
 A class **is** a dataset: its name is a dataset id. Say `source="<dataset>"`

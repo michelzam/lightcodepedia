@@ -1363,3 +1363,106 @@ def step_enum_pick(context, label, gid):
 def step_enum_kept(context, value):
     got = context.page.evaluate("() => (window.lcDatasets.tickets || [])[0].channel")
     assert got == value, got
+
+
+# ── ☷ the card on demand (2026-12-06) ──
+@then('the grid "{gid}" wears ☷ and the grid "{other}" does not')
+def step_card_btn(context, gid, other):
+    context.page.wait_for_selector("[data-lc-id='%s'] .lc-dg-cardbtn" % gid, timeout=20_000)
+    n = context.page.locator("[data-lc-id='%s'] .lc-dg-cardbtn" % other).count()
+    assert n == 0, "the grid %s already has a written card, yet wears ☷" % other
+
+
+@when('I tap ☷ on the grid "{gid}"')
+def step_card_tap(context, gid):
+    context.page.locator("[data-lc-id='%s'] .lc-dg-cardbtn" % gid).click()
+    context.page.wait_for_timeout(600)
+
+
+@when('I pick the row "{text}" in the grid "{gid}"')
+def step_card_pick(context, text, gid):
+    context.page.locator("[data-lc-id='%s'] tbody tr" % gid).filter(has_text=text).first.locator("td").nth(1).click()
+    context.page.wait_for_timeout(800)
+
+
+@then('the card under "{gid}" shows "{text}"')
+def step_card_shows(context, gid, text):
+    sel = ".lc-dg-ondemand[data-for='%s'] .lc-form" % gid
+    context.page.wait_for_selector(sel, timeout=10_000)
+    context.page.wait_for_function("""([s, t]) => { const c = document.querySelector(s); if (!c) return false;
+      const vals = [...c.querySelectorAll('input, textarea, select')].map(i => i.value);
+      return (c.textContent || '').includes(t) || vals.includes(t); }""", arg=[sel, text], timeout=10_000)
+
+
+@then('no card stands under "{gid}"')
+def step_card_gone(context, gid):
+    n = context.page.locator(".lc-dg-ondemand[data-for='%s']" % gid).count()
+    assert n == 0, "the card is still there"
+    on = context.page.locator("[data-lc-id='%s'] .lc-dg-cardbtn" % gid).get_attribute("aria-pressed")
+    assert on == "false", on
+
+
+# ── 📏 Rule (2026-12-06) ──
+def _obj_of(context, cls, key, val):
+    return context.page.evaluate("""([c, k, v]) => { const r = (window.lcDatasets[c] || []).filter(x => x[k] === v)[0]; return r ? r.obj : null; }""", [cls, key, val])
+
+
+@then('the class "{cls}" publishes the rule "{name}" over "{heads}"')
+def step_rule_spec(context, cls, name, heads):
+    context.page.wait_for_function("(c) => window.lcModels && window.lcModels[c] && window.lcModels[c].rules", arg=cls, timeout=30_000)
+    rules = context.page.evaluate("(c) => window.lcModels[c].rules", cls)
+    got = [r for r in rules if r["n"] == name]
+    assert got, "no rule %s: %r" % (name, rules)
+    assert sorted(got[0]["heads"]) == sorted(h.strip() for h in heads.split(",")), got[0]
+
+
+@when('I open the "{col}" pick of the meeting "{subject}" in "{gid}"')
+def step_rule_open(context, col, subject, gid):
+    context.page.wait_for_selector("[data-lc-id='%s'] tbody tr" % gid, timeout=20_000)
+    row = context.page.locator("[data-lc-id='%s'] tbody tr" % gid).filter(has_text=subject).first
+    row.locator("td.lc-dg-refcell[data-col='%s']" % col).click()
+    context.page.wait_for_timeout(500)
+
+
+@then('the pick offers "{yes}" and not "{no}"')
+def step_rule_offers(context, yes, no):
+    txt = context.page.evaluate("() => [...document.querySelectorAll('.lc-dg-refmenu')].map(m => m.innerText).join('\\n')")
+    for w in [x.strip() for x in yes.split(",")]:
+        assert w.lower() in txt.lower(), "%s not offered: %r" % (w, txt)
+    for w in [x.strip() for x in no.split(",")]:
+        assert w.lower() not in txt.lower(), "%s offered: %r" % (w, txt)
+    context.page.keyboard.press("Escape")
+    context.page.mouse.click(5, 5)
+
+
+@when('the meeting "{subject}" is given the contact "{name}"')
+def step_rule_set(context, subject, name):
+    o = _obj_of(context, "Meeting", "subject", subject)
+    c = _obj_of(context, "Person", "name", name)
+    context.page.evaluate("""([o, c]) => window.lcModelOp('Meeting', {t: 'set', obj: o, col: 'contact', val: c},
+      "_lc_set('Meeting'," + JSON.stringify(o) + ",'contact'," + JSON.stringify(c) + ")")""", [o, c])
+    context.page.wait_for_timeout(1500)
+
+
+@then('the meeting "{subject}" keeps the contact "{name}"')
+def step_rule_kept(context, subject, name):
+    want = _obj_of(context, "Person", "name", name)
+    got = context.page.evaluate("(s) => window.lcDatasets.Meeting.filter(r => r.subject === s)[0].contact", subject)
+    assert got == want, "contact %r, not %r" % (got, want)
+
+
+@then('the diagram of "{cls}" draws "{row}" with "{tip}" on hover')
+def step_rule_diagram(context, cls, row, tip):
+    context.page.wait_for_function("""([r, t]) => [...document.querySelectorAll('svg text')].some(x => (x.textContent || '').indexOf(r) === 0
+      && x.querySelector('title') && x.querySelector('title').textContent.indexOf(t) >= 0)""", arg=[row, tip], timeout=30_000)
+
+
+@then('the diagram of "{cls}" draws its enum legend "{icon}"')
+def step_rule_legend(context, cls, icon):
+    ok = context.page.evaluate("(i) => [...document.querySelectorAll('svg text')].some(x => (x.textContent || '').indexOf(i + ' enum') === 0)", icon)
+    assert ok, "no %s enum line in the legend" % icon
+
+
+@then('the page refuses it with "{text}"')
+def step_rule_said(context, text):
+    context.page.wait_for_function("(t) => document.body.innerText.indexOf(t) >= 0", arg=text, timeout=10_000)

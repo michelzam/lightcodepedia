@@ -119,6 +119,11 @@ Auto-included by docs/_layouts/default.html.
 .lc-datagrid:hover .lc-dg-cbtn.lc-dg-findbtn, .lc-dg-cbtn.lc-dg-findbtn:focus-visible, .lc-dg-cbtn.lc-dg-find-on { opacity: 1; }
 .lc-dg-cbtn.lc-dg-find-on { border-color: #0066cc; color: #0066cc; background: #eff6ff; }
 .lc-dg-cbtn.lc-dg-findbtn b { font-size: .8em; margin-left: .2em; }
+.lc-dg-cbtn.lc-dg-cardbtn { opacity: .35; }
+.lc-datagrid:hover .lc-dg-cbtn.lc-dg-cardbtn, .lc-dg-cbtn.lc-dg-cardbtn:focus-visible, .lc-dg-cbtn.lc-dg-card-on { opacity: 1; }
+.lc-dg-cbtn.lc-dg-card-on { border-color: #0066cc; color: #0066cc; background: #eff6ff; }
+@media (hover: none) { .lc-dg-cbtn.lc-dg-cardbtn { opacity: .6; } }
+.lc-dg-pair > .lc-dg-ondemand { margin-top: .5em; }
 @media (hover: none) { .lc-dg-cbtn.lc-dg-findbtn { opacity: .6; } }
 .lc-dg-frow th { padding: 2px 4px; background: #f8fafc; }
 .lc-dg-finput { width: 100%; min-width: 3em; box-sizing: border-box; font: inherit; font-size: .85em; font-weight: normal; padding: .15em .35em; border: 1px solid #cbd5e1; border-radius: 5px; }
@@ -289,6 +294,62 @@ Auto-included by docs/_layouts/default.html.
   /* A DRESSED STATE (Michel, 2026-11-01): State("sold:green:🏷️") — the chip
      wears the icon and a tint of the colour; the stored value stays "sold" */
   /* A DRESSED ENUM (Michel, 2026-12-06, "go enums"): the field's own dress, as a state's */
+  /* 📏 A RULE'S PICK (Michel, 2026-12-06, "go rule"): Rule("contact.company ==
+     pitch.company") on a class — the class's spec carries the rule's tree; a
+     reference's pick list keeps a choice when the rule still holds with it
+     picked. Paths walk the page's lists by their links; a side not known yet
+     holds, as in Python (steps_runtime.md, _lc_rule_eval). */
+  var lcRulePath = function (model, row, p) {
+    var segs = String(p).split("."), m = model, cur = row;
+    if (segs[0] === "self") segs.shift();
+    for (var i = 0; i < segs.length; i++) {
+      if (cur == null) return null;
+      var f = m && m.fields ? m.fields[segs[i]] : null, v = cur[segs[i]];
+      if (v == null || (f && f.ref && v === "")) return null;
+      if (i === segs.length - 1) return v;
+      if (!f || !f.ref || f.part) return null;
+      var rows = (window.lcDatasets || {})[f.ref] || [];
+      cur = null;
+      for (var j = 0; j < rows.length; j++) if (rows[j] && String(rows[j].obj) === String(v)) { cur = rows[j]; break; }
+      m = (cur && cur._kind && (window.lcModels || {})[cur._kind]) || (window.lcModels || {})[f.ref];
+    }
+    return null;
+  };
+  var lcRuleEval = function (t, model, row) {
+    var k = t[0];
+    if (k === "lit") return t[1];
+    if (k === "list") return t[1].map(function (x) { return lcRuleEval(x, model, row); });
+    if (k === "path") return lcRulePath(model, row, t[1]);
+    if (k === "not") { var nv = lcRuleEval(t[1], model, row); return nv == null ? null : !nv; }
+    if (k === "and" || k === "or") {
+      var a = lcRuleEval(t[1], model, row), b = lcRuleEval(t[2], model, row);
+      a = a == null ? true : !!a; b = b == null ? true : !!b;
+      return k === "and" ? a && b : a || b;
+    }
+    var op = t[1], l = lcRuleEval(t[2], model, row), r = lcRuleEval(t[3], model, row);
+    if (l == null || r == null) return null;
+    var same = function (x, y) { return x === y || String(x) === String(y); };
+    if (op === "==") return same(l, r);
+    if (op === "!=") return !same(l, r);
+    if (op === "in" || op === "not in") {
+      var has = Array.isArray(r) ? r.some(function (x) { return same(x, l); }) : String(r).indexOf(String(l)) >= 0;
+      return op === "in" ? has : !has;
+    }
+    if (op === "<") return l < r;
+    if (op === "<=") return l <= r;
+    if (op === ">") return l > r;
+    if (op === ">=") return l >= r;
+    return null;
+  };
+  window.lcRuleOk = function (model, row, col, v) {
+    var rules = (model && model.rules) || [];
+    if (!rules.length || !row) return true;
+    var r2 = Object.assign({}, row);
+    r2[col] = v;
+    for (var i = 0; i < rules.length; i++)
+      if ((rules[i].heads || []).indexOf(col) >= 0 && lcRuleEval(rules[i].tree, model, r2) === false) return false;
+    return true;
+  };
   window.lcEnumLook = function (f, v) {
     var d = (f && f.dress && f.dress[String(v)]) || null, out = { icon: "", style: "", label: String(v == null ? "" : v) };
     if (!d) return out;
@@ -2057,7 +2118,21 @@ Auto-included by docs/_layouts/default.html.
       if (fm) filterKeys = { local: fm[1], master: fm[2] };
     }
     if (filterKeys && window.lcMasterDetail) {
+      /* THE PICK KEPT UNDER ITS MASTER (Michel, 2026-12-06, the CRM's waterfall: "if we
+         select another Segment … a new waterfall with the first options open all
+         along?"): this grid remembers the row picked under each master row; back on
+         that master, the same row is lit again — the first one only when nothing was
+         picked there, or the pick is gone */
+      var pickUnder = {}, masterKey = null;
       window.lcMasterDetail.subscribe(masterId, function (row) {
+        var mk = row && row[filterKeys.master] != null ? String(row[filterKeys.master]) : "";
+        if (mk !== masterKey) {
+          if (masterKey !== null && selKey) pickUnder[masterKey] = [selKey, selSig];
+          var back = pickUnder[mk];
+          selKey = back ? back[0] : null;
+          selSig = back ? back[1] : null;
+          masterKey = mk;
+        }
         masterRow = row;
         /* the master moved: this grid's own detail (a bound form) must not
            keep showing a row that just got filtered away */
@@ -2432,6 +2507,16 @@ Auto-included by docs/_layouts/default.html.
         + (!dbR && roRemote ? "<button class='lc-dg-cbtn lc-dg-refresh lc-dg-roreload' type='button' title='read it again — the list lives elsewhere' aria-label='read the list again'>↻</button>" : "")
         + (filePath ? "<button class='lc-dg-cbtn lc-dg-filesave" + (fileDirty ? " lc-dg-pending" : "") + "' type='button' title='" + esc((fileDirty ? "changes not saved yet — " : "") + "keep these rows (" + filePath + ")") + "' aria-label='💾 save'>💾</button>" : "")
         + (model ? "<button class='lc-dg-cbtn lc-dg-new' type='button' title='a new " + esc(bindId) + "' aria-label='a new " + esc(bindId) + "'>＋</button>" : "");
+      /* ☷ THE CARD ON DEMAND (Michel, 2026-12-06: "I would start with a simple card
+         (master/detail) under the grid"): a class grid with an id shows or hides,
+         under itself, the card that follows its picked row — the page's own card
+         (form.md, master=), nothing written in the page. A grid a card already
+         follows needs none. */
+      var cardOn = !!(lcId && document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']"));
+      var cardWritten = lcId && !cardOn && document.querySelector(".lc-form[data-bound='" + lcId + "']:not(.lc-dg-ondemand-card)");
+      if (model && lcId && !cardWritten)
+        corner = "<button class='lc-dg-cbtn lc-dg-cardbtn" + (cardOn ? " lc-dg-card-on" : "") + "' type='button' aria-pressed='" + cardOn + "'"
+          + " title='" + (cardOn ? "hide the card" : "the picked row's card, under the grid") + "' aria-label='" + (cardOn ? "hide the card" : "show the card") + "'>☷</button>" + corner;
       /* 🔎 where it helps: a list longer than ten rows (or a filter already on) */
       if (fOn || data.length > 10) corner = "<button class='lc-dg-cbtn lc-dg-findbtn" + (fOn ? " lc-dg-find-on" : "") + "' type='button' aria-pressed='" + fOn + "'"
         + " title='" + (fOn ? esc(fShown + " of " + data.length + " rows — tap to clear the filter") : "filter the rows") + "'"
@@ -2614,6 +2699,9 @@ Auto-included by docs/_layouts/default.html.
             el.querySelectorAll("tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
             tr.classList.add("lc-dg-selected");
             selKey = key;
+            /* only the choices that keep the class's rules (📏 Rule) — and the one held now */
+            var rm = (row._kind && (window.lcModels || {})[row._kind]) || model;
+            if (!fp) rr = rr.filter(function (r) { return String(r.obj) === String(row[col]) || window.lcRuleOk(rm, row, col, String(r.obj)); });
             window.lcPickMenu(cell, rr.map(function (r) { return { v: String(r.obj), label: nameOf(r), cur: String(r.obj) === String(row[col]) }; }),
               function (v) {
                 window.lcModelOp(bindId, { t: "set", obj: String(row.obj), col: col, val: v },
@@ -3025,6 +3113,40 @@ Auto-included by docs/_layouts/default.html.
           g.addEventListener("pointerup", up);
           g.addEventListener("pointercancel", up);
         });
+      });
+      var cb = el.querySelector(".lc-dg-cardbtn");
+      if (cb) cb.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var held = document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']");
+        if (held) {
+          /* off: the card goes, the grid stands where the pair stood */
+          var pair = held.parentNode;
+          held.remove();
+          if (pair && pair.classList.contains("lc-dg-pair") && pair.parentNode) { pair.parentNode.insertBefore(el, pair); pair.remove(); }
+        } else {
+          /* on: the grid and its card become one block, so a layout row or
+             stack the grid sits in still counts one member */
+          var pair2 = document.createElement("div");
+          pair2.className = "lc-dg-pair";
+          el.parentNode.insertBefore(pair2, el);
+          pair2.appendChild(el);
+          var hold = document.createElement("div");
+          hold.className = "lc-dg-ondemand";
+          hold.setAttribute("data-for", lcId);
+          var p = document.createElement("p");
+          p.className = "form";
+          p.setAttribute("master", lcId);
+          var a = document.createElement("a");
+          a.href = "#";
+          a.textContent = bindId;
+          p.appendChild(a);
+          hold.appendChild(p);
+          pair2.appendChild(hold);
+          if (window.lcScanElement) window.lcScanElement(hold);
+          var made = hold.querySelector(".lc-form");
+          if (made) made.classList.add("lc-dg-ondemand-card");
+        }
+        render(window.lcDatasets[bindId] || data);
       });
       var fb = el.querySelector(".lc-dg-findbtn");
       if (fb) fb.addEventListener("click", function (e) {

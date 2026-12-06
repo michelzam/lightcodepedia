@@ -951,6 +951,7 @@ Auto-included by docs/_layouts/default.html.
           var notMine = window.lcNotMine && window.lcNotMine(model, row), saved = row.id != null && row.id !== "";
           var offV = row._off || {};   /* the verbs whose guard fails for this reader */
           row = copy;
+          var rawRow = Object.assign({}, row);   /* the links as ids, before the names replace them (📏 rules read ids) */
           Object.keys(model.fields).forEach(function (k) {
             var f = model.fields[k];
             /* another's row: every field read-only, the verbs stay (lcNotMine) */
@@ -973,6 +974,8 @@ Auto-included by docs/_layouts/default.html.
                  of that kind, by their titles, kept by their ids (Michel,
                  2026-11-16: the backlog's feature picks a proof) */
               var rr = f.part ? window.lcPartRefs(f.ref) : (window.lcDatasets || {})[f.ref] || [];
+              /* 📏 only the choices that keep the class's rules, and the one held now */
+              if (!f.part && window.lcRuleOk) { var rrow = rawRow; rr = rr.filter(function (r) { return String(r.obj) === String(rrow[k]) || window.lcRuleOk(model, rrow, k, String(r.obj)); }); }
               var lab = f.part ? "title" : (window.lcRefLabel ? window.lcRefLabel(f.ref) : "obj");
               var nm = function (r) { return String(r[lab] != null && r[lab] !== "" ? r[lab] : r.obj); };
               refs[k] = {};
