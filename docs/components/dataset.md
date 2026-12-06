@@ -305,6 +305,39 @@ runs there (see Databricks above; the proxy root comes from `databases.yml`,
 `/dbx` by default). A lone dataset may also name its table itself:
 `[walks](supabase://shelter/walk)` `{: .dataset #walks unlisted="…" }`.
 
+## 📬 A mailbox as a list — Gmail, read only
+
+`gmail://me` is a list like any other: the reader's own Gmail, **read only**,
+in their browser. A **🔑 Connect Gmail** button asks Google for read-only
+access; the token stays in that tab (about an hour), and the messages'
+heads arrive as rows — `id`, `thread`, `at`, `sender`, `to`, `subject`,
+`snippet`, `direction` (sent or received). Nothing of a mail is ever saved:
+a class over the rows decides what becomes a trace (the lab's CRM turns a
+pitch's sent mail and its replies into touches, keeping a date, a sender, a
+subject and the message's id).
+
+```markdown
+[my mailbox](gmail://me?q=newer_than:30d&max=100)
+{: .dataset #mailbox }
+```
+
+```python
+class Message(Object, source="mailbox"):
+    id = Attr(str)
+    thread = Attr(str)
+    at = Attr(str)
+    sender = Attr(str)          # "from" is a Python word, hence sender
+    to = Attr(str)
+    subject = Attr(str)
+    snippet = Attr(str)
+    direction = Attr(str, enum=["sent", "received"])
+```
+
+`q=` is Gmail's own search (`from:`, `label:`, `newer_than:`…), `max=` caps
+the messages read (500 at most). The sign-in needs the site's Google client
+(`_data/gmail_door.yml`, the lab only for now) or the page's own
+(`window.lcGmailClient`); without one the button says so.
+
 ## Clickable rows
 
 Add a `url` field to any row — the column is **hidden** and the whole row becomes a clickable link (opens in a new tab).

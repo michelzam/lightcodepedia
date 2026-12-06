@@ -1098,6 +1098,12 @@ body.lc-xray-deco .lc-noted::after { content: "👁️‍🗨️"; position: abs
          fallback lcSourceTarget already uses: the page's own render root. */
       if (!runRoot) runRoot = document.querySelector(".lc-run[data-lc-src-path]");
       var srcPath = (!abs && runRoot && runRoot.dataset.lcSrcPath) || "";
+      /* A SHARED COPY SAVES TO ITS ORIGINAL (Michel, 2026-12-05, "go save": he reads
+         the CRM through its share on his phone) — the copy's front matter names it */
+      if (!abs && !srcPath) {
+        var so = document.querySelector('meta[name="lc-share-of"]');
+        if (so) srcPath = so.getAttribute("content") || "";
+      }
       var dir = srcPath.indexOf("/") >= 0 ? srcPath.replace(/\/[^\/]*$/, "") : "";
       var out = [];
       ((abs ? path : (dir ? dir + "/" + path : path)).split("/")).forEach(function (p) {
@@ -1115,7 +1121,10 @@ body.lc-xray-deco .lc-noted::after { content: "👁️‍🗨️"; position: abs
          travels, never publishes, never reaches a vault. A learner's
          pairing names a class or a bench, never lc:author, so their files
          stay exactly where they were. */
-      if (this.sandboxed() && out[0] !== SANDBOX) out.unshift(SANDBOX);
+      /* …except the lab's private HQ pages (hq/): no learner ever reads them, the
+         author's save IS the file (Michel, 2026-12-05, "go save": a pick made on the
+         CRM's card was lost with the tab — Holberton's Include, 2026-12-02) */
+      if (this.sandboxed() && out[0] !== SANDBOX && out[0] !== "hq") out.unshift(SANDBOX);
       return out.join("/");
     },
     sandboxed: function () {

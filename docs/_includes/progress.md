@@ -4,6 +4,7 @@ Progress — the learner's own record of how far they got, in their bench.
   /__progress.txt   at the bench root, one line per page:
 
     # lc-progress v1
+    # visit v_7Qx2mK9aPz      (the visit id: random, made once — see THE VISIT ID)
     gh:org/repo/courses/c/mod/page  3/4  2/2  2026-08-11T18:04Z
     crc 4f2a91c8
 
@@ -116,6 +117,40 @@ Auto-included by docs/_layouts/default.html.
     return ((crc ^ 0xFFFFFFFF) >>> 0).toString(16).padStart(8, "0");
   }
 
+  /* THE VISIT ID (Michel, 2026-12-06: "a generic id that can lead us to the
+     bench, while remaining anonymous for others" → "go visit id"). One line
+     of the record, `# visit v_…`: ten random characters, made once, never
+     derived from the login (a scramble of ~30 logins is undone by trying
+     them all). It rides the visits a learner's page sends; only someone who
+     reads the bench — the learner, the teacher — can tie it to a name. The
+     record's own id wins: a second device adopts it on its next read. */
+  var VID = "lc_visit_id";
+  function vidMap() { try { return JSON.parse(localStorage.getItem(VID) || "{}"); } catch (e) { return {}; } }
+  function keepVid(bench, id) {
+    var m = vidMap(); if (m[bench] === id) return;
+    m[bench] = id; try { localStorage.setItem(VID, JSON.stringify(m)); } catch (e) {}
+  }
+  function vidFor(bench) {
+    var id = vidMap()[bench];
+    if (id) return id;
+    var A = "ABCDEFGHIJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", b = new Uint8Array(10);
+    try { crypto.getRandomValues(b); } catch (e) { for (var i = 0; i < 10; i++) b[i] = Math.floor(Math.random() * 256); }
+    id = "v_" + Array.prototype.map.call(b, function (x) { return A.charAt(x % A.length); }).join("");
+    keepVid(bench, id);
+    return id;
+  }
+  /* the id of the bench this page writes to, or "" (no bench: an anonymous visit) */
+  window.lcVisitId = function () { var t = benchTarget(); return t ? vidFor(t.repo) : ""; };
+  /* A SECOND DEVICE ASKS THE RECORD FIRST: until the bench's record is read, a
+     new id would be this browser's own — the visits wait for "lc-visit-id" */
+  var vidSettled = false;
+  window.lcVisitIdPending = function () { var t = benchTarget(); return !!t && !vidSettled && !vidMap()[t.repo]; };
+  function settleVid() {
+    if (vidSettled) return;
+    vidSettled = true;
+    document.dispatchEvent(new CustomEvent("lc-visit-id"));
+  }
+
   function rows() {
     var out = {};
     var scores = {}, feats = {};
@@ -153,8 +188,9 @@ Auto-included by docs/_layouts/default.html.
     return out;
   }
 
-  function serialise(map, bench) {
+  function serialise(map, bench, vid) {
     var lines = [HEAD];
+    if (vid) lines.push("# visit " + vid);
     Object.keys(map).sort().forEach(function (k) {
       var r = map[k];
       if (r.kind === "f") { lines.push([k, "f", r.tags || "", r.status || "", r.first_red || "", r.first_green || "", (r.red_runs || 0) + "/" + (r.green_runs || 0)].join("\t")); return; }
@@ -171,11 +207,13 @@ Auto-included by docs/_layouts/default.html.
   /* returns { map, intact } — intact=false means the file was edited by
      something that did not recompute the crc */
   function parse(text) {
-    var map = {}, body = [], crcSaid = null;
+    var map = {}, body = [], crcSaid = null, vid = "";
     String(text || "").split("\n").forEach(function (line) {
       if (!line) return;
       if (line.indexOf("crc ") === 0) { crcSaid = line.slice(4).trim(); return; }
       body.push(line);
+      var vm = /^# visit (v_[A-Za-z0-9]{10})\s*$/.exec(line);
+      if (vm) { vid = vm[1]; return; }
       if (line.charAt(0) === "#") return;
       var p = line.split("\t");
       if (p.length < 3) return;
@@ -189,7 +227,7 @@ Auto-included by docs/_layouts/default.html.
                     bench: (p[4] || "").trim(), red_runs: +u[0] || 0, green_runs: +u[1] || 0 };
     });
     var recomputed = crc32(body.join("\n") + "\n");
-    return { map: map, intact: !crcSaid || crcSaid === recomputed };
+    return { map: map, intact: !crcSaid || crcSaid === recomputed, vid: vid };
   }
 
   /* MAX WINS, ALWAYS. A phone that is one lesson behind must never undo a
@@ -283,7 +321,8 @@ Auto-included by docs/_layouts/default.html.
 
   function load() {
     var pre = (window.lcBench && window.lcBench.repair) ? window.lcBench.repair() : Promise.resolve(null);
-    return pre.then(function () { return loadNow(); }, function () { return loadNow(); });
+    return pre.then(function () { return loadNow(); }, function () { return loadNow(); })
+      .then(function (r) { settleVid(); return r; }, function (e) { settleVid(); throw e; });
   }
   function loadNow(force) {
     var t = benchTarget();
@@ -306,6 +345,7 @@ Auto-included by docs/_layouts/default.html.
       sha = f.sha;
       markRead();
       var got = parse(f.text), mine = {}, own = owners();
+      if (got.vid) keepVid(t.repo, got.vid);
       /* only this bench's rows come home; a row stamped with another bench
          (a merge from before v2) stays in the file for the scrub to see */
       Object.keys(got.map).forEach(function (k) {
@@ -343,9 +383,10 @@ Auto-included by docs/_layouts/default.html.
     /* re-read before writing: the other device may have moved since load,
        and merging what is there is the whole reason this needs no locking */
     return window.lcBench.peek(FILE, document.body).then(function (f) {
-      var base = f ? parse(f.text).map : {};
+      var got = f ? parse(f.text) : { map: {}, vid: "" };
       if (f) sha = f.sha;
-      var text = serialise(merge(base, mine), t.repo);
+      if (got.vid) keepVid(t.repo, got.vid);
+      var text = serialise(merge(got.map, mine), t.repo, got.vid || vidFor(t.repo));
       return window.lcBench.write(FILE, text, "📊 progress", sha, document.body)
         .then(function (s) { sha = s || sha; return true; });
     }).catch(function () { return false; });

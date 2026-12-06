@@ -122,6 +122,8 @@ Auto-included by docs/_layouts/default.html.
 @media (hover: none) { .lc-dg-cbtn.lc-dg-findbtn { opacity: .6; } }
 .lc-dg-frow th { padding: 2px 4px; background: #f8fafc; }
 .lc-dg-finput { width: 100%; min-width: 3em; box-sizing: border-box; font: inherit; font-size: .85em; font-weight: normal; padding: .15em .35em; border: 1px solid #cbd5e1; border-radius: 5px; }
+.lc-dg-cbtn.lc-dg-filesave.lc-dg-pending { position: relative; border-color: #f59e0b; background: #fffbeb; }
+.lc-dg-cbtn.lc-dg-filesave.lc-dg-pending::after { content: ""; position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; }
 .lc-dg-cbtn.lc-dg-st-ok { color: #16a34a; border-color: #bbf7d0; }
 /* live tables: the line's mark, always shown — green holds, grey is down (Michel, 2026-10-20) */
 .lc-dg-cbtn.lc-dg-live { border: 0; background: transparent; cursor: default; font-size: .8em; }
@@ -332,7 +334,27 @@ Auto-included by docs/_layouts/default.html.
     var t = (m && m.transitions) || {}, o = (m && m.torder) || [];
     return o.filter(function (n) { return t[n]; }).concat(Object.keys(t).filter(function (n) { return o.indexOf(n) < 0; }));
   };
+  /* A LIST'S ROWS AS ITS FILE KEEPS THEM — no engine marks, no empty fields */
+  window.lcFileRowsOf = function (id) {
+    return (window.lcDatasets[id] || []).map(function (r) {
+      var o = {};
+      Object.keys(r || {}).forEach(function (k) { if (k !== "obj" && k !== "⚠️" && k.charAt(0) !== "_" && r[k] !== "" && r[k] != null) o[k] = r[k]; });
+      return o;
+    });
+  };
+  /* UNSAVED = CHANGED SINCE THE READER FIRST ACTED (Michel, 2026-12-05, "go save"):
+     just before the first edit, button or ＋ of the page, every list with save=
+     keeps what it holds; 💾 turns amber while a list differs from that (or from
+     its last save). A knock-on change counts too: a pitch marked Sent writes a
+     touch, and the touches' 💾 turns amber. */
+  window.lcSaveMark = function () {
+    Array.prototype.forEach.call(document.querySelectorAll(".lc-dataset[save], [save][data-lc-id], [id][save]"), function (f) {
+      var id = f.getAttribute("data-lc-id") || f.id;
+      if (id && f._lcSavedSig == null && window.lcDatasets && window.lcDatasets[id]) f._lcSavedSig = JSON.stringify(window.lcFileRowsOf(id));
+    });
+  };
   window.lcModelOp = function (cls, op, code) {
+    try { window.lcSaveMark(); } catch (e) {}
     var m = (window.lcModels || {})[cls], ops = m && m.remote && (window.lcRemoteOps || {})[m.remote.prefix];
     if (ops) { op.cls = m.remote.cls; ops.send(op); return; }
     if (window.lcPySend) window.lcPySend(code);
@@ -1219,6 +1241,14 @@ Auto-included by docs/_layouts/default.html.
       if (/^https?:\/\//.test(srcBase) && href && !/^[\w+.-]+:/.test(href) && href.charAt(0) !== "/" && href.charAt(0) !== "#") {
         try { href = new URL(href, srcBase).href; } catch (e) {}
       }
+      /* A MAILBOX AS A LIST (Michel, 2026-12-05, "go step 2": "the mailbox as a md
+         link … as a model, with the Message class … Gmail first"): gmail://me?q=…
+         reads the reader's own Gmail, READ ONLY, in this browser — a Google
+         sign-in, its token kept in this tab only (an hour), the messages' heads as
+         rows (id, thread, at, sender, to, subject, snippet, direction). Nothing of a
+         mail is ever stored: the rows live in the page; a class over them decides
+         what becomes a trace. The OAuth client is the site's (_data/gmail_door.yml). */
+      if (/^gmail:\/\//.test(href)) { gmailDataset(el, id, href); return; }
       /* a table of a .database (db://<database>/<table>, made for a model's
          class) or a lone dataset naming its database (supabase://<name>/<table>):
          the address and key arrive from databases.yml, then the link is a
@@ -1595,6 +1625,119 @@ Auto-included by docs/_layouts/default.html.
       return;
     }
     setFromText(seed, fmt, el, id);
+  }
+
+  /* ── Gmail, read only, in this browser (gmail://me?q=…&max=…) ── */
+  var GMAIL_CLIENT = {{ site.data.gmail_door.client_id | default: "" | jsonify }};
+  var GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+  var GMAIL_TOK = "lc_gmail_token";
+  function gmailToken() {
+    try { var t = JSON.parse(sessionStorage.getItem(GMAIL_TOK) || "null"); return t && t.exp > Date.now() + 30000 ? t.t : ""; } catch (e) { return ""; }
+  }
+  function gmailAddr(h) {          /* "Ann Lee <Ann@X.org>, b@y.com" → "ann@x.org, b@y.com" */
+    return String(h || "").split(",").map(function (p) { var m = /<([^>]+)>/.exec(p); return (m ? m[1] : p).trim().toLowerCase(); }).filter(Boolean).join(", ");
+  }
+  function gmailDataset(el, id, href) {
+    var m = /^gmail:\/\/([\w.@-]+)\/?(?:\?(.*))?$/.exec(href) || [];
+    var params = {}; String(m[2] || "").split("&").forEach(function (kv) { var p = kv.split("="); if (p[0]) params[p[0]] = decodeURIComponent((p[1] || "").replace(/\+/g, " ")); });
+    /* bulk mail never holds a CRM's thread: skipped unless the page asks for it */
+    var q = params.q || "newer_than:60d", max = Math.min(500, parseInt(params.max || "100", 10) || 100);
+    if (!/category:/.test(q)) q += " -category:promotions -category:social -category:updates -category:forums";
+    /* READ ONCE PER TEN MINUTES (Michel, 2026-12-05: "gmail answered 403 … maybe there are
+       too many implicit requests?" — a page read 200 messages at every load, Gmail's
+       per-user rate said no): what was read stays in this tab; ↻ reads again */
+    var CACHE = "lc_gmail_rows:" + href, FRESH = 10 * 60 * 1000;
+    var bar = document.createElement("div");
+    bar.className = "lc-dbx lc-gmail"; bar.setAttribute("data-lc-gmail", id);
+    bar.innerHTML = '<span class="lc-dbx-status"></span>'
+      + '<button type="button" class="lc-gmail-connect">🔑 Connect Gmail (read only)</button>'
+      + '<button type="button" class="lc-gmail-pull" hidden title="read the mailbox again">↻</button>';
+    el.parentNode.insertBefore(bar, el.nextSibling);
+    var status = bar.querySelector(".lc-dbx-status"), cb = bar.querySelector(".lc-gmail-connect"), rb = bar.querySelector(".lc-gmail-pull");
+    function say(s) { status.textContent = s; }
+    function show() { var on = !!gmailToken(); cb.hidden = on; rb.hidden = !on; }
+    function api(path, tok, tries) {
+      tries = tries || 0;
+      return fetch("https://gmail.googleapis.com/gmail/v1/users/" + encodeURIComponent(m[1] || "me") + "/" + path, { headers: { Authorization: "Bearer " + tok } })
+        .then(function (r) {
+          if (r.status === 401) { try { sessionStorage.removeItem(GMAIL_TOK); } catch (e) {} show(); throw new Error("the Gmail sign-in expired — connect again"); }
+          if (r.ok) return r.json();
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            var err = j.error || {}, why = ((err.errors || [])[0] || {}).reason || err.status || "", msg = err.message || "";
+            /* Gmail's "slow down" (403 rate limit, 429): wait, then once more — three times at most */
+            if ((r.status === 429 || /rate|quota/i.test(why + msg)) && tries < 3)
+              return new Promise(function (ok) { setTimeout(ok, 1500 * Math.pow(2, tries)); }).then(function () { return api(path, tok, tries + 1); });
+            throw new Error("Gmail answered " + r.status + (why ? " — " + why : "") + (msg ? ": " + msg.slice(0, 120) : ""));
+          });
+        });
+    }
+    function pull(force) {
+      var tok = gmailToken();
+      show();
+      if (!tok) { say("📬 not connected — your mail stays in Gmail until you connect"); if (!window.lcDatasets[id]) window.lcSetDataset(id, []); return Promise.resolve([]); }
+      if (!force) {
+        try {
+          var kept = JSON.parse(sessionStorage.getItem(CACHE) || "null");
+          if (kept && Date.now() - kept.at < FRESH) {
+            window.lcSetDataset(id, kept.rows);
+            say("📬 " + kept.rows.length + " messages, read " + Math.max(1, Math.round((Date.now() - kept.at) / 60000)) + " min ago — ↻ reads again");
+            return Promise.resolve(kept.rows);
+          }
+        } catch (e) {}
+      }
+      say("📬 reading…");
+      var ids = [], page = function (pt) {
+        return api("messages?q=" + encodeURIComponent(q) + "&maxResults=" + Math.min(100, max - ids.length) + (pt ? "&pageToken=" + pt : ""), tok).then(function (j) {
+          (j.messages || []).forEach(function (x) { ids.push(x.id); });
+          return j.nextPageToken && ids.length < max ? page(j.nextPageToken) : ids;
+        });
+      };
+      return page("").then(function (all) {
+        var rows = new Array(all.length), i = 0;
+        function next() {
+          if (i >= all.length) return Promise.resolve();
+          var k = i++;
+          return api("messages/" + all[k] + "?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject", tok).then(function (g) {
+            var h = {}; ((g.payload || {}).headers || []).forEach(function (x) { h[String(x.name).toLowerCase()] = x.value; });
+            var at = new Date(parseInt(g.internalDate || "0", 10));
+            rows[k] = { id: g.id, thread: g.threadId, at: isNaN(at) ? "" : at.toISOString().slice(0, 10),
+                        sender: gmailAddr(h.from), to: gmailAddr([h.to, h.cc].filter(Boolean).join(",")), subject: h.subject || "",
+                        snippet: String(g.snippet || "").slice(0, 160),
+                        direction: (g.labelIds || []).indexOf("SENT") >= 0 ? "sent" : "received" };
+          }).then(next);
+        }
+        var lanes = []; for (var n = 0; n < 3; n++) lanes.push(next());
+        return Promise.all(lanes).then(function () {
+          rows = rows.filter(Boolean);
+          try { sessionStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), rows: rows })); } catch (e) {}
+          window.lcSetDataset(id, rows);
+          say("📬 " + rows.length + " message" + (rows.length === 1 ? "" : "s") + " read (" + q + ") — kept in this page only");
+          return rows;
+        });
+      }).catch(function (e) { say("⚠ " + (e.message || e)); show(); });
+    }
+    function connect() {
+      var client = window.lcGmailClient || GMAIL_CLIENT;   /* a page (or a test) may bring its own */
+      if (!client) { say("⚠ no Gmail client on this site yet (_data/gmail_door.yml)"); return; }
+      var go = function () {
+        var tc = window.google.accounts.oauth2.initTokenClient({ client_id: client, scope: GMAIL_SCOPE,
+          callback: function (r) {
+            if (!r || !r.access_token) { say("⚠ not connected" + (r && r.error ? " — " + r.error : "")); return; }
+            try { sessionStorage.setItem(GMAIL_TOK, JSON.stringify({ t: r.access_token, exp: Date.now() + (parseInt(r.expires_in || "3600", 10) * 1000) })); } catch (e) {}
+            pull(true);
+          } });
+        tc.requestAccessToken();
+      };
+      if (window.google && window.google.accounts && window.google.accounts.oauth2) { go(); return; }
+      var s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true; s.onload = go;
+      s.onerror = function () { say("⚠ Google's sign-in could not load"); };
+      document.head.appendChild(s);
+    }
+    cb.addEventListener("click", connect);
+    rb.addEventListener("click", function () { pull(true); });
+    window.lcGmailPull = window.lcGmailPull || {};
+    window.lcGmailPull[id] = pull;
+    pull();
   }
 
   /* ── Databricks: a SQL statement on a warehouse, with this device's token ── */
@@ -2169,6 +2312,22 @@ Auto-included by docs/_layouts/default.html.
       var fileEl = !(window.lcRemote && window.lcRemote[dbSrc] && window.lcRemote[dbSrc].db) && model && model.src
         ? document.getElementById(model.src) : null;
       var filePath = fileEl && window.lcBench ? (fileEl.getAttribute("save") || "") : "";
+      var fileRows = function () { return window.lcFileRowsOf((model && model.src) || bindId); };
+      /* 💾 TURNS AMBER WHILE THE LIST HOLDS UNSAVED CHANGES, and the page asks before
+         it is left (Holberton's Include, 2026-12-02, lost with the tab) — changed
+         since the reader first acted (lcSaveMark), or since the last save */
+      var fileDirty = false;
+      if (filePath) {
+        fileDirty = fileEl._lcSavedSig != null && JSON.stringify(fileRows()) !== fileEl._lcSavedSig;
+        fileEl._lcDirty = fileDirty;
+        if (!window._lcUnsavedArmed) {
+          window._lcUnsavedArmed = true;
+          window.addEventListener("beforeunload", function (ev) {
+            var any = Array.prototype.some.call(document.querySelectorAll("[save]"), function (x) { return x._lcDirty; });
+            if (any) { ev.preventDefault(); ev.returnValue = ""; return ""; }
+          });
+        }
+      }
       var dbR = window.lcRemote && window.lcRemote[dbSrc] && window.lcRemote[dbSrc].db ? window.lcRemote[dbSrc] : null;
       var dbCh = dbR && window.lcDatasetChanges ? window.lcDatasetChanges(dbSrc) : null;
       /* 🧹 lives in the structure panel now (Michel, 2026-10-18) */
@@ -2197,7 +2356,7 @@ Auto-included by docs/_layouts/default.html.
             + (st === "dirty" || st === "error" ? "" : " disabled") + " title='" + esc(stTip) + "' aria-label='" + esc(stTip) + "'>"
             + "<span>" + { ok: "✓", dirty: "●", saving: "⟳", error: "⚠" }[st] + "</span></button>" : "")
         + (!dbR && roRemote ? "<button class='lc-dg-cbtn lc-dg-refresh lc-dg-roreload' type='button' title='read it again — the list lives elsewhere' aria-label='read the list again'>↻</button>" : "")
-        + (filePath ? "<button class='lc-dg-cbtn lc-dg-filesave' type='button' title='" + esc("keep these rows in your own space (" + filePath + ")") + "' aria-label='💾 save'>💾</button>" : "")
+        + (filePath ? "<button class='lc-dg-cbtn lc-dg-filesave" + (fileDirty ? " lc-dg-pending" : "") + "' type='button' title='" + esc((fileDirty ? "changes not saved yet — " : "") + "keep these rows (" + filePath + ")") + "' aria-label='💾 save'>💾</button>" : "")
         + (model ? "<button class='lc-dg-cbtn lc-dg-new' type='button' title='a new " + esc(bindId) + "' aria-label='a new " + esc(bindId) + "'>＋</button>" : "");
       /* 🔎 where it helps: a list longer than ten rows (or a filter already on) */
       if (fOn || data.length > 10) corner = "<button class='lc-dg-cbtn lc-dg-findbtn" + (fOn ? " lc-dg-find-on" : "") + "' type='button' aria-pressed='" + fOn + "'"
@@ -2514,21 +2673,31 @@ Auto-included by docs/_layouts/default.html.
         var fsb = el.querySelector(".lc-dg-filesave");
         if (fsb) fsb.addEventListener("click", function (e) {
           e.stopPropagation();
-          var rows = (window.lcDatasets[bindId] || []).map(function (r) {
-            var o = {};
-            Object.keys(r).forEach(function (k) { if (k !== "obj" && k !== "⚠️" && k.charAt(0) !== "_" && r[k] !== "" && r[k] != null) o[k] = r[k]; });
-            return o;
-          });
+          /* the LIST's own rows — a class's view carries links by object name and its
+             computed columns; the list keeps ids (Michel, 2026-12-05, "go save") */
+          var rows = fileRows();
           var text;
-          try { text = /\.json$/i.test(filePath) ? JSON.stringify(rows, null, 2) + "\n" : window.jsyaml.dump(rows); }
+          try { text = /\.json$/i.test(filePath) ? JSON.stringify(rows, null, 2) + "\n" : window.jsyaml.dump(rows, { lineWidth: -1, noRefs: true }); }
           catch (e1) { window.lcxToast && window.lcxToast("YAML writer not loaded yet — try again in a moment", false); return; }
           fsb.disabled = true;
-          window.lcBench.write(filePath, text, "✍️ " + (lcId || bindId), fileEl._lcBenchSha || null, fileEl)
+          /* the file's own header comments stay on top, and its current version is
+             what we write over (a save from another tab is never lost silently) */
+          window.lcBench.read(filePath, fileEl).catch(function () { return null; }).then(function (cur) {
+            var head = "";
+            if (cur && cur.text && !/\.json$/i.test(filePath)) {
+              var lines = String(cur.text).split("\n"), hl = [];
+              for (var li = 0; li < lines.length && /^\s*#/.test(lines[li]); li++) hl.push(lines[li]);
+              if (hl.length) head = hl.join("\n") + "\n";
+            }
+            return window.lcBench.write(filePath, head + text, "✍️ " + (lcId || bindId), cur ? cur.sha : (fileEl._lcBenchSha || null), fileEl);
+          })
             .then(function (sha) {
               fileEl._lcBenchSha = sha || fileEl._lcBenchSha;
+              fileEl._lcSavedSig = JSON.stringify(rows);
               fileEl.setAttribute("data-lc-mine", "1");
               try { document.dispatchEvent(new CustomEvent("lc-saved", { detail: { id: lcId } })); } catch (e2) {}
-              window.lcxToast && window.lcxToast("Saved to your space ✓", true);
+              window.lcxToast && window.lcxToast("Saved ✓ " + window.lcBench.resolve(filePath, fileEl), true);
+              fsb.classList.remove("lc-dg-pending");
             })
             .catch(function (e3) { window.lcxToast && window.lcxToast("Save failed: " + (e3.message || e3), false); })
             .then(function () { fsb.disabled = false; });
@@ -2543,8 +2712,12 @@ Auto-included by docs/_layouts/default.html.
              all. Now it is looked for until it comes (30 s at most) */
           var mark = pendingNew;
           setTimeout(function () { if (pendingNew === mark) pendingNew = null; }, 30000);
-          window.lcModelOp(bindId, { t: "new", kind: kind && kind !== bindId ? kind : "" },
-            "_lc_new(" + JSON.stringify(bindId) + (kind && kind !== bindId ? "," + JSON.stringify(kind) : "") + ")");
+          /* under a master: the new object takes the picked master row in the
+             field this grid filters on (filter="company=obj") */
+          var under = filterKeys && masterRow && masterRow[filterKeys.master] != null ? [filterKeys.local, String(masterRow[filterKeys.master])] : null;
+          window.lcModelOp(bindId, { t: "new", kind: kind && kind !== bindId ? kind : "", under: under },
+            "_lc_new(" + JSON.stringify(bindId) + "," + (kind && kind !== bindId ? JSON.stringify(kind) : "None")
+              + (under ? "," + JSON.stringify(under[0]) + "," + JSON.stringify(under[1]) : "") + ")");
         };
         if (nb) nb.addEventListener("click", function (e) {
           e.stopPropagation();

@@ -8,7 +8,10 @@ What leaves the browser, one small row per step: the page, the step
 (arrive, press, check red/green, guide, heard, ask, edit, open, contact, link,
 stay = seconds the page was in view), the id of the part touched, phone/tablet/desktop, where the visitor came from
 (a host name, or ?from=…), and a visit number that lives for the tab only.
-No name, no cookie, no stored id, no text a visitor typed, no key.
+No name, no cookie, no text a visitor typed, no key. A learner's rows add
+one random id kept in their own bench (THE VISIT ID, progress.md), which
+only the bench can tie to a login; a course page is named by its course
+path, never by the repo it runs from.
 The store adds, from the request itself: the country, the system and the
 browser as coarse words, and a mark for "the same visitor today" that it
 cannot undo (tools/visits_setup.sql). The address is never kept.
@@ -80,19 +83,53 @@ Auto-included by docs/_layouts/default.html.
     try { var h = document.referrer ? new URL(document.referrer).host : ""; return h === location.host ? "" : h; }
     catch (e) { return ""; }
   }
+  /* A COURSE PAGE IS NAMED BY ITS COURSE PATH, never by the bench it runs from
+     (2026-12-06): the runner's address carries the learner's repo, which would
+     name them — only courses/<course>/module_NN/<page> leaves. */
+  function pageOf() {
+    var m = /[#&]src=gh:([^&]+)/.exec(location.hash || "");
+    if (m && /\/run(\.html)?$/i.test(location.pathname)) {
+      var c = /(courses\/[^@]+?)(?:\.md)?(?:@.*)?$/.exec(decodeURIComponent(m[1]));
+      return c ? c[1].replace(/\/index$/, "") : location.pathname;
+    }
+    return location.pathname;
+  }
+  /* THE VISIT ID (2026-12-06, Michel: "a generic id that can lead us to the
+     bench, while remaining anonymous for others"): a learner's rows carry the
+     random id kept in their own progress record (progress.md). The store sees
+     ten random characters; only the bench ties them to a login. */
+  function vid() {
+    try { return kind() === "learner" && window.lcVisitId ? window.lcVisitId() || "" : ""; } catch (e) { return ""; }
+  }
   function idOf(el) {
     var p = el && el.closest ? el.closest("[data-lc-id]") : null;
     return p ? p.getAttribute("data-lc-id") : (el && el.id) || "";
   }
 
+  /* a learner's rows wait (four seconds at most) for the record's own id */
+  var held = null;
   function send(event, what, detail) {
     var d = door();
     if (!line || !d || quiet() || sent >= MAX) return;
+    if (held) { held.push([event, what, detail]); return; }
+    if (kind() === "learner" && window.lcVisitIdPending && window.lcVisitIdPending()) {
+      held = [[event, what, detail]];
+      var go = function () {
+        if (!held) return;
+        var q = held; held = null;
+        q.forEach(function (x) { send(x[0], x[1], x[2]); });
+      };
+      document.addEventListener("lc-visit-id", go, { once: true });
+      setTimeout(go, 4000);
+      return;
+    }
     sent++;
     line.setAttribute("data-lc-sent", String(sent));
-    var row = { site: location.host, page: location.pathname, visit: visit, event: String(event).slice(0, 24),
+    var row = { site: location.host, page: pageOf(), visit: visit, event: String(event).slice(0, 24),
                 what: String(what || "").slice(0, 60), detail: String(detail || "").slice(0, 120),
                 device: device(), ref: from(), kind: kind() };
+    var v = vid();
+    if (v) row.vid = v;               /* a learner's only: a visitor's row has no tenth field */
     try {
       fetch(d.url.replace(/\/+$/, "") + "/rest/v1/rpc/lc_visit", {
         method: "POST", keepalive: true,

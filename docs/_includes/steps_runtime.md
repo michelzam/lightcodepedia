@@ -2905,13 +2905,34 @@ def _lc_source_sync(src):
             # iPhone: ratings.yml landed after the companies, every score stayed 0,
             # "not screened" — the companies were never drawn again)
             # — the class whose list just landed too: it was drawn before the links
-            # that point at it were re-attached (the companies landing last on a phone)
-            for s2, cn in list(_LC_SOURCED.items()):
-                c2 = globals().get(cn)
-                if isinstance(c2, type) and _lc_props(c2):
-                    _lc_publish_class(c2)
+            # that point at it were re-attached (the companies landing last on a phone).
+            # ONCE PER BURST (Michel, 2026-12-05: "hard refresh of crm page -> 20 secs";
+            # the CRM's 12 lists and a mailbox redrew its decision-makers 21 times, 36 s)
+            _lc_redraw_computed_soon()
         finally:
             _LC_RESYNC[0] = False
+
+
+_LC_REDRAW = [False]
+
+
+def _lc_redraw_computed():
+    """Every class with computed columns, drawn again — after a burst of lists."""
+    _LC_REDRAW[0] = False
+    for s2, cn in list(_LC_SOURCED.items()):
+        c2 = globals().get(cn)
+        if isinstance(c2, type) and _lc_props(c2):
+            _lc_publish_class(c2)
+
+
+def _lc_redraw_computed_soon():
+    if _LC_REDRAW[0]:
+        return
+    _LC_REDRAW[0] = True
+    try:
+        js.window.setTimeout(_lc_redraw_computed, 80)
+    except Exception:
+        _lc_redraw_computed()
 
 
 def _lc_relink(cls, fields, db):
@@ -2986,14 +3007,27 @@ def _lc_set(cls_name, nm, field, value):
         _lc_publish_class(type(inst))
 
 
-def _lc_new(cls_name, kind=None):
-    """➕ New under a class's grid: the class itself, or one of its subclasses."""
+def _lc_new(cls_name, kind=None, field=None, master=None):
+    """➕ New under a class's grid: the class itself, or one of its subclasses.
+    UNDER A MASTER (Michel, 2026-12-05, the CRM: "I cannot add a new company nor
+    a contact"): a detail grid's ＋ gives the new object the master's picked row
+    in the field it filters on — the new decision-maker belongs to the company
+    picked above, so it shows where it was made instead of vanishing."""
     cls = globals().get(cls_name)
     if not isinstance(cls, type):
         return
     k = globals().get(kind) if kind else cls
     if isinstance(k, type) and issubclass(k, cls):
-        k.new()
+        o = k.new()
+        if o is not None and field and master not in (None, ""):
+            val = globals().get(master) if isinstance(master, str) else None
+            try:
+                setattr(o, field, val if val is not None else master)
+            except Exception:
+                try:
+                    setattr(o, field, master)
+                except Exception:
+                    pass
 
 
 def _lc_publish_all():

@@ -10,6 +10,7 @@
   {% comment %} The lab's unlisted site must never be indexed — same layout
   everywhere (SSOT), the repo name decides. Forks keep normal indexing. {% endcomment %}
   {% if site.github.repository_name == "lightcodelab" %}<meta name="robots" content="noindex">{% endif %}
+  {% if page.lc_share_of %}<meta name="lc-share-of" content="{{ page.lc_share_of }}">{% endif %}
   <!-- Import maps must be parsed before any <script type="module"> triggers a
        load (mermaid, diagram, xray), so this lives in <head>, not in the
        component include that uses it (scene3d.md). -->

@@ -119,6 +119,17 @@ def bot_assets_that_travel():
     return sorted(n for n in written if ("assets/" + n) not in listed)
 
 
+def gmail_door_that_travels():
+    """The Gmail door (the OAuth client the CRM's mailbox signs in with) stays in the
+    lab, as the visits door does (Michel, 2026-12-05, step 2): listed in docs.txt."""
+    door = os.path.join(ROOT, "docs", "_data", "gmail_door.yml")
+    if not os.path.isfile(DOCS_EXCLUDES) or not os.path.isfile(door):
+        return []
+    with open(DOCS_EXCLUDES, encoding="utf-8") as fh:
+        listed = [ln.strip() for ln in fh if ln.strip() and not ln.startswith("#")]
+    return [] if "_data/gmail_door.yml" in listed else ["docs/_data/gmail_door.yml (not listed in docs.txt)"]
+
+
 def store_address_that_travels():
     """The visits store's address stays in the lab until a dedicated
     microserver stands in front of it (Michel, 2026-11-27: "I don't want to
@@ -232,6 +243,10 @@ def main():
     for name in leaks:
         print("%s would carry the visits store's address to pedia — it stays "
               "in the lab until a microserver stands in front of the store." % name)
+    gleaks = gmail_door_that_travels()
+    for name in gleaks:
+        print("%s would carry the Gmail door to pedia — it stays in the lab." % name)
+    leaks = leaks + gleaks
 
     if problems:
         print("\n%d published step(s) with no definition in pedia. "
