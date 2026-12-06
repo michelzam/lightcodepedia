@@ -1466,3 +1466,115 @@ def step_rule_legend(context, cls, icon):
 @then('the page refuses it with "{text}"')
 def step_rule_said(context, text):
     context.page.wait_for_function("(t) => document.body.innerText.indexOf(t) >= 0", arg=text, timeout=10_000)
+
+
+# ── ▥ a grid as columns (2026-12-06) ──
+def _g(gid):
+    return "[data-lc-id='%s']" % gid
+
+
+def _cols_state(context, gid):
+    return context.page.evaluate("""(s) => [...document.querySelectorAll(s + ' .lc-dg-col')].map(c =>
+      [c.getAttribute('data-val'), [...c.querySelectorAll('.lc-dg-card .lc-dg-card-top b')].map(b => b.textContent).sort().join(', ')])""", _g(gid))
+
+
+@then('the grid "{gid}" shows the columns "{vals}" holding "{cards}"')
+def step_cols_show(context, gid, vals, cards):
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-col", timeout=30_000)
+    want_v = [v.strip() for v in vals.split(",")]
+    want_c = [c.strip() for c in cards.split("|")]
+    import time
+    end, got = time.time() + 8, None
+    while time.time() < end:
+        got = _cols_state(context, gid)
+        if [g[0] for g in got] == want_v and [g[1] for g in got] == want_c:
+            return
+        context.page.wait_for_timeout(250)
+    raise AssertionError("columns %r, not %r / %r" % (got, want_v, want_c))
+
+
+def _card(context, gid, name):
+    return context.page.locator(_g(gid) + " .lc-dg-card").filter(has_text=name).first
+
+
+@then('the card "{name}" in "{gid}" offers › to "{to}" and no ‹')
+def step_cols_offers(context, name, gid, to):
+    got = _card(context, gid, name).evaluate("c => [...c.querySelectorAll('.lc-dg-cmove')].map(b => b.getAttribute('data-to'))")
+    assert got == [None, to], got
+
+
+@when('I press › on the card "{name}" in "{gid}"')
+def step_cols_next(context, name, gid):
+    c = _card(context, gid, name)
+    c.scroll_into_view_if_needed()
+    c.locator(".lc-dg-cmove").last.click()
+
+
+@then('the card "{name}" glides into "{col}"')
+def step_cols_glides(context, name, col):
+    gid = "families_cols"
+    sel = _g(gid) + " .lc-dg-col[data-val='%s'] .lc-dg-card" % col
+    context.page.wait_for_function("""([s, n]) => [...document.querySelectorAll(s)].some(c => c.textContent.indexOf(n) >= 0
+      && (c.getAnimations().length > 0 || c.classList.contains('lc-dg-card-landed')))""", arg=[sel, name], timeout=8_000)
+
+
+@when('I start dragging the card "{name}" in "{gid}"')
+def step_cols_drag(context, name, gid):
+    context.cols_gid = gid
+    c = _card(context, gid, name)
+    c.scroll_into_view_if_needed()
+    context.cols_dt = context.page.evaluate_handle("() => new DataTransfer()")
+    c.dispatch_event("dragstart", {"dataTransfer": context.cols_dt})
+    context.page.wait_for_timeout(100)
+
+
+@then('only the column "{col}" lights up')
+def step_cols_lit(context, col):
+    got = context.page.evaluate("(s) => [...document.querySelectorAll(s + ' .lc-dg-col.lc-dg-col-ok')].map(c => c.getAttribute('data-val'))", _g(context.cols_gid))
+    assert got == [col], got
+
+
+@when('I drop it on the column "{col}"')
+def step_cols_drop(context, col):
+    target = context.page.locator(_g(context.cols_gid) + " .lc-dg-col[data-val='%s']" % col)
+    target.dispatch_event("dragover", {"dataTransfer": context.cols_dt})
+    target.dispatch_event("drop", {"dataTransfer": context.cols_dt})
+    context.page.wait_for_timeout(1200)
+
+
+@when('I tap ▥ on the grid "{gid}"')
+@when('I tap ▦ on the grid "{gid}"')
+def step_cols_toggle(context, gid):
+    b = context.page.locator(_g(gid) + " .lc-dg-viewbtn")
+    b.scroll_into_view_if_needed()
+    b.click()
+    context.page.wait_for_timeout(600)
+
+
+@then('the grid "{gid}" shows a column per channel, "—" first')
+def step_cols_channels(context, gid):
+    got = [g[0] for g in _cols_state(context, gid)]
+    assert got == ["", "email", "call", "chat"], got
+    head = context.page.evaluate("(s) => document.querySelector(s + ' .lc-dg-col .lc-dg-chip').textContent", _g(gid))
+    assert head == "—", head
+
+
+@when('I press › on the first card of the column "{col}" in "{gid}"')
+def step_cols_next_first(context, col, gid):
+    c = context.page.locator(_g(gid) + " .lc-dg-col[data-val='%s'] .lc-dg-card" % col).first
+    context.cols_ticket = c.locator(".lc-dg-card-top b").inner_text().strip()
+    c.locator(".lc-dg-cmove[data-to]").last.click()
+    context.page.wait_for_timeout(1200)
+
+
+@then('the tickets list keeps "{value}" for that ticket')
+def step_cols_ticket_kept(context, value):
+    got = context.page.evaluate("(t) => (window.lcDatasets.tickets || []).filter(r => r.ticket === t)[0].channel", context.cols_ticket)
+    assert got == value, got
+
+
+@then('the grid "{gid}" shows rows again')
+def step_cols_rows(context, gid):
+    n = context.page.locator(_g(gid) + " tbody tr").count()
+    assert n >= 3 and context.page.locator(_g(gid) + " .lc-dg-col").count() == 0, n
+    context.page.evaluate("() => { try { Object.keys(localStorage).filter(k => k.indexOf('lc_view:') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} }")

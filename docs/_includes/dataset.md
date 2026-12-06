@@ -124,6 +124,43 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-cbtn.lc-dg-card-on { border-color: #0066cc; color: #0066cc; background: #eff6ff; }
 @media (hover: none) { .lc-dg-cbtn.lc-dg-cardbtn { opacity: .6; } }
 .lc-dg-pair > .lc-dg-ondemand { margin-top: .5em; }
+/* ▥ a grid as columns (2026-12-06) */
+.lc-dg-cbtn.lc-dg-viewbtn { opacity: .35; }
+.lc-datagrid:hover .lc-dg-cbtn.lc-dg-viewbtn, .lc-dg-cbtn.lc-dg-viewbtn:focus-visible, .lc-dg-cbtn.lc-dg-view-on { opacity: 1; }
+.lc-dg-cbtn.lc-dg-view-on { border-color: #0066cc; color: #0066cc; background: #eff6ff; }
+@media (hover: none) { .lc-dg-cbtn.lc-dg-viewbtn { opacity: .6; } }
+.lc-dg-cfind { padding: .2em 0 .5em; } .lc-dg-cfind .lc-dg-finput { max-width: 20em; }
+.lc-dg-cols { display: flex; gap: .6em; overflow-x: auto; align-items: flex-start; padding: 2.2em .1em .5em; scroll-snap-type: x proximity; }
+.lc-dg-titled .lc-dg-cols { padding-top: .4em; }
+.lc-dg-col { flex: 0 0 15.5em; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; scroll-snap-align: start;
+  transition: background .15s, border-color .15s, opacity .15s; }
+.lc-dg-col-head { display: flex; align-items: center; justify-content: space-between; gap: .4em; padding: .45em .55em .35em; }
+.lc-dg-col-n { font-size: .8em; color: #64748b; font-weight: 600; }
+.lc-dg-col-body { display: flex; flex-direction: column; gap: .4em; padding: .1em .45em .5em; min-height: 2.5em; overflow-y: auto; }
+.lc-dg-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: .4em .55em .3em; cursor: grab;
+  box-shadow: 0 1px 2px rgba(15,23,42,.08); font-size: .9em; line-height: 1.35; transition: box-shadow .15s, border-color .15s; }
+.lc-dg-card:hover { box-shadow: 0 3px 10px rgba(15,23,42,.12); }
+.lc-dg-card.lc-dg-selected { border-color: #0066cc; box-shadow: 0 0 0 2px color-mix(in srgb, #0066cc 25%, transparent); }
+.lc-dg-card-top { display: flex; justify-content: space-between; gap: .4em; align-items: flex-start; }
+.lc-dg-card-top b { overflow-wrap: anywhere; }
+.lc-dg-cmenu { cursor: pointer; color: #64748b; padding: 0 .25em; border-radius: 4px; line-height: 1.1; }
+.lc-dg-cmenu:hover, .lc-dg-cmenu:focus-visible { background: #eff6ff; color: #0066cc; }
+.lc-dg-card-line { color: #475569; font-size: .92em; overflow-wrap: anywhere; }
+.lc-dg-card-line span { color: #94a3b8; }
+.lc-dg-card-moves { display: flex; justify-content: space-between; margin-top: .2em; }
+.lc-dg-cmove { border: 1px solid transparent; background: none; color: #0066cc; font: inherit; font-size: 1.15em; line-height: 1; padding: 0 .4em .1em;
+  border-radius: 6px; cursor: pointer; }
+.lc-dg-cmove:hover, .lc-dg-cmove:focus-visible { background: #eff6ff; border-color: #bfdbfe; }
+.lc-dg-cmove.lc-dg-off { color: #cbd5e1; }
+.lc-dg-cmove-none { display: inline-block; width: 1em; }
+.lc-dg-card-dragging { opacity: .4; }
+.lc-dg-col-ok { background: #eff6ff; border-color: #93c5fd; }
+.lc-dg-col-over { background: #dbeafe; border-color: #0066cc; }
+.lc-dg-col-no { opacity: .45; }
+@keyframes lc-dg-land { 0% { box-shadow: 0 0 0 3px color-mix(in srgb, #0066cc 35%, transparent); } 100% { box-shadow: 0 1px 2px rgba(15,23,42,.08); } }
+.lc-dg-card-landed { animation: lc-dg-land 1.1s ease-out; }
+@media (max-width: 640px) { .lc-dg-col { flex-basis: 85%; } .lc-dg-cols { scroll-snap-type: x mandatory; } }
+@media (prefers-reduced-motion: reduce) { .lc-dg-card-landed { animation: none; } }
 @media (hover: none) { .lc-dg-cbtn.lc-dg-findbtn { opacity: .6; } }
 .lc-dg-frow th { padding: 2px 4px; background: #f8fafc; }
 .lc-dg-finput { width: 100%; min-width: 3em; box-sizing: border-box; font: inherit; font-size: .85em; font-weight: normal; padding: .15em .35em; border: 1px solid #cbd5e1; border-radius: 5px; }
@@ -1999,6 +2036,11 @@ Auto-included by docs/_layouts/default.html.
        (Canvas writes "Last, First", so that is by last name), a work
        table by module (Michel, 2026-09-11). A header click still re-sorts. */
     var sortAttr = el.getAttribute("sort") || null;
+    /* ▥ AS COLUMNS (Michel, 2026-12-06: "a new potential view for a grid: 'as columns',
+       based on a given state or enum … A bit like in Trello" → "go columns, with the
+       corner toggle"): view="columns" by="stage" — read before the wrap replaces el */
+    var viewAttr = (el.getAttribute("view") || "").trim().toLowerCase();
+    var byAttr = (el.getAttribute("by") || "").trim();
     /* columns="topic, title": the table SHOWS these, in this order, and still
        PUBLISHES the whole row — a narrow list on the left of a bound card that
        reads every field (Michel, 2026-10-04, the stories example). */
@@ -2077,6 +2119,11 @@ Auto-included by docs/_layouts/default.html.
        keeps the rows that contain it, >60 <=3 =exact !not compare; 🔎 again
        clears it. The reader's own view: nothing written, nothing published. */
     var fOn = false, fVals = {}, fFocus = null, fTimer = null;
+    /* the reader's own choice of view, per page and grid, wins over the author's */
+    var viewKey = "lc_view:" + location.pathname + "#" + (el.getAttribute("data-lc-id") || el.getAttribute("data-bind") || "");
+    var colView = viewAttr === "columns";
+    try { var vk = localStorage.getItem(viewKey); if (vk) colView = vk === "columns"; } catch (e) {}
+    var dragKey = null;
     var colW = {};   /* a column's width the reader dragged, kept across repaints */
     /* COLUMNS IN THE READER'S ORDER (Michel, 2026-11-01: "the end user should
        be able to change the columns' order with d&d"): dragged by the header,
@@ -2346,7 +2393,8 @@ Auto-included by docs/_layouts/default.html.
       var fShown = data.length;
       if (fOn) {
         sorted = sorted.filter(function (row) {
-          return cols.every(function (c) { return fPass(fText(row, c), fVals[c]); });
+          return cols.every(function (c) { return fPass(fText(row, c), fVals[c]); })
+            && (!fVals["*"] || cols.some(function (c) { return fPass(fText(row, c), fVals["*"]); }));
         });
         fShown = sorted.length;
       }
@@ -2362,14 +2410,33 @@ Auto-included by docs/_layouts/default.html.
           return sortAsc ? diff : -diff;
         });
       }
-      var total = sorted.length, pp = perPage || total || 1;
+      /* ▥ the field the columns stand on: by=, else the state, else the first enum shown */
+      var byF = null, colVals = null;
+      if (model) {
+        var byName = byAttr || model.state || cols.filter(function (c) { return model.fields[c] && model.fields[c].enum && model.fields[c].enum.length; })[0] || "";
+        var bf = byName && model.fields[byName];
+        if (bf && bf.enum && bf.enum.length) {
+          byF = byName;
+          colVals = (bf.state ? [] : [""]).concat(bf.enum.map(String));
+        }
+      }
+      var colsOn = colView && !!byF;
+      if (colsOn) {
+        /* a value the class does not list still gets its column, at the end */
+        sorted.forEach(function (r) { var v = r[byF] == null ? "" : String(r[byF]); if (colVals.indexOf(v) < 0) colVals.push(v); });
+        /* the cards in the order they are drawn, column after column (the selection walks this order) */
+        var grouped = [];
+        colVals.forEach(function (v) { sorted.forEach(function (r) { if ((r[byF] == null ? "" : String(r[byF])) === v) grouped.push(r); }); });
+        sorted = grouped;
+      }
+      var total = sorted.length, pp = colsOn ? (total || 1) : (perPage || total || 1);
       var pages = Math.max(1, Math.ceil(total / pp));
       /* an empty list made 0 / 0 a page number that stuck, and no row ever
          showed again — the page is always a number, the first one at worst */
       page = Math.min(page || 0, pages - 1);
       var slice = sorted.slice(page * pp, (page + 1) * pp);
 
-      var boxed = !!(height || el._lcH);   /* a grid without height= scrolls once the reader sized it */
+      var boxed = !colsOn && !!(height || el._lcH);   /* a grid without height= scrolls once the reader sized it */
       var html = (boxed ? "<div class='lc-dg-scroll' style='max-height:" + (el._lcH || height) + "px'>" : "")
         + "<table class='lc-dg-table'><thead><tr>"
         + (gut ? "<th class='lc-dg-gut' aria-label='actions'></th>" : "")
@@ -2438,6 +2505,75 @@ Auto-included by docs/_layouts/default.html.
                 }).join("") + "</tr>";
           }).join("") + "</tbody></table>" + (boxed ? "</div>" : "")
         + (resizeOk ? "<div class='lc-dg-vgrip' title='drag to resize — double-click: back to its height'></div>" : "");
+
+      if (colsOn) html = boardHtml();
+      /* ▥ THE COLUMNS: one per value of byF, in the class's order, wearing its dress
+         and its count; each row a card — the grid's columns, the first as its title;
+         ‹ › move it one column (a state through its transition, an enum by value) */
+      function moves(row) {
+        /* every column this row can go to, and how: {value: [{verb|set, ok, hint}]} */
+        var rm = (row._kind && (window.lcModels || {})[row._kind]) || model, out = {};
+        var cur = row[byF] == null ? "" : String(row[byF]);
+        if (model.fields[byF].state) {
+          window.lcTransOrder(rm).forEach(function (n) {
+            var t = rm.transitions[n];
+            if (!t.post || String(t.post) === cur) return;
+            if (t.pre.length && t.pre.indexOf(cur) < 0) return;
+            var g = row._off && row._off[n];
+            (out[String(t.post)] = out[String(t.post)] || []).push({ verb: n, ok: !g,
+              hint: g ? "needs [" + (window.lcGuardSaid ? window.lcGuardSaid(row._kind || bindId, g) : g) + "]" : "" });
+          });
+        } else {
+          var ro = model.fields[byF].ro || window.lcNotMine(model, row) || editSaid === "false";
+          colVals.forEach(function (v) { if (v !== cur && !ro) out[v] = [{ set: v, ok: true, hint: "" }]; });
+        }
+        return out;
+      }
+      function colLook(v) {
+        var f = model.fields[byF];
+        if (v === "") return { label: "—", style: "" };
+        if (f.state) return window.lcStateLook(model, v);
+        return f.dress ? window.lcEnumLook(f, v) : { label: v, style: "" };
+      }
+      function boardHtml() {
+        var shown = cols.filter(function (c) { return c !== byF; });
+        var cardOf = function (row) {
+          var idx = sorted.indexOf(row), key = row.obj != null ? "o:" + row.obj : "i:" + idx;
+          var mv = moves(row), cur = row[byF] == null ? "" : String(row[byF]), ci = colVals.indexOf(cur);
+          var arrow = function (d) {
+            var v = colVals[ci + d], m = v != null ? mv[v] : null, look = v != null ? colLook(v) : null;
+            if (!m) return "<span class='lc-dg-cmove lc-dg-cmove-none' aria-hidden='true'></span>";
+            var ok = m.some(function (x) { return x.ok; });
+            var tip = (m[0].verb ? (window.lcPrettifyKey ? window.lcPrettifyKey(m[0].verb) : m[0].verb) + " → " : "→ ") + look.label + (ok ? "" : " — " + m[0].hint);
+            return "<button type='button' class='lc-dg-cmove" + (ok ? "" : " lc-dg-off") + "' data-row='" + idx + "' data-to='" + esc(v) + "'"
+              + " title='" + esc(tip) + "' aria-label='" + esc(tip) + "'>" + (d < 0 ? "‹" : "›") + "</button>";
+          };
+          var vals = shown.map(function (c) {
+            var f = model.fields[c], v = row[c], t = fText(row, c);
+            if (f && f.state) t = window.lcStateLook(model, v).label;
+            else if (f && f.dress && v != null && v !== "") t = window.lcEnumLook(f, v).label;
+            else if (f && f.t === "datetime") t = window.lcTimeShort(v);
+            return [c, t];
+          });
+          var head = vals.length ? vals[0][1] : String(row.obj || "");
+          return "<div class='lc-dg-card' data-row='" + idx + "' data-key='" + esc(key) + "' draggable='true' tabindex='0'>"
+            + "<div class='lc-dg-card-top'><b>" + esc(head || "—") + "</b>"
+            + "<span class='lc-dg-cmenu' data-row='" + idx + "' title='what this one can do' aria-label='what this one can do' role='button' tabindex='0'>⋯</span></div>"
+            + vals.slice(1).filter(function (x) { return x[1] !== ""; }).map(function (x) {
+                return "<div class='lc-dg-card-line'><span>" + esc(window.lcPrettifyKey ? window.lcPrettifyKey(x[0]) : x[0]) + "</span> " + esc(x[1]) + "</div>";
+              }).join("")
+            + "<div class='lc-dg-card-moves'>" + arrow(-1) + arrow(1) + "</div></div>";
+        };
+        var colH = height || el._lcH;
+        return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the cards' aria-label='filter the cards'></div>" : "")
+          + "<div class='lc-dg-cols' role='list'>" + colVals.map(function (v) {
+            var rows = sorted.filter(function (r) { return (r[byF] == null ? "" : String(r[byF])) === v; });
+            var look = colLook(v);
+            return "<section class='lc-dg-col' data-val='" + esc(v) + "' role='listitem' aria-label='" + esc(look.label + ", " + rows.length) + "'>"
+              + "<header class='lc-dg-col-head'><span class='lc-dg-chip' style='" + (look.style || "") + "'>" + esc(look.label) + "</span><b class='lc-dg-col-n'>" + rows.length + "</b></header>"
+              + "<div class='lc-dg-col-body'" + (colH ? " style='max-height:" + colH + "px'" : "") + ">" + rows.map(cardOf).join("") + "</div></section>";
+          }).join("") + "</div>";
+      }
 
       /* a list kept in a database: 💾 Save sends what changed, ↻ reads it again */
       var dbSrc = model ? model.src : bindId;
@@ -2512,6 +2648,9 @@ Auto-included by docs/_layouts/default.html.
          under itself, the card that follows its picked row — the page's own card
          (form.md, master=), nothing written in the page. A grid a card already
          follows needs none. */
+      /* ▦ ⇄ ▥ the reader's switch, on every class grid with a state or an enum */
+      if (byF) corner = "<button class='lc-dg-cbtn lc-dg-viewbtn" + (colsOn ? " lc-dg-view-on" : "") + "' type='button' aria-pressed='" + colsOn + "'"
+        + " title='" + (colsOn ? "back to rows" : "as columns, by " + esc(byF)) + "' aria-label='" + (colsOn ? "show as rows" : "show as columns") + "'>" + (colsOn ? "▦" : "▥") + "</button>" + corner;
       var cardOn = !!(lcId && document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']"));
       var cardWritten = lcId && !cardOn && document.querySelector(".lc-form[data-bound='" + lcId + "']:not(.lc-dg-ondemand-card)");
       if (model && lcId && !cardWritten)
@@ -2582,7 +2721,23 @@ Auto-included by docs/_layouts/default.html.
          (Michel, 2026-09-15, the desk's roster). Keep where the reader was. */
       var scrollBox = bodyEl.querySelector(".lc-dg-scroll");
       var keepTop = scrollBox ? scrollBox.scrollTop : 0;
+      /* CARDS GLIDE (Michel, 2026-12-06: "maybe some animation during movements"): where
+         each card stood before this paint, so a card that changed column slides there */
+      var was = {};
+      bodyEl.querySelectorAll(".lc-dg-card[data-key]").forEach(function (c) { was[c.getAttribute("data-key")] = c.getBoundingClientRect(); });
       bodyEl.innerHTML = html;
+      if (colsOn && Object.keys(was).length && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+        bodyEl.querySelectorAll(".lc-dg-card[data-key]").forEach(function (c) {
+          var w = was[c.getAttribute("data-key")];
+          if (!w || !c.animate) return;
+          var n = c.getBoundingClientRect(), dx = w.left - n.left, dy = w.top - n.top;
+          if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+          c.animate([{ transform: "translate(" + dx + "px," + dy + "px)", boxShadow: "0 8px 20px rgba(15,23,42,.18)" },
+                     { transform: "none", boxShadow: "0 1px 2px rgba(15,23,42,.08)" }],
+                    { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
+          if (Math.abs(dx) > 20) c.classList.add("lc-dg-card-landed");
+        });
+      }
       if (keepTop) { var nb = bodyEl.querySelector(".lc-dg-scroll"); if (nb) nb.scrollTop = keepTop; }
       var vg = bodyEl.querySelector(":scope > .lc-dg-vgrip");
       if (vg && window.lcDgVGrip) window.lcDgVGrip(el, vg, function () {
@@ -2696,7 +2851,7 @@ Auto-included by docs/_layouts/default.html.
                picklist is open") — the form follows as the list closes */
             var tr = cell.parentNode, key = row.obj != null ? "o:" + row.obj : "i:" + cell.getAttribute("data-row");
             var pub = key !== selKey && lcId && window.lcMasterDetail ? row : null;
-            el.querySelectorAll("tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
+            el.querySelectorAll(colsOn ? ".lc-dg-card" : "tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
             tr.classList.add("lc-dg-selected");
             selKey = key;
             /* only the choices that keep the class's rules (📏 Rule) — and the one held now */
@@ -2719,7 +2874,7 @@ Auto-included by docs/_layouts/default.html.
                (2026-10-18); the repaint after the write tells the form */
             if (row) {
               var tr = sel.closest("tr");
-              el.querySelectorAll("tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
+              el.querySelectorAll(colsOn ? ".lc-dg-card" : "tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
               if (tr) tr.classList.add("lc-dg-selected");
               var nk = row.obj != null ? "o:" + row.obj : "i:" + sel.getAttribute("data-row");
               if (nk !== selKey && lcId && window.lcMasterDetail) { selKey = nk; lastPubJson = JSON.stringify(row); window.lcMasterDetail.publish(lcId, row); }
@@ -2748,14 +2903,14 @@ Auto-included by docs/_layouts/default.html.
             if (!row) return;
             /* the row is marked as selected too (no publish: a follower's
                republish would repaint the table and take the menu with it) */
-            var tr = td.parentNode;
+            var tr = (td.closest && td.closest(".lc-dg-card")) || td.parentNode;   /* a card's ⋯ marks its card */
             var key = row.obj != null ? "o:" + row.obj : "i:" + parseInt(td.getAttribute("data-row"), 10);
             /* A TAP IN THE GUTTER SELECTS FIRST (Michel, 2026-10-17) — and the
                form follows at once (2026-10-18: "the form remains on the old
                object"); the menu lives on the page, a repaint leaves it */
             var pub = key !== selKey && lcId && window.lcMasterDetail ? row : null;
             if (pub) { selKey = key; window.lcMasterDetail.publish(lcId, pub); pub = null; }
-            el.querySelectorAll("tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
+            el.querySelectorAll(colsOn ? ".lc-dg-card" : "tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
             tr.classList.add("lc-dg-selected");
             selKey = key;
             /* a subclass's row wears its own verbs */
@@ -3114,6 +3269,72 @@ Auto-included by docs/_layouts/default.html.
           g.addEventListener("pointercancel", up);
         });
       });
+      var vb = el.querySelector(".lc-dg-viewbtn");
+      if (vb) vb.addEventListener("click", function (e) {
+        e.stopPropagation();
+        colView = !colsOn;
+        try { localStorage.setItem(viewKey, colView ? "columns" : "rows"); } catch (e2) {}
+        render(window.lcDatasets[bindId] || data);
+      });
+      if (colsOn) {
+        var moveTo = function (row, to, anchor) {
+          var m = moves(row)[to];
+          if (!m) { window.lcGridSay(bindId, "⛔ no way from " + colLook(row[byF] == null ? "" : String(row[byF])).label + " to " + colLook(to).label); return; }
+          var go = function (x) {
+            if (!x.ok) { window.lcGridSay(bindId, "⛔ " + x.verb + " " + x.hint); return; }
+            if (x.verb) window.lcModelOp(bindId, { t: "verb", obj: String(row.obj), verb: x.verb },
+              "_lc_verb(" + JSON.stringify(bindId) + "," + JSON.stringify(String(row.obj)) + "," + JSON.stringify(x.verb) + ")");
+            else window.lcModelOp(bindId, { t: "set", obj: String(row.obj), col: byF, val: x.set },
+              "_lc_set(" + JSON.stringify(bindId) + "," + JSON.stringify(String(row.obj)) + "," + JSON.stringify(byF) + "," + JSON.stringify(x.set) + ")");
+          };
+          /* two transitions lead there: the reader says which */
+          if (m.length > 1 && window.lcPickMenu) window.lcPickMenu(anchor, m.map(function (x, i) {
+            return { v: String(i), label: (window.lcPrettifyKey ? window.lcPrettifyKey(x.verb) : x.verb) + (x.ok ? "" : " — " + x.hint), cur: false };
+          }), function (i) { go(m[+i]); });
+          else go(m[0]);
+        };
+        el.querySelectorAll(".lc-dg-cmenu").forEach(function (sp) {
+          sp.addEventListener("click", function (e) { verbsMenu(sp, e); });
+          sp.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); verbsMenu(sp, e); } });
+        });
+        el.querySelectorAll(".lc-dg-cmove[data-to]").forEach(function (b) {
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var row = sorted[parseInt(b.getAttribute("data-row"), 10)];
+            if (row) moveTo(row, b.getAttribute("data-to"), b);
+          });
+        });
+        /* DRAG: only the columns a move reaches light up; a drop makes the move */
+        var cols$ = el.querySelectorAll(".lc-dg-col");
+        el.querySelectorAll(".lc-dg-card").forEach(function (cd) {
+          cd.addEventListener("dragstart", function (e) {
+            var row = sorted[parseInt(cd.getAttribute("data-row"), 10)];
+            if (!row) return;
+            dragKey = cd.getAttribute("data-row");
+            try { e.dataTransfer.setData("text/plain", dragKey); e.dataTransfer.effectAllowed = "move"; } catch (e2) {}
+            var mv = moves(row);
+            cols$.forEach(function (c) {
+              var v = c.getAttribute("data-val"), m = mv[v];
+              c.classList.add(m && m.some(function (x) { return x.ok; }) ? "lc-dg-col-ok" : (String(row[byF] == null ? "" : row[byF]) === v ? "lc-dg-col-home" : "lc-dg-col-no"));
+            });
+            setTimeout(function () { cd.classList.add("lc-dg-card-dragging"); }, 0);
+          });
+          cd.addEventListener("dragend", function () {
+            dragKey = null;
+            cd.classList.remove("lc-dg-card-dragging");
+            cols$.forEach(function (c) { c.classList.remove("lc-dg-col-ok", "lc-dg-col-no", "lc-dg-col-home", "lc-dg-col-over"); });
+          });
+        });
+        cols$.forEach(function (c) {
+          c.addEventListener("dragover", function (e) { if (dragKey != null && c.classList.contains("lc-dg-col-ok")) { e.preventDefault(); c.classList.add("lc-dg-col-over"); } });
+          c.addEventListener("dragleave", function () { c.classList.remove("lc-dg-col-over"); });
+          c.addEventListener("drop", function (e) {
+            e.preventDefault();
+            var row = dragKey != null ? sorted[parseInt(dragKey, 10)] : null;
+            if (row && c.classList.contains("lc-dg-col-ok")) moveTo(row, c.getAttribute("data-val"), c.querySelector(".lc-dg-col-head"));
+          });
+        });
+      }
       var cb = el.querySelector(".lc-dg-cardbtn");
       if (cb) cb.addEventListener("click", function (e) {
         e.stopPropagation();
@@ -3250,7 +3471,7 @@ Auto-included by docs/_layouts/default.html.
         /* every bound grid: clicking a row selects it (visual highlight). If the
            grid has an id it also publishes, so bound-to charts and bound forms
            can hang off it (dataset → grid → detail). */
-        var trs = el.querySelectorAll("tbody tr");
+        var trs = el.querySelectorAll(colsOn ? ".lc-dg-card" : "tbody tr");
         function keyOf(r) { return r && r.obj != null ? "o:" + r.obj : null; }
         trs.forEach(function (tr, i) {
           tr.addEventListener("click", function () {
@@ -3438,7 +3659,7 @@ Auto-included by docs/_layouts/default.html.
         }
         /* never a grid with rows and nothing lit (Michel, 2026-10-16: "a
            line should always be selected, after a refresh, on opening") */
-        if (slice.length && !el.querySelector("tbody tr.lc-dg-selected") && trs[curIndex()])
+        if (slice.length && !el.querySelector(colsOn ? ".lc-dg-card.lc-dg-selected" : "tbody tr.lc-dg-selected") && trs[curIndex()])
           trs[curIndex()].classList.add("lc-dg-selected");
       }
     }

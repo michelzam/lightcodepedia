@@ -638,6 +638,29 @@ Feature: A class wears a dataset
 ```
 {: .feature #class_source_proof visible="true" status="pending" tags="model" }
 
+## ▥ A grid as columns
+
+`view="columns"` shows a class's rows as cards, one column per value of a
+state or an enum — `by="stage"`, else the class's state, else its first
+enum. The columns keep the class's order and wear its dress, with a count.
+A card shows the grid's columns, the first as its title, and moves:
+
+- **‹ ›** take it to the column before or after — for a state, through the
+  transition that leads there (greyed, with what it needs, when its guard
+  says no; absent when no transition leads there); for an enum, by value;
+- **drag** it (with a mouse): only the columns a move reaches light up; the
+  drop makes the move, a small menu asks when two transitions lead there;
+- **⋯** opens its verbs, as in a row's gutter.
+
+The cards glide to their new place. Everything else is the grid's: a tap
+selects (the card that follows the grid follows), ＋ adds, ☷ shows the card,
+🔎 filters the cards. Any grid on a class with a state or an enum wears
+**▥** in its corner: the reader's switch between rows and columns, kept per
+page.
+
+[the families, as columns](#)
+{: .datagrid source="Family" view="columns" by="stage" #families_cols }
+
 ## 🕗 Born with a default — a value, or a function
 
 An attribute's default is what a newborn gets: `note = Attr(str, default="hello")`,

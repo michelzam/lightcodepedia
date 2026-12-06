@@ -602,6 +602,27 @@ Feature: Component gallery behaviors
     And the diagram of "Meeting" draws "📏 at the firm" with "contact.firm == firm" on hover
     And the diagram of "Meeting" draws its enum legend "🔽"
 
+  Scenario: ▥ a grid as columns — a card moves by its transition, by drag, by value, and glides; the corner switches the view
+    Michel, 2026-12-06: "a new potential view for a grid: 'as columns', based on a given state or enum … options to move
+    them (methods, drag and drop, or small icon to push to next or prev...). A bit like in Trello" → "go columns, with the
+    corner toggle, and maybe some animation during movements".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the grid "families_cols" shows the columns "asked, met, home" holding "Nguyen | Diallo | Alvarez"
+    And the card "Nguyen" in "families_cols" offers › to "met" and no ‹
+    When I press › on the card "Nguyen" in "families_cols"
+    Then the card "Nguyen" glides into "met"
+    When I start dragging the card "Diallo" in "families_cols"
+    Then only the column "home" lights up
+    When I drop it on the column "home"
+    Then the grid "families_cols" shows the columns "asked, met, home" holding " | Nguyen | Alvarez, Diallo"
+    When I tap ▥ on the grid "tickets_grid"
+    Then the grid "tickets_grid" shows a column per channel, "—" first
+    When I press › on the first card of the column "email" in "tickets_grid"
+    Then the tickets list keeps "call" for that ticket
+    When I tap ▦ on the grid "tickets_grid"
+    Then the grid "tickets_grid" shows rows again
+
   Scenario: An enum dressed like a state — the grid shows the emoji, the list keeps the value, a number stays a number
     Michel, 2026-12-06, "go enums": "let's use the enums a bit like states, with the format
     label:color:emoji, where only the label is stored … there is also a type: can be other than str".

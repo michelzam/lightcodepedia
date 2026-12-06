@@ -198,6 +198,23 @@ def test_a_survey_of_open_questions_passes_the_lint():
     assert first["answers"] == [] and first["points_possible"] == 6, first
 
 
+def test_a_survey_of_choices_passes_the_lint():
+    """A survey's choices are answers, not keys: every option ticked, no why,
+    one choice or many (Michel, 2026-12-06, BUILD-AI ⚙️ Building skills) —
+    the same options in a graded quiz are still refused."""
+    body = ('\n\n### Pace\n\nHow did it feel?\n\n'
+            '- [x] Too fast\n- [x] Just right\n- [x] Too slow\n{: .quiz points="2" }\n\n'
+            '### Proud of\n\nWhich would you put on your resume?\n\n'
+            '- [x] Impact mapping\n- [x] BDD\n- [x] Deployment\n{: .quiz multi="true" points="2" }\n')
+    survey = cq.parse_md('# ⚙️ Building skills\n{: .canvas_quiz kind="survey" attempts="1" }' + body)
+    assert survey["quiz_type"] == "graded_survey"
+    assert cq.tells(survey) == [], cq.tells(survey)
+    quiz = cq.parse_md('# ⚙️ Quiz\n{: .canvas_quiz attempts="2" }' + body)
+    assert cq.tells(quiz), "a graded quiz with every option a key went unjudged"
+    assert not cq.needs_why(survey), "a survey's answers were asked to explain themselves"
+    assert cq.needs_why(quiz), "a quiz's options stopped owing their why"
+
+
 def test_a_multiple_choice_quiz_is_still_judged():
     """The exemption is for open questions only — options still get read."""
     bad = cq.tells(q([{"text": "Sort it"}, {"text": "Delete rows"},
