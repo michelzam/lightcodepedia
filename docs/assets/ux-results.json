@@ -5640,7 +5640,7 @@
     "url": "/assets/ux-report.html#scenario_625"
   },
   {
-    "status": "✅",
+    "status": "❌",
     "scenario": "Save on a bench render commits the edit to the rendered file",
     "feature": "📌 Keep & voice files the story in the rendered page",
     "tags": "",
