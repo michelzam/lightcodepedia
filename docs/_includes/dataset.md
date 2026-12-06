@@ -1636,6 +1636,11 @@ Auto-included by docs/_layouts/default.html.
   function gmailToken() {
     try { var t = JSON.parse(sessionStorage.getItem(GMAIL_TOK) || "null"); return t && t.exp > Date.now() + 30000 ? t.t : ""; } catch (e) { return ""; }
   }
+  function gmailWhen(ms) {          /* the reader's own clock, to the second: 2026-12-06 14:32:05 */
+    var d = new Date(parseInt(ms || "0", 10)); if (isNaN(d)) return "";
+    var z = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + " " + z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds());
+  }
   function gmailAddr(h) {          /* "Ann Lee <Ann@X.org>, b@y.com" → "ann@x.org, b@y.com" */
     return String(h || "").split(",").map(function (p) { var m = /<([^>]+)>/.exec(p); return (m ? m[1] : p).trim().toLowerCase(); }).filter(Boolean).join(", ");
   }
@@ -1694,18 +1699,13 @@ Auto-included by docs/_layouts/default.html.
           return j.nextPageToken && ids.length < max ? page(j.nextPageToken) : ids;
         });
       };
-      return page("").then(function (all) {
+      return whoAmI(tok).then(function () { return page(""); }).then(function (all) {
         var rows = new Array(all.length), i = 0;
         function next() {
           if (i >= all.length) return Promise.resolve();
           var k = i++;
-          return api("messages/" + all[k] + "?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject", tok).then(function (g) {
-            var h = {}; ((g.payload || {}).headers || []).forEach(function (x) { h[String(x.name).toLowerCase()] = x.value; });
-            var at = new Date(parseInt(g.internalDate || "0", 10));
-            rows[k] = { id: g.id, thread: g.threadId, at: isNaN(at) ? "" : at.toISOString().slice(0, 10),
-                        sender: gmailAddr(h.from), to: gmailAddr([h.to, h.cc].filter(Boolean).join(",")), subject: h.subject || "",
-                        snippet: String(g.snippet || "").slice(0, 160),
-                        direction: (g.labelIds || []).indexOf("SENT") >= 0 ? "sent" : "received" };
+          return api("messages/" + all[k] + "?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Message-ID", tok).then(function (g) {
+            rows[k] = rowOf(g);
           }).then(next);
         }
         var lanes = []; for (var n = 0; n < 3; n++) lanes.push(next());
@@ -1741,13 +1741,22 @@ Auto-included by docs/_layouts/default.html.
        sync button … no hourglass"): a page asks Gmail one search (a pitch's subject, its
        addresses), reads the whole conversations it finds, adds them to the list, says what it
        found, then runs the page's Python `then` — a few requests, never the cache */
+    /* a mail is SENT when it comes from the connected mailbox itself — not only when Gmail
+       labels it so: a phone's mail app leaves a copy of its own (Michel, 2026-12-06: "The reply
+       depends on the receiver not on the sender"); mid = the mail's own Message-ID, the same
+       on every copy, so one mail is one touch */
+    var owner = "";
     function rowOf(g) {
       var h = {}; ((g.payload || {}).headers || []).forEach(function (x) { h[String(x.name).toLowerCase()] = x.value; });
-      var at = new Date(parseInt(g.internalDate || "0", 10));
-      return { id: g.id, thread: g.threadId, at: isNaN(at) ? "" : at.toISOString().slice(0, 10),
-               sender: gmailAddr(h.from), to: gmailAddr([h.to, h.cc].filter(Boolean).join(",")), subject: h.subject || "",
+      var sender = gmailAddr(h.from);
+      return { id: g.id, mid: String(h["message-id"] || g.id).replace(/[<>]/g, ""), thread: g.threadId, at: gmailWhen(g.internalDate),
+               sender: sender, to: gmailAddr([h.to, h.cc].filter(Boolean).join(",")), subject: h.subject || "",
                snippet: String(g.snippet || "").slice(0, 160),
-               direction: (g.labelIds || []).indexOf("SENT") >= 0 ? "sent" : "received" };
+               direction: (g.labelIds || []).indexOf("SENT") >= 0 || (owner && sender === owner) ? "sent" : "received" };
+    }
+    function whoAmI(tok) {
+      if (owner) return Promise.resolve(owner);
+      return api("profile", tok).then(function (j) { owner = String(j.emailAddress || "").toLowerCase(); return owner; }).catch(function () { return ""; });
     }
     function search(qq, then) {
       var tok = gmailToken(), back = function (n) { if (then && window.lcPySend) window.lcPySend(String(then).replace("{n}", String(n))); };
@@ -1756,13 +1765,13 @@ Auto-included by docs/_layouts/default.html.
       say("⏳ asking Gmail: " + qq);
       if (window.lcxToast) window.lcxToast("⏳ Reading Gmail…", true);
       var rows = [];
-      api("messages?q=" + encodeURIComponent(qq) + "&maxResults=50", tok).then(function (j) {
+      whoAmI(tok).then(function () { return api("messages?q=" + encodeURIComponent(qq) + "&maxResults=50", tok); }).then(function (j) {
         var th = [];
         (j.messages || []).forEach(function (x) { if (th.indexOf(x.threadId) < 0) th.push(x.threadId); });
         return th.slice(0, 12).reduce(function (p, tid, k) {
           return p.then(function () {
             say("⏳ reading conversation " + (k + 1) + " of " + Math.min(th.length, 12) + "…");
-            return api("threads/" + tid + "?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject", tok)
+            return api("threads/" + tid + "?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Message-ID", tok)
               .then(function (g) { (g.messages || []).forEach(function (msg) { rows.push(rowOf(msg)); }); });
           });
         }, Promise.resolve());
@@ -2732,7 +2741,12 @@ Auto-included by docs/_layouts/default.html.
           var rows = fileRows(), text;
           try { text = /\.json$/i.test(filePath) ? JSON.stringify(rows, null, 2) + "\n" : window.jsyaml.dump(rows, { lineWidth: -1, noRefs: true }); }
           catch (e1) { fileEl._lcSaving = false; if (b) b.disabled = false; return; }
-          window.lcBench.read(filePath, fileEl).catch(function () { return null; }).then(function (cur) {
+          /* ONE SAVE AT A TIME, page-wide (Michel, 2026-12-06: autosave's red toast — a sync
+             changed three lists, three saves left at once, GitHub refuses simultaneous commits
+             on one branch): each waits for the one before */
+          var mine = (window._lcSaveChain || Promise.resolve()).catch(function () {}).then(function () {
+            return window.lcBench.read(filePath, fileEl).catch(function () { return null; });
+          }).then(function (cur) {
             var head = "";
             if (cur && cur.text && !/\.json$/i.test(filePath)) {
               var lines = String(cur.text).split("\n"), hl = [];
@@ -2740,7 +2754,9 @@ Auto-included by docs/_layouts/default.html.
               if (hl.length) head = hl.join("\n") + "\n";
             }
             return window.lcBench.write(filePath, head + text, "✍️ " + (lcId || bindId) + (quiet ? " (autosave)" : ""), cur ? cur.sha : (fileEl._lcBenchSha || null), fileEl);
-          }).then(function (sha) {
+          });
+          window._lcSaveChain = mine;
+          mine.then(function (sha) {
             fileEl._lcBenchSha = sha || fileEl._lcBenchSha;
             fileEl._lcSavedSig = JSON.stringify(rows);
             fileEl._lcDirty = JSON.stringify(fileRows()) !== fileEl._lcSavedSig;

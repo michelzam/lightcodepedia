@@ -31,6 +31,7 @@ Auto-included by docs/_layouts/default.html.
 .lc-form-url > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .lc-form-open { flex: none; font-size: .85em; padding: 0 .5em; border: 1px solid #c7d2e0; border-radius: 1em; color: #0066cc; text-decoration: none; background: #fff; }
 .lc-form-open:hover, .lc-form-open:focus-visible { border-color: #0066cc; background: #eff6ff; }
+.lc-form-busy button.lc-form-verb { background: #cbd5e1; color: #eef2f7; cursor: progress; }
 .lc-form { border: 1px solid #d0d0d0; border-radius: 8px; overflow: hidden; margin: 1em 0; background: white; }
 .lc-form-title { background: #f3f4f6; padding: 0.45em 0.9em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; color: #444; border-bottom: 1px solid #d0d0d0; display: flex; align-items: center; gap: 0.5em; }
 .lc-form-title .lc-form-name { color: #222; font-weight: 600; }
@@ -457,6 +458,14 @@ Auto-included by docs/_layouts/default.html.
     };
   }
 
+  window._lcFormBusy = function (bar, on) {
+    bar.classList.toggle("lc-form-busy", !!on);
+    bar.querySelectorAll("button.lc-form-verb").forEach(function (b) { b.disabled = !!on; });
+    var sp = bar.querySelector(".lc-ins-spin");
+    if (on && !sp) { sp = document.createElement("span"); sp.className = "lc-ins-spin"; sp.setAttribute("role", "status"); sp.setAttribute("aria-label", "running"); bar.appendChild(sp); }
+    if (!on && sp) sp.remove();
+  };
+
   // Fence-embedded per-field config: a field whose value is a config object —
   // {value, min, max, step} for a slider, or {value, options: [...]} for a
   // pick-list — declares its own widget, so no sliders=/options= attribute is
@@ -524,6 +533,11 @@ Auto-included by docs/_layouts/default.html.
       });
       bar.appendChild(b);
     });
+    /* A CARD FOLLOWS Object.busy (Michel, 2026-12-06: "Sync email is not grayed during
+       execution … for inspectors there is a kinda hourglass and the button stays gray until
+       completion. You should follow that example"): its buttons grey, a small wheel turns */
+    bar.setAttribute("data-obj", String(objName));
+    if (window._lcBusy && window._lcBusy[String(objName)]) window._lcFormBusy(bar, true);
     bodyEl.parentNode.appendChild(bar);
     bodyEl.parentNode.setAttribute("data-lc-say", cls);   /* a verb's refusal or error is said here too */
   }

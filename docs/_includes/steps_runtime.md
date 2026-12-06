@@ -4533,6 +4533,10 @@ for _n in _LC_PAGE_KEEP:           # the page's classes, back over the built-ins
       var shows = (host._lcLast && host._lcLast.cards || []).some(function (c) { return c.name === name; });
       if (shows && !host._lcHold) window._lcInspectorRender(host.getAttribute("data-lc-inspector"), JSON.stringify(host._lcLast));
     });
+    /* …and every card (form) showing it (2026-12-06) */
+    if (window._lcFormBusy) document.querySelectorAll(".lc-form-verbs[data-obj]").forEach(function (bar) {
+      if (bar.getAttribute("data-obj") === name) window._lcFormBusy(bar, on);
+    });
   };
 
   /* ── the sidecar: a big field, whole, beside its card ─────────────────── */

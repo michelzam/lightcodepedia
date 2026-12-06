@@ -43,9 +43,9 @@ Auto-included by docs/_layouts/default.html.
   window._lcVisitsReady = true;
 
   var SITE = { url: {{ site.data.visits_door.url | default: "" | jsonify }}, key: {{ site.data.visits_door.key | default: "" | jsonify }} };
-  var MAX = 40;                       /* rows per visit, at most */
+  var MAX = 40;                       /* rows per lesson of a visit, at most */
   var visit = Math.random().toString(36).slice(2, 10);
-  var sent = 0, seen = {}, line = null;
+  var sent = 0, seen = {}, line = null, here = "";   /* here: the lesson the rows belong to */
 
   function door() {
     var d = window.lcVisitsDoor || SITE;
@@ -87,13 +87,15 @@ Auto-included by docs/_layouts/default.html.
   /* A COURSE PAGE IS NAMED BY ITS COURSE PATH, never by the bench it runs from
      (2026-12-06): the runner's address carries the learner's repo, which would
      name them — only courses/<course>/module_NN/<page> leaves. */
-  function pageOf() {
-    var m = /[#&]src=gh:([^&]+)/.exec(location.hash || "");
-    if (m && /\/run(\.html)?$/i.test(location.pathname)) {
+  function pageOf(href) {
+    var u;
+    try { u = href ? new URL(href, location.href) : location; } catch (e) { u = location; }
+    var m = /[#&]src=gh:([^&]+)/.exec(u.hash || "");
+    if (m && /\/run(\.html)?$/i.test(u.pathname)) {
       var c = /(courses\/[^@]+?)(?:\.md)?(?:@.*)?$/.exec(decodeURIComponent(m[1]));
-      return c ? c[1].replace(/\/index$/, "") : location.pathname;
+      return c ? c[1].replace(/\/index$/, "") : u.pathname;
     }
-    return location.pathname;
+    return u.pathname;
   }
   /* THE VISIT ID (2026-12-06, Michel: "a generic id that can lead us to the
      bench, while remaining anonymous for others"): a learner's rows carry the
@@ -109,16 +111,17 @@ Auto-included by docs/_layouts/default.html.
 
   /* a learner's rows wait (four seconds at most) for the record's own id */
   var held = null;
-  function send(event, what, detail) {
+  function send(event, what, detail, page) {
     var d = door();
+    page = page || here;
     if (!line || !d || quiet() || sent >= MAX) return;
-    if (held) { held.push([event, what, detail]); return; }
+    if (held) { held.push([event, what, detail, page]); return; }
     if (kind() === "learner" && window.lcVisitIdPending && window.lcVisitIdPending()) {
-      held = [[event, what, detail]];
+      held = [[event, what, detail, page]];
       var go = function () {
         if (!held) return;
         var q = held; held = null;
-        q.forEach(function (x) { send(x[0], x[1], x[2]); });
+        q.forEach(function (x) { send(x[0], x[1], x[2], x[3]); });
       };
       document.addEventListener("lc-visit-id", go, { once: true });
       setTimeout(go, 4000);
@@ -126,7 +129,7 @@ Auto-included by docs/_layouts/default.html.
     }
     sent++;
     line.setAttribute("data-lc-sent", String(sent));
-    var row = { site: location.host, page: pageOf(), visit: visit, event: String(event).slice(0, 24),
+    var row = { site: location.host, page: page || pageOf(), visit: visit, event: String(event).slice(0, 24),
                 what: String(what || "").slice(0, 60), detail: String(detail || "").slice(0, 120),
                 device: device(), ref: from(), kind: kind() };
     var v = vid();
@@ -138,6 +141,11 @@ Auto-included by docs/_layouts/default.html.
         body: JSON.stringify({ p: row })
       }).catch(function () {});
     } catch (e) {}
+    /* THE SECONDS RIDE EVERY ACT (2026-12-06): a lesson closed by a frame torn
+       down (Canvas's next item, a closed tab) never says "hidden" — so each act
+       also tells the seconds so far, five more than last told at least, no timer.
+       The readers keep a visit's highest count; the leaving row still adds the rest. */
+    if (event !== "stay" && event !== "arrive") stay(true);
   }
   function once(event, what, detail) {
     var k = event + ":" + what;
@@ -165,12 +173,33 @@ Auto-included by docs/_layouts/default.html.
 
   /* seconds the page was in view: counted while visible, told when it hides */
   var shownAt = Date.now(), inView = 0, told = 0;
-  function stay() {
-    if (shownAt) { inView += Date.now() - shownAt; shownAt = 0; }
+  function stay(still) {
+    var now = Date.now();
+    if (shownAt) { inView += now - shownAt; shownAt = still ? now : 0; }
     var secs = Math.round(inView / 1000);
     if (secs - told < 5) return;
     told = secs;
     send("stay", "", String(secs));
+  }
+
+  /* ANOTHER LESSON, IN PLACE (Michel, 2026-12-06: "I left page 4 to go to page 3,
+     inside the same iframe"): the runner swaps lessons on the same page, no load.
+     The lesson left closes as a page would — its seconds, under its own path — and
+     the next one opens when its own notice line is drawn: arrive, a fresh count,
+     fresh first-press memory. The tab's visit number stays: one sitting, one journey. */
+  function leaveLesson() {
+    if (!line) return;
+    if (pageOf() === here) return;    /* the same lesson drawn again (a save, a fragment) */
+    if (document.visibilityState !== "hidden") stay();
+    line = null;                      /* the next lesson counts only if it wears the notice */
+  }
+  function enterLesson(el) {
+    line = el;
+    here = pageOf();
+    sent = 0; seen = {}; ran = {};
+    shownAt = document.visibilityState === "hidden" ? 0 : Date.now(); inView = 0; told = 0;
+    line.setAttribute("data-lc-sent", "0");
+    send("arrive", "", "");
   }
 
   function listen() {
@@ -181,7 +210,8 @@ Auto-included by docs/_layouts/default.html.
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") stay(); else shownAt = Date.now();
     });
-    window.addEventListener("pagehide", stay);
+    window.addEventListener("pagehide", function () { stay(); });
+    window.addEventListener("hashchange", leaveLesson);
     document.addEventListener("click", function (ev) {
       var t = ev.target;
       if (!t || !t.closest) return;
@@ -193,7 +223,10 @@ Auto-included by docs/_layouts/default.html.
       if ((el = t.closest("a[href^='mailto:']"))) return send("contact", "mail");
       if ((el = t.closest("a[href]"))) {
         var h = el.getAttribute("href") || "";
-        if (h.charAt(0) === "/" && h.charAt(1) !== "/") once("link", h.split("#")[0].slice(0, 60));
+        if (h.charAt(0) === "/" && h.charAt(1) !== "/") {
+          var to = pageOf(h);         /* a lesson link names the lesson, not /run.html */
+          once("link", (to.indexOf("courses/") === 0 ? to : h.split("#")[0]).slice(0, 60));
+        }
       }
     }, true);
     document.addEventListener("input", function (ev) {
@@ -211,12 +244,13 @@ Auto-included by docs/_layouts/default.html.
     el.dataset.lcVisitsDone = "1";
     el.classList.add("lc-visits");
     if (el.id && !el.getAttribute("data-lc-id")) el.setAttribute("data-lc-id", el.id);
-    if (line) return;                 /* one count per page */
-    line = el;
-    line.setAttribute("data-lc-sent", "0");
-    listen();
-    send("arrive", "", "");
+    if (line && line.isConnected && pageOf() === here) return;    /* one count per lesson */
+    if (line && pageOf() === here) { line = el; return; }            /* the same lesson, drawn again */
+    if (line) leaveLesson();          /* a lesson swapped without a hashchange */
+    if (!listening) { listening = true; listen(); }
+    enterLesson(el);
   }
+  var listening = false;
 
   if (window.lcRegisterUpgrader) {
     window.lcRegisterUpgrader("p.visits", upgradeVisits);
