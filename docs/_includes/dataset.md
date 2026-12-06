@@ -128,6 +128,7 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-cbtn.lc-dg-viewbtn { opacity: .35; }
 .lc-datagrid:hover .lc-dg-cbtn.lc-dg-viewbtn, .lc-dg-cbtn.lc-dg-viewbtn:focus-visible, .lc-dg-cbtn.lc-dg-view-on { opacity: 1; }
 .lc-dg-cbtn.lc-dg-view-on { border-color: #0066cc; color: #0066cc; background: #eff6ff; }
+.lc-dg-cbtn.lc-dg-viewbtn { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
 @media (hover: none) { .lc-dg-cbtn.lc-dg-viewbtn { opacity: .6; } }
 .lc-dg-cfind { padding: .2em 0 .5em; } .lc-dg-cfind .lc-dg-finput { max-width: 20em; }
 .lc-dg-cols { display: flex; gap: .6em; overflow-x: auto; align-items: flex-start; padding: 2.2em .1em .5em; scroll-snap-type: x proximity; }
@@ -2124,6 +2125,11 @@ Auto-included by docs/_layouts/default.html.
     var colView = viewAttr === "columns";
     try { var vk = localStorage.getItem(viewKey); if (vk) colView = vk === "columns"; } catch (e) {}
     var dragKey = null;
+    /* WHICH FIELD, when the class has several (Michel, 2026-12-06: "when a grid has multiple
+       states and enums, a long press/tap on that button should offer to choose between which.
+       Example: Touches") — the reader's pick, kept beside the view */
+    var byChoice = "";
+    try { byChoice = localStorage.getItem(viewKey + ":by") || ""; } catch (e) {}
     var colW = {};   /* a column's width the reader dragged, kept across repaints */
     /* COLUMNS IN THE READER'S ORDER (Michel, 2026-11-01: "the end user should
        be able to change the columns' order with d&d"): dragged by the header,
@@ -2413,7 +2419,12 @@ Auto-included by docs/_layouts/default.html.
       /* ▥ the field the columns stand on: by=, else the state, else the first enum shown */
       var byF = null, colVals = null;
       if (model) {
-        var byName = byAttr || model.state || cols.filter(function (c) { return model.fields[c] && model.fields[c].enum && model.fields[c].enum.length; })[0] || "";
+        /* every field the columns may stand on: the state, then the enums, in the class's order */
+        var byCands = (model.order || Object.keys(model.fields)).filter(function (c) {
+          var f = model.fields[c]; return f && !f.hidden && f.enum && f.enum.length && (f.state || c === byAttr || cols.indexOf(c) >= 0);
+        });
+        byCands.sort(function (a, b) { return (model.fields[b].state ? 1 : 0) - (model.fields[a].state ? 1 : 0); });
+        var byName = (byChoice && byCands.indexOf(byChoice) >= 0 ? byChoice : "") || byAttr || model.state || byCands[0] || "";
         var bf = byName && model.fields[byName];
         if (bf && bf.enum && bf.enum.length) {
           byF = byName;
@@ -2650,7 +2661,8 @@ Auto-included by docs/_layouts/default.html.
          follows needs none. */
       /* ▦ ⇄ ▥ the reader's switch, on every class grid with a state or an enum */
       if (byF) corner = "<button class='lc-dg-cbtn lc-dg-viewbtn" + (colsOn ? " lc-dg-view-on" : "") + "' type='button' aria-pressed='" + colsOn + "'"
-        + " title='" + (colsOn ? "back to rows" : "as columns, by " + esc(byF)) + "' aria-label='" + (colsOn ? "show as rows" : "show as columns") + "'>" + (colsOn ? "▦" : "▥") + "</button>" + corner;
+        + " title='" + (colsOn ? "back to rows" : "as columns, by " + esc(byF)) + (byCands.length > 1 ? " — hold to choose: " + esc(byCands.join(", ")) : "") + "'"
+        + " aria-label='" + (colsOn ? "show as rows" : "show as columns") + "'>" + (colsOn ? "▦" : "▥") + "</button>" + corner;
       var cardOn = !!(lcId && document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']"));
       var cardWritten = lcId && !cardOn && document.querySelector(".lc-form[data-bound='" + lcId + "']:not(.lc-dg-ondemand-card)");
       if (model && lcId && !cardWritten)
@@ -3270,12 +3282,46 @@ Auto-included by docs/_layouts/default.html.
         });
       });
       var vb = el.querySelector(".lc-dg-viewbtn");
-      if (vb) vb.addEventListener("click", function (e) {
-        e.stopPropagation();
-        colView = !colsOn;
-        try { localStorage.setItem(viewKey, colView ? "columns" : "rows"); } catch (e2) {}
+      var setView = function (on, by) {
+        colView = on;
+        if (by) byChoice = by;
+        try { localStorage.setItem(viewKey, colView ? "columns" : "rows"); if (by) localStorage.setItem(viewKey + ":by", by); } catch (e2) {}
         render(window.lcDatasets[bindId] || data);
-      });
+      };
+      /* a hold (or a right click) lists the fields the columns may stand on; "—" is rows */
+      var chooseBy = function () {
+        if (!window.lcPickMenu) return;
+        window.lcPickMenu(vb, byCands.map(function (c) {
+          var f = model.fields[c], vals = (f.enum || []).slice(0, 4).map(function (v) {
+            return f.state ? window.lcStateLook(model, v).label : (f.dress ? window.lcEnumLook(f, v).label : v); }).join(" · ");
+          return { v: c, label: "▥ " + (window.lcPrettifyKey ? window.lcPrettifyKey(c) : c) + (f.state ? " (state)" : "") + " — " + vals + ((f.enum || []).length > 4 ? " …" : ""), cur: colsOn && c === byF };
+        }), function (c) { if (c) setView(true, c); else setView(false); });
+      };
+      var held = false, holdT = null;
+      /* the release after a hold sends a click: swallowed, or it would close the list it opened */
+      var swallowNext = function () {
+        var sw = function (e) { e.stopPropagation(); e.preventDefault(); window.removeEventListener("click", sw, true); };
+        window.addEventListener("click", sw, true);
+        setTimeout(function () { window.removeEventListener("click", sw, true); }, 900);
+      };
+      if (vb) {
+        vb.addEventListener("pointerdown", function () {
+          held = false;
+          if (byCands.length < 2) return;
+          holdT = setTimeout(function () { held = true; swallowNext(); chooseBy(); }, 450);
+        });
+        ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { vb.addEventListener(ev, function () { clearTimeout(holdT); }); });
+        vb.addEventListener("contextmenu", function (e) {
+          if (byCands.length < 2) return;
+          e.preventDefault(); e.stopPropagation(); clearTimeout(holdT);
+          if (!held) { held = true; swallowNext(); chooseBy(); }
+        });
+        vb.addEventListener("click", function (e) {
+          e.stopPropagation();
+          if (held) { held = false; return; }   /* the hold opened the list: the release is not a tap */
+          setView(!colsOn);
+        });
+      }
       if (colsOn) {
         var moveTo = function (row, to, anchor) {
           var m = moves(row)[to];

@@ -1578,3 +1578,46 @@ def step_cols_rows(context, gid):
     n = context.page.locator(_g(gid) + " tbody tr").count()
     assert n >= 3 and context.page.locator(_g(gid) + " .lc-dg-col").count() == 0, n
     context.page.evaluate("() => { try { Object.keys(localStorage).filter(k => k.indexOf('lc_view:') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} }")
+
+
+# ── ▥ held: which field (2026-12-06) ──
+@when('I hold ▥ on the grid "{gid}"')
+def step_cols_hold(context, gid):
+    b = context.page.locator(_g(gid) + " .lc-dg-viewbtn")
+    b.scroll_into_view_if_needed()
+    box = b.bounding_box()
+    context.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    context.page.mouse.down()
+    context.page.wait_for_timeout(650)
+    context.page.mouse.up()
+    context.page.wait_for_timeout(300)
+
+
+@then('the list offers "{a}" and "{b}"')
+def step_cols_offers_fields(context, a, b):
+    txt = context.page.evaluate("() => [...document.querySelectorAll('.lc-dg-refmenu')].map(m => m.innerText).join('\\n')")
+    assert a in txt and b in txt, txt
+    n = context.page.locator(".lc-dg-col").count()
+    assert context.page.locator("[data-lc-id='tickets_grid'] .lc-dg-col").count() == 0, "the release toggled the view"
+
+
+@when('I pick "{label}" in that list')
+def step_cols_pick_field(context, label):
+    context.page.locator(".lc-dg-refmenu button.lc-dg-verb").filter(has_text=label).first.click()
+    context.page.wait_for_timeout(700)
+
+
+@then('the grid "{gid}" shows the columns "{labels}" by their labels')
+def step_cols_labels(context, gid, labels):
+    got = context.page.evaluate("(s) => [...document.querySelectorAll(s + ' .lc-dg-col .lc-dg-col-head .lc-dg-chip')].map(c => c.textContent.trim())", _g(gid))
+    assert got == [x.strip() for x in labels.split(",")], got
+
+
+@then('the grid "{gid}" wears ▥ that a hold does not open')
+def step_cols_single(context, gid):
+    step_cols_hold(context, gid)
+    assert context.page.locator(".lc-dg-refmenu").count() == 0, "a list opened for a single field"
+    # its release was a tap: back to rows for the next scenario
+    if context.page.locator(_g(gid) + " .lc-dg-col").count():
+        context.page.locator(_g(gid) + " .lc-dg-viewbtn").click()
+    context.page.evaluate("() => { try { Object.keys(localStorage).filter(k => k.indexOf('lc_view:') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} }")

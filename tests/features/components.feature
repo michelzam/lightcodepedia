@@ -623,6 +623,19 @@ Feature: Component gallery behaviors
     When I tap ▦ on the grid "tickets_grid"
     Then the grid "tickets_grid" shows rows again
 
+  Scenario: ▥ held, a grid with several enums or states lets the reader choose which one the columns stand on
+    Michel, 2026-12-06: "when a grid has multiple states and enums, a long press/tap on that button should offer
+    to choose between which. Example: Touches".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I hold ▥ on the grid "tickets_grid"
+    Then the list offers "Channel" and "Priority"
+    When I pick "Priority" in that list
+    Then the grid "tickets_grid" shows the columns "—, ⚪ 1, 🟡 3, 🔥 5" by their labels
+    When I tap ▦ on the grid "tickets_grid"
+    Then the grid "tickets_grid" shows rows again
+    And the grid "family_grid" wears ▥ that a hold does not open
+
   Scenario: An enum dressed like a state — the grid shows the emoji, the list keeps the value, a number stays a number
     Michel, 2026-12-06, "go enums": "let's use the enums a bit like states, with the format
     label:color:emoji, where only the label is stored … there is also a type: can be other than str".
