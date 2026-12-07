@@ -3767,7 +3767,7 @@
     "url": "/assets/ux-report.html#scenario_417"
   },
   {
-    "status": "❌",
+    "status": "✅",
     "scenario": "A property with a setter is a column you edit — the setter writes the real attributes",
     "feature": "A class wears a dataset — the grid dresses the rows",
     "tags": "",
