@@ -446,7 +446,7 @@ write — it is the same card a page declares with `master=`. A grid that a
 written card already follows does not need one, so it shows no ☷.
 **Hold** ☷ (or right-click) to choose where the card stands — **below**,
 **beside** or **behind** the grid, the three words of a page's `layout=`;
-behind makes the grid and its card two tabs. A tap then keeps the last
+beside wears the grip every beside part has, at the card's left border; behind makes the grid and its card two tabs. A tap then keeps the last
 choice, on this device.
 
 [the tickets, bare](#)

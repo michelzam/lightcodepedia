@@ -1456,6 +1456,28 @@ def step_card_behind(context, gid):
     assert st and st["grid"] and len(st["tabs"]) == 2 and st["hidden"] == "hidden", st
 
 
+@when('I drag the grip at the card\'s left border of "{gid}" {px:d} px to the right')
+def step_card_grip(context, gid, px):
+    g = context.page.locator(".lc-dg-pair:has([data-lc-id='%s']) > .lc-beside-grip" % gid)
+    assert g.count() == 1, "no grip at the card's left border"
+    box = g.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    context.page.mouse.move(x, y)
+    context.page.mouse.down()
+    for k in range(1, 7):
+        context.page.mouse.move(x + px * k / 6, y)
+        context.page.wait_for_timeout(40)
+    context.page.mouse.up()
+    context.page.wait_for_timeout(300)
+
+
+@then('the grid "{gid}" is wider than its card')
+def step_card_wider(context, gid):
+    w = context.page.evaluate("""(g) => [document.querySelector("[data-lc-id='" + g + "']").getBoundingClientRect().width,
+      document.querySelector(".lc-dg-ondemand[data-for='" + g + "']").getBoundingClientRect().width]""", gid)
+    assert w[0] > w[1] + 100, w
+
+
 @when('I open the tab "{name}" behind "{gid}"')
 def step_card_tab(context, name, gid):
     context.page.locator(".lc-behind:has([data-lc-id='%s']) .lc-behind-tab" % gid, has_text=name).click()

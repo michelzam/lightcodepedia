@@ -464,8 +464,9 @@
       });
     });
   }
-  /* the grid's ☷ behind reuses these tabs (dataset.md, 2026-12-07) */
+  /* the grid's ☷ behind and beside reuse these tabs and this grip (dataset.md, 2026-12-07) */
   window.lcBehindTabs = _behindTabs;
+  window.lcBesideGrip = function (row, el, col) { _besideGrip(row, el, col); };
   function _floatWrap(el) {
     var box = document.createElement("div");
     box.className = "lc-float";

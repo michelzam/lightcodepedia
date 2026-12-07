@@ -590,7 +590,9 @@ Feature: Component gallery behaviors
 
   Scenario: ☷ held offers below, beside and behind — beside stands side by side, behind is a tab, and a tap keeps the last one
     Michel, 2026-12-07: "the button who creates a form, if pressed long, should offer 3 options:
-    below, beside and behind" — the three words of the page's own layout=.
+    below, beside and behind" — the three words of the page's own layout=; then "when the form is
+    beside the grid, the form needs a handler to resize at its left border, as it should always
+    work for beside components".
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
     And I pick the row "Invoice copy" in the grid "tickets_bare"
@@ -599,6 +601,8 @@ Feature: Component gallery behaviors
     Then the pick list offers "below · beside · behind"
     When I choose "beside" in the pick list
     Then the card stands beside "tickets_bare" and shows "Invoice copy"
+    When I drag the grip at the card's left border of "tickets_bare" 120 px to the right
+    Then the grid "tickets_bare" is wider than its card
     When I hold ☷ on the grid "tickets_bare"
     And I choose "behind" in the pick list
     Then the card stands behind "tickets_bare", as a tab

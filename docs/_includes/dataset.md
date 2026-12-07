@@ -124,9 +124,8 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-cbtn.lc-dg-card-on { border-color: #0066cc; color: #0066cc; background: #eff6ff; }
 @media (hover: none) { .lc-dg-cbtn.lc-dg-cardbtn { opacity: .6; } }
 .lc-dg-pair > .lc-dg-ondemand { margin-top: .5em; }
-.lc-dg-pair-beside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1em; align-items: start; }
-.lc-dg-pair-beside > .lc-dg-ondemand { margin-top: 0; }
-@media (max-width: 600px) { .lc-dg-pair-beside { grid-template-columns: minmax(0, 1fr); } }
+.lc-dg-pair-beside { position: relative; align-items: start; }
+.lc-dg-pair-beside > .lc-dg-ondemand, .lc-dg-pair-beside > .lc-datagrid { margin-top: 0; min-width: 0; }
 /* ▥ a grid as columns (2026-12-06) */
 .lc-dg-cbtn.lc-dg-viewbtn { opacity: .35; }
 .lc-datagrid:hover .lc-dg-cbtn.lc-dg-viewbtn, .lc-dg-cbtn.lc-dg-viewbtn:focus-visible, .lc-dg-cbtn.lc-dg-view-on { opacity: 1; }
@@ -3405,7 +3404,7 @@ Auto-included by docs/_layouts/default.html.
         /* the grid and its card become one block, so a layout row or stack
            the grid sits in still counts one member */
         var pair2 = document.createElement("div");
-        pair2.className = "lc-dg-pair" + (how === "beside" ? " lc-dg-pair-beside" : how === "behind" ? " lc-behind" : "");
+        pair2.className = "lc-dg-pair" + (how === "beside" ? " lc-blocks lc-dg-pair-beside" : how === "behind" ? " lc-behind" : "");
         pair2.setAttribute("data-layout", how);
         el.parentNode.insertBefore(pair2, el);
         var hold = document.createElement("div");
@@ -3438,6 +3437,12 @@ Auto-included by docs/_layouts/default.html.
         } else {
           pair2.appendChild(el);
           pair2.appendChild(hold);
+          /* beside: the page's own beside row — equal columns, one on a phone, and the
+             grip at the card's left border every beside part wears (Michel, 2026-12-07) */
+          if (how === "beside") {
+            pair2.style.gridTemplateColumns = "repeat(2, 1fr)";
+            if (window.lcBesideGrip) window.lcBesideGrip(pair2, hold, 2);
+          }
         }
         if (window.lcScanElement) window.lcScanElement(hold);
         var made = hold.querySelector(".lc-form");
