@@ -600,7 +600,7 @@ Feature: Component gallery behaviors
     When I hold ☷ on the grid "tickets_bare"
     Then the pick list offers "below · beside · behind"
     When I choose "beside" in the pick list
-    Then the card stands beside "tickets_bare" and shows "Invoice copy"
+    Then the card stands beside "tickets_bare", top to top, and shows "Invoice copy"
     When I drag the grip at the card's left border of "tickets_bare" 120 px to the right
     Then the grid "tickets_bare" is wider than its card
     When I hold ☷ on the grid "tickets_bare"

@@ -1436,14 +1436,16 @@ def step_card_choose(context, word):
     context.page.wait_for_timeout(800)
 
 
-@then('the card stands beside "{gid}" and shows "{text}"')
+@then('the card stands beside "{gid}", top to top, and shows "{text}"')
 def step_card_beside(context, gid, text):
     step_card_shows(context, gid, text)
     box = context.page.evaluate("""(g) => { const grid = document.querySelector("[data-lc-id='" + g + "']");
       const card = document.querySelector(".lc-dg-ondemand[data-for='" + g + "']");
-      const a = grid.getBoundingClientRect(), b = card.getBoundingClientRect();
+      const form = card.querySelector(".lc-form") || card;
+      const a = grid.getBoundingClientRect(), b = form.getBoundingClientRect();
       return { gl: a.left, gr: a.right, cl: b.left, gt: a.top, ct: b.top }; }""", gid)
-    assert box["cl"] >= box["gr"] - 2 and abs(box["ct"] - box["gt"]) < 40, box
+    assert box["cl"] >= box["gr"] - 2, box
+    assert abs(box["ct"] - box["gt"]) <= 2, "the card's top is not the grid's: %r" % box
 
 
 @then('the card stands behind "{gid}", as a tab')

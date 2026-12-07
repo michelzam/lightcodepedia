@@ -126,6 +126,8 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-pair > .lc-dg-ondemand { margin-top: .5em; }
 .lc-dg-pair-beside { position: relative; align-items: start; }
 .lc-dg-pair-beside > .lc-dg-ondemand, .lc-dg-pair-beside > .lc-datagrid { margin-top: 0; min-width: 0; }
+/* beside: the card's top meets the grid's (Michel, 2026-12-07: "why … not aligned on top?" — the form's own 1em) */
+.lc-dg-pair-beside > .lc-dg-ondemand .lc-form:first-child, .lc-dg-pair-beside > .lc-dg-ondemand > :first-child { margin-top: 0; }
 /* ▥ a grid as columns (2026-12-06) */
 .lc-dg-cbtn.lc-dg-viewbtn { opacity: .35; }
 .lc-datagrid:hover .lc-dg-cbtn.lc-dg-viewbtn, .lc-dg-cbtn.lc-dg-viewbtn:focus-visible, .lc-dg-cbtn.lc-dg-view-on { opacity: 1; }
