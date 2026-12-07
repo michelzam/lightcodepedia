@@ -84,6 +84,18 @@ The full flow — armed button, files crossing to the bay, the manifest
 ledger, the `ship:` embed filling — is proven end to end in
 `tests/features/ship.feature`, with both sides of the wire stubbed.
 
+## 🧑‍🤝‍🧑 Another learner's app
+
+`ship:<app>@~<login>` is that learner's latest ship of `<app>` — in a runner's
+`src=`, or in the run page's own address: `run.html#src=ship:my_market@~ana`.
+Their bay is `<session>-<login>-bay` beside the reader's own bench (the org and
+the session come from this browser's pairing), so the same page works in any
+cohort and any org. A reader with no pairing — the author on the lab — finds
+it by its name: the one public repo called `…-<login>-bay`. `ship:<app>@owner/repo`
+names a bay outright. From a class, one line opens it in a new tab:
+`self.open_ship("my_market", self.login)` — the class marketplace's traders
+wear it as their 🚀 verb.
+
 ## 🔗 Related components & examples
 
 ```

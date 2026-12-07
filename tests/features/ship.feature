@@ -309,3 +309,21 @@ Feature: 🚀 Ship — the author-designed deployment component
     When I navigate to "/run.html#src=gh:acme/demo-vault/courses/demo/mod/gate.md"
     And I wait for the page to be interactive
     Then the ship "shut" is hidden and the ship "open" is shown
+
+  Scenario: Another learner's app opens from its address — their bay found in this reader's cohort
+    Michel, 2026-12-07, the marketplace's traders: "a link to the student's bay's app … so we
+    can admire their work", the cohort "extracted dynamically, so this would work in another
+    cohort/org". ship:<app>@~<login> is that learner's latest ship.
+
+    Given this browser sits in the session "hub" with the bench "acme/hub-bo"
+    And the bay "acme/hub-ana-bay" has "my_market" at "abc1234" with entry "app.md", whose text is "Ana's market, shipped"
+    When I navigate to "/run.html#src=ship:my_market@~ana"
+    And I wait for the page to be interactive
+    Then the page shows "Ana's market, shipped"
+
+  Scenario: A reader with no pairing finds the learner's bay by its name
+    Given the public repos named like "ana-bay" are "zed/ana-bay-notes, acme/hub-ana-bay"
+    And the bay "acme/hub-ana-bay" has "my_market" at "abc1234" with entry "app.md", whose text is "Ana's market, shipped"
+    When I navigate to "/run.html#src=ship:my_market@~ana"
+    And I wait for the page to be interactive
+    Then the page shows "Ana's market, shipped"

@@ -327,3 +327,42 @@ def step_shipped_app_tab(context, name):
 def step_bay_never_received(context, path):
     assert path not in getattr(context, "bay_puts", {}), "the bay got %s" % path
 
+
+
+@given('this browser sits in the session "{session}" with the bench "{bench}"')
+def step_paired_bench(context, bench, session):
+    context.page.add_init_script(
+        "try { localStorage.setItem('lc_ed_repo', %s); localStorage.setItem('lc_ed_session', %s); } catch (e) {}"
+        % (json.dumps(bench), json.dumps(session)))
+
+
+@given('the bay "{repo}" has "{app}" at "{sha}" with entry "{entry}", whose text is "{text}"')
+def step_learner_bay(context, repo, app, sha, entry, text):
+    ledger = json.dumps({app: {"sha": sha, "entry": entry, "files": [entry]}})
+    page = "# " + text + "\n\n" + text + "\n"
+
+    def manifest(route):
+        route.fulfill(status=200, content_type="application/json", body=ledger)
+
+    def body(route):
+        route.fulfill(status=200, content_type="text/plain; charset=utf-8", body=page)
+    context.page.route("**/api.github.com/repos/" + repo + "/contents/manifest.json*", manifest)
+    context.page.route("**/raw.githubusercontent.com/" + repo + "/**/manifest.json*", manifest)
+    path = app + "_" + sha + "/" + entry
+    context.page.route("**/api.github.com/repos/" + repo + "/contents/" + path + "*", body)
+    context.page.route("**/raw.githubusercontent.com/" + repo + "/**/" + path + "*", body)
+
+
+@given('the public repos named like "{name}" are "{repos}"')
+def step_repo_search(context, name, repos):
+    items = [{"full_name": r.strip(), "name": r.strip().split("/")[1], "owner": {"login": r.strip().split("/")[0]},
+              "pushed_at": "2026-12-0%dT00:00:00Z" % (i + 1)} for i, r in enumerate(repos.split(","))]
+
+    def fulfill(route):
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"items": items}))
+    context.page.route("**/api.github.com/search/repositories*", fulfill)
+
+
+@then('the page shows "{text}"')
+def step_page_shows(context, text):
+    expect(context.page.locator("body")).to_contain_text(text, timeout=20_000)

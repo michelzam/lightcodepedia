@@ -1522,6 +1522,14 @@ class Object:
             js.window.open(str(url), "_blank")
         return self
 
+    def open_ship(self, app, who):
+        """Open a learner's latest ship of an app in a new tab — their bay is
+        found from their login, in this reader's cohort (runner.md)."""
+        fn = getattr(js.window, "lcShipOfLearner", None)
+        if fn and app and who:
+            js.window.open(str(fn(str(app), str(who))), "_blank")
+        return self
+
     def read_repo(self, repo, path, then, said=None):
         """Read a file from a GitHub repo with the reader's own key — a
         private repo too. Its text lands in then(text); a refusal or a

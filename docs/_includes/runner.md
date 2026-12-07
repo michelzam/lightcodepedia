@@ -520,7 +520,45 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
      on every press of 🚀). So the embed resolves through the bay's manifest —
      latest sha per app — fetched raw and KEYLESS: what this renders is
      exactly what anyone with the link sees, and the lesson can say so. */
+  /* ANOTHER LEARNER'S APP (Michel, 2026-12-07, the marketplace's traders: "a
+     link to the student's bay's app … so we can admire their work", the
+     cohort "extracted dynamically, so this would work in another
+     cohort/org"): ship:<app>@~<login> is that learner's latest ship. Their
+     bay is <session>-<login>-bay beside the reader's own bench, the session
+     and the org read from this browser's pairing; a reader with none (the
+     author on the lab) asks GitHub for the one public repo named
+     …-<login>-bay — keyless, a bay is public. ship:<app>@<owner>/<repo>
+     names a bay outright. */
+  function bayOfLearner(who) {
+    who = String(who || "").replace(/^~/, "");
+    if (!who) return Promise.resolve("");
+    var bench = "", session = "";
+    try { bench = localStorage.getItem("lc_ed_repo") || ""; session = localStorage.getItem("lc_ed_session") || ""; } catch (e) {}
+    var org = bench.split("/")[0], tail = ("-" + who + "-bay").toLowerCase();
+    var search = function () {
+      return fetch("https://api.github.com/search/repositories?q=" + encodeURIComponent(who + "-bay in:name") + "&sort=updated&per_page=30")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          var hit = ((d && d.items) || []).filter(function (x) { return String(x.name).toLowerCase().slice(-tail.length) === tail; })
+            .sort(function (a, b) { return (b.owner.login === org) - (a.owner.login === org) || String(b.pushed_at).localeCompare(String(a.pushed_at)); })[0];
+          return hit ? hit.full_name : "";
+        })
+        .catch(function () { return ""; });
+    };
+    if (!org || !session) return search();
+    var repo = org + "/" + session + "-" + who + "-bay";
+    return readLedger(repo, "").then(function (m) { return m ? repo : search(); }, search);
+  }
+  window.lcShipOfLearner = function (app, who) {
+    return (window.lcHref ? window.lcHref("/run.html") : "/run.html") + "#src=ship:" + app + "@~" + String(who || "").replace(/^~/, "");
+  };
   function resolveShip(name, bayAttr, hostRepo) {
+    var at = String(name).indexOf("@");
+    if (at > 0) {
+      var who = String(name).slice(at + 1), app = String(name).slice(0, at);
+      if (who.charAt(0) !== "~") return resolveShip(app, who, hostRepo);
+      return bayOfLearner(who).then(function (repo) { return repo ? resolveShip(app, repo, hostRepo) : null; });
+    }
     var seg = String(bayAttr || "").split("/").filter(Boolean);
     var repo = seg.slice(0, 2).join("/"), base = seg.slice(2).join("/");
     if (!repo) {
@@ -969,6 +1007,8 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
   /* src comes from the IAL attribute (embedded examples) or the page hash
      (the /run page). Attribute wins, so a component page can host a live demo. */
   function render(status, root, fixedSrc, bar) {
+    /* the address can name a ship too: run.html#src=ship:<app>@~<login> */
+    if (!fixedSrc && /^ship:/.test(hashSrc() || "")) fixedSrc = hashSrc();
     var shipM = fixedSrc && /^ship:(.+)$/.exec(fixedSrc);
     if (shipM) {
       if (!root.dataset.lcMorph) { status.style.display = ""; status.textContent = "Looking up your latest ship…"; }

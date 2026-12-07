@@ -87,6 +87,8 @@ Auto-included by docs/_layouts/default.html.
       .map(function (s) { return s.trim(); }).filter(Boolean);
     var editable = el.getAttribute("editable") === "true";
 
+    /* a class built on this query is derived, never typed into (dataset.md) */
+    (window.lcQueryOut = window.lcQueryOut || {})[outId] = 1;
     var chip = document.createElement("span");
     chip.className = "lc-query";
     chip.setAttribute("data-lc-id", outId);

@@ -253,6 +253,9 @@ Auto-included by docs/_layouts/default.html.
 (function () {
 
   var _lcSiteRepo = {{ site.github.repository_nwo | default: "" | jsonify }};
+  window.lcDerivedClass = window.lcDerivedClass || function (m) {
+    return !!(m && m.src && (window.lcQueryOut || {})[m.src]);
+  };
   window.lcDatasets = window.lcDatasets || {};
   window.lcDatasetListeners = window.lcDatasetListeners || {};
 
@@ -2291,6 +2294,11 @@ Auto-included by docs/_layouts/default.html.
          is the state, which are typed, which are locked; obj is the object's
          name, the grid's own business, never a column */
       var model = (window.lcModels || {})[bindId] || null;
+      /* A CLASS BUILT ON A QUERY IS READ-ONLY BY NATURE (Michel, 2026-12-07, the
+         marketplace's traders: "should not let delete available in the grid,
+         since it's based on a query"): its rows are answers, not records — no
+         ＋, no 🗑, no cell to type in; its properties and its verbs stay. */
+      if (window.lcDerivedClass(model)) editSaid = "false";
       var cols    = allCols.filter(function (c) { return c !== "url" && !(model && (c === "obj" || c.charAt(0) === "_" || !model.fields[c] || model.fields[c].hidden)); });
       /* a class's columns in the class's order, whatever order the rows
          bring them in — a database hands them back alphabetically (Michel,
@@ -2660,7 +2668,7 @@ Auto-included by docs/_layouts/default.html.
         + (!dbR && roRemote ? "<button class='lc-dg-cbtn lc-dg-refresh lc-dg-roreload' type='button' title='read it again — the list lives elsewhere' aria-label='read the list again'>↻</button>" : "")
         + (filePath ? "<button class='lc-dg-cbtn lc-dg-filesave" + (fileDirty ? " lc-dg-pending" : "") + "' type='button'" + (fileDirty || fileEl._lcSaving ? "" : " disabled")
            + " title='" + esc((fileDirty ? "changes not saved yet — keep these rows (" : "nothing new to save (") + filePath + ")") + "' aria-label='💾 save'>💾</button>" : "")
-        + (model ? "<button class='lc-dg-cbtn lc-dg-new' type='button' title='a new " + esc(bindId) + "' aria-label='a new " + esc(bindId) + "'>＋</button>" : "");
+        + (model && !window.lcDerivedClass(model) ? "<button class='lc-dg-cbtn lc-dg-new' type='button' title='a new " + esc(bindId) + "' aria-label='a new " + esc(bindId) + "'>＋</button>" : "");
       /* ☷ THE CARD ON DEMAND (Michel, 2026-12-06: "I would start with a simple card
          (master/detail) under the grid"): a class grid with an id shows or hides,
          under itself, the card that follows its picked row — the page's own card
@@ -2948,7 +2956,7 @@ Auto-included by docs/_layouts/default.html.
             var theirs = window.lcNotMine(rm, row);
             /* a class that declares its own delete — @transition("open",
                guard=…) — says when itself: its verb above stands for 🗑 */
-            if (!(rm.transitions && rm.transitions["delete"]))
+            if (!(rm.transitions && rm.transitions["delete"]) && !window.lcDerivedClass(rm))
               items.push({ n: "delete", ok: !theirs, hint: theirs ? "not yours — " + theirs + "'s row" : "", label: "🗑 Delete", danger: true });
             var menu = document.createElement("div");
             menu.className = "lc-dg-menu";
