@@ -1402,6 +1402,66 @@ def step_card_gone(context, gid):
     assert on == "false", on
 
 
+# ── ☷ held: below, beside, behind (2026-12-07) ──
+@when('I hold ☷ on the grid "{gid}"')
+def step_card_hold(context, gid):
+    b = context.page.locator("[data-lc-id='%s'] .lc-dg-cardbtn" % gid)
+    b.scroll_into_view_if_needed()
+    box = b.bounding_box()
+    context.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    context.page.mouse.down()
+    context.page.wait_for_timeout(700)
+    context.page.mouse.up()
+    context.page.wait_for_timeout(300)
+
+
+@then('☷ on the grid "{gid}" says "{title}"')
+def step_card_title(context, gid, title):
+    got = context.page.locator("[data-lc-id='%s'] .lc-dg-cardbtn" % gid).get_attribute("title")
+    assert got == title, got
+
+
+@then('the pick list offers "{words}"')
+def step_card_menu(context, words):
+    menu = context.page.locator(".lc-dg-refmenu")
+    menu.wait_for(timeout=5_000)
+    got = menu.inner_text()
+    for w in words.split(" · "):
+        assert w in got, "%s not offered: %r" % (w, got)
+
+
+@when('I choose "{word}" in the pick list')
+def step_card_choose(context, word):
+    context.page.locator(".lc-dg-refmenu button", has_text=word).first.click()
+    context.page.wait_for_timeout(800)
+
+
+@then('the card stands beside "{gid}" and shows "{text}"')
+def step_card_beside(context, gid, text):
+    step_card_shows(context, gid, text)
+    box = context.page.evaluate("""(g) => { const grid = document.querySelector("[data-lc-id='" + g + "']");
+      const card = document.querySelector(".lc-dg-ondemand[data-for='" + g + "']");
+      const a = grid.getBoundingClientRect(), b = card.getBoundingClientRect();
+      return { gl: a.left, gr: a.right, cl: b.left, gt: a.top, ct: b.top }; }""", gid)
+    assert box["cl"] >= box["gr"] - 2 and abs(box["ct"] - box["gt"]) < 40, box
+
+
+@then('the card stands behind "{gid}", as a tab')
+def step_card_behind(context, gid):
+    st = context.page.evaluate("""(g) => { const card = document.querySelector(".lc-dg-ondemand[data-for='" + g + "']");
+      if (!card) return null; const pair = card.closest(".lc-behind");
+      return { tabs: pair ? [...pair.querySelectorAll(".lc-behind-tab")].map(t => t.textContent.trim()) : [],
+               hidden: getComputedStyle(card.closest(".lc-behind-pane")).visibility,
+               grid: !!pair && !!pair.querySelector("[data-lc-id='" + g + "']") }; }""", gid)
+    assert st and st["grid"] and len(st["tabs"]) == 2 and st["hidden"] == "hidden", st
+
+
+@when('I open the tab "{name}" behind "{gid}"')
+def step_card_tab(context, name, gid):
+    context.page.locator(".lc-behind:has([data-lc-id='%s']) .lc-behind-tab" % gid, has_text=name).click()
+    context.page.wait_for_timeout(500)
+
+
 # ── 📏 Rule (2026-12-06) ──
 def _obj_of(context, cls, key, val):
     return context.page.evaluate("""([c, k, v]) => { const r = (window.lcDatasets[c] || []).filter(x => x[k] === v)[0]; return r ? r.obj : null; }""", [cls, key, val])

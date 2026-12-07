@@ -588,6 +588,28 @@ Feature: Component gallery behaviors
     When I tap ☷ on the grid "tickets_bare"
     Then no card stands under "tickets_bare"
 
+  Scenario: ☷ held offers below, beside and behind — beside stands side by side, behind is a tab, and a tap keeps the last one
+    Michel, 2026-12-07: "the button who creates a form, if pressed long, should offer 3 options:
+    below, beside and behind" — the three words of the page's own layout=.
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I pick the row "Invoice copy" in the grid "tickets_bare"
+    Then ☷ on the grid "tickets_bare" says "the picked row's card, under the grid — hold: below, beside or behind"
+    When I hold ☷ on the grid "tickets_bare"
+    Then the pick list offers "below · beside · behind"
+    When I choose "beside" in the pick list
+    Then the card stands beside "tickets_bare" and shows "Invoice copy"
+    When I hold ☷ on the grid "tickets_bare"
+    And I choose "behind" in the pick list
+    Then the card stands behind "tickets_bare", as a tab
+    When I open the tab "card" behind "tickets_bare"
+    Then the card under "tickets_bare" shows "Invoice copy"
+    When I open the tab "the tickets, bare" behind "tickets_bare"
+    And I tap ☷ on the grid "tickets_bare"
+    Then no card stands under "tickets_bare"
+    When I tap ☷ on the grid "tickets_bare"
+    Then the card stands behind "tickets_bare", as a tab
+
   Scenario: 📏 a Rule between fields narrows the pick list, refuses a breaking edit and has its floor on the diagram
     Michel, 2026-12-06: "rules = Rule('...') so that it can be detected/scanned" → "go rule";
     "for the rule, make a separate layer (vs attr and methods) with name only and make the details visible just on hover".

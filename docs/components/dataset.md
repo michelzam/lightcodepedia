@@ -444,6 +444,10 @@ A grid on a class, with an id, wears **☷** in its corner: a tap shows the
 card of the picked row under the grid, a second tap hides it. Nothing to
 write — it is the same card a page declares with `master=`. A grid that a
 written card already follows does not need one, so it shows no ☷.
+**Hold** ☷ (or right-click) to choose where the card stands — **below**,
+**beside** or **behind** the grid, the three words of a page's `layout=`;
+behind makes the grid and its card two tabs. A tap then keeps the last
+choice, on this device.
 
 [the tickets, bare](#)
 {: .datagrid source="Ticket" #tickets_bare }
@@ -744,7 +748,7 @@ Feature: A default can be a function
 - `source="id"` wires a view to the dataset; multiple views can share one dataset.
 - `class X(Object, source="id")` makes the dataset a class: a grid on `X` dresses the same rows (see above).
 - **A reference to a page part** — `feature = Attr(Feature)` on a class: its card picks among the page's own proofs, by their titles, and the row keeps the proof's **id** (`feature_01`), saved and read back as written — a proof on another page stays named, never blanked. The same for any part: `Attr(Datagrid)`, `Attr(Mdpad)`.
-- A class over a **learner's file** — `{: .dataset #id save="their/file.yaml" }`, read from their bench — puts a **💾** in its grid's corner: the objects' rows go back to that file (their fields, never the engine's marks), and the card's picks with them.
+- A class over a **learner's file** — `{: .dataset #id save="their/file.yaml" }`, read from their bench — puts a **💾** in its grid's corner: the objects' rows go back to that file (their fields, never the engine's marks), and the card's picks with them. 💾 turns amber while the list holds changes, and stays grey while there is nothing new to save.
 - Click any **column header** to sort. Sorting persists through pagination.
 - Add a **`url` column** to make rows clickable links.
 

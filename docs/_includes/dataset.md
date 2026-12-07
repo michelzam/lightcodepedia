@@ -124,6 +124,9 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-cbtn.lc-dg-card-on { border-color: #0066cc; color: #0066cc; background: #eff6ff; }
 @media (hover: none) { .lc-dg-cbtn.lc-dg-cardbtn { opacity: .6; } }
 .lc-dg-pair > .lc-dg-ondemand { margin-top: .5em; }
+.lc-dg-pair-beside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1em; align-items: start; }
+.lc-dg-pair-beside > .lc-dg-ondemand { margin-top: 0; }
+@media (max-width: 600px) { .lc-dg-pair-beside { grid-template-columns: minmax(0, 1fr); } }
 /* ▥ a grid as columns (2026-12-06) */
 .lc-dg-cbtn.lc-dg-viewbtn { opacity: .35; }
 .lc-datagrid:hover .lc-dg-cbtn.lc-dg-viewbtn, .lc-dg-cbtn.lc-dg-viewbtn:focus-visible, .lc-dg-cbtn.lc-dg-view-on { opacity: 1; }
@@ -166,6 +169,7 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-frow th { padding: 2px 4px; background: #f8fafc; }
 .lc-dg-finput { width: 100%; min-width: 3em; box-sizing: border-box; font: inherit; font-size: .85em; font-weight: normal; padding: .15em .35em; border: 1px solid #cbd5e1; border-radius: 5px; }
 .lc-dg-cbtn.lc-dg-filesave.lc-dg-saving { opacity: .6; cursor: progress; }
+.lc-dg-cbtn.lc-dg-filesave[disabled]:not(.lc-dg-saving), .lc-dg-cbtn.lc-dg-filesave[disabled]:not(.lc-dg-saving):hover { opacity: .35; cursor: default; border-color: #c7d2e0; color: #475569; background: #fff; }
 .lc-dg-cbtn.lc-dg-filesave.lc-dg-saved { border-color: #bbf7d0; color: #16a34a; }
 .lc-dg-cbtn.lc-dg-filesave.lc-dg-pending { position: relative; border-color: #f59e0b; background: #fffbeb; }
 .lc-dg-cbtn.lc-dg-filesave.lc-dg-pending::after { content: ""; position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; }
@@ -2121,6 +2125,7 @@ Auto-included by docs/_layouts/default.html.
        clears it. The reader's own view: nothing written, nothing published. */
     var fOn = false, fVals = {}, fFocus = null, fTimer = null;
     /* the reader's own choice of view, per page and grid, wins over the author's */
+    var cardLayout = function () { try { var v = localStorage.getItem(viewKey + ":card"); return v === "beside" || v === "behind" ? v : "below"; } catch (e) { return "below"; } };
     var viewKey = "lc_view:" + location.pathname + "#" + (el.getAttribute("data-lc-id") || el.getAttribute("data-bind") || "");
     var colView = viewAttr === "columns";
     try { var vk = localStorage.getItem(viewKey); if (vk) colView = vk === "columns"; } catch (e) {}
@@ -2652,7 +2657,8 @@ Auto-included by docs/_layouts/default.html.
             + (st === "dirty" || st === "error" ? "" : " disabled") + " title='" + esc(stTip) + "' aria-label='" + esc(stTip) + "'>"
             + "<span>" + { ok: "✓", dirty: "●", saving: "⟳", error: "⚠" }[st] + "</span></button>" : "")
         + (!dbR && roRemote ? "<button class='lc-dg-cbtn lc-dg-refresh lc-dg-roreload' type='button' title='read it again — the list lives elsewhere' aria-label='read the list again'>↻</button>" : "")
-        + (filePath ? "<button class='lc-dg-cbtn lc-dg-filesave" + (fileDirty ? " lc-dg-pending" : "") + "' type='button' title='" + esc((fileDirty ? "changes not saved yet — " : "") + "keep these rows (" + filePath + ")") + "' aria-label='💾 save'>💾</button>" : "")
+        + (filePath ? "<button class='lc-dg-cbtn lc-dg-filesave" + (fileDirty ? " lc-dg-pending" : "") + "' type='button'" + (fileDirty || fileEl._lcSaving ? "" : " disabled")
+           + " title='" + esc((fileDirty ? "changes not saved yet — keep these rows (" : "nothing new to save (") + filePath + ")") + "' aria-label='💾 save'>💾</button>" : "")
         + (model ? "<button class='lc-dg-cbtn lc-dg-new' type='button' title='a new " + esc(bindId) + "' aria-label='a new " + esc(bindId) + "'>＋</button>" : "");
       /* ☷ THE CARD ON DEMAND (Michel, 2026-12-06: "I would start with a simple card
          (master/detail) under the grid"): a class grid with an id shows or hides,
@@ -2667,7 +2673,8 @@ Auto-included by docs/_layouts/default.html.
       var cardWritten = lcId && !cardOn && document.querySelector(".lc-form[data-bound='" + lcId + "']:not(.lc-dg-ondemand-card)");
       if (model && lcId && !cardWritten)
         corner = "<button class='lc-dg-cbtn lc-dg-cardbtn" + (cardOn ? " lc-dg-card-on" : "") + "' type='button' aria-pressed='" + cardOn + "'"
-          + " title='" + (cardOn ? "hide the card" : "the picked row's card, under the grid") + "' aria-label='" + (cardOn ? "hide the card" : "show the card") + "'>☷</button>" + corner;
+          + " title='" + (cardOn ? "hide the card" : "the picked row&#39;s card, " + ({ beside: "beside", behind: "behind" }[cardLayout()] || "under") + " the grid") + " — hold: below, beside or behind'"
+          + " aria-label='" + (cardOn ? "hide the card" : "show the card") + "'>☷</button>" + corner;
       /* 🔎 where it helps: a list longer than ten rows (or a filter already on) */
       if (fOn || data.length > 10) corner = "<button class='lc-dg-cbtn lc-dg-findbtn" + (fOn ? " lc-dg-find-on" : "") + "' type='button' aria-pressed='" + fOn + "'"
         + " title='" + (fOn ? esc(fShown + " of " + data.length + " rows — tap to clear the filter") : "filter the rows") + "'"
@@ -3036,7 +3043,8 @@ Auto-included by docs/_layouts/default.html.
             .then(function () {
               fileEl._lcSaving = false;
               var b3 = el.querySelector(".lc-dg-filesave");
-              if (b3) { b3.disabled = false; b3.classList.remove("lc-dg-saving"); }
+              /* 💾 GREY WHILE NOTHING IS NEW (Michel, 2026-12-07) */
+              if (b3) { b3.disabled = !fileEl._lcDirty; b3.classList.remove("lc-dg-saving"); }
               if (fileEl._lcSaveAgain) { fileEl._lcSaveAgain = false; fileEl._lcSaveNow(quiet); }
             });
         };
@@ -3070,7 +3078,7 @@ Auto-included by docs/_layouts/default.html.
               fsb.classList.remove("lc-dg-pending");
             })
             .catch(function (e3) { window.lcxToast && window.lcxToast("Save failed: " + (e3.message || e3), false); })
-            .then(function () { fsb.disabled = false; });
+            .then(function () { fsb.disabled = JSON.stringify(fileRows()) === fileEl._lcSavedSig; });
         });
         var nb = el.querySelector(".lc-dg-new");
         var make = function (kind) {
@@ -3382,39 +3390,88 @@ Auto-included by docs/_layouts/default.html.
         });
       }
       var cb = el.querySelector(".lc-dg-cardbtn");
-      if (cb) cb.addEventListener("click", function (e) {
-        e.stopPropagation();
-        var held = document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']");
-        if (held) {
-          /* off: the card goes, the grid stands where the pair stood */
-          var pair = held.parentNode;
-          held.remove();
-          if (pair && pair.classList.contains("lc-dg-pair") && pair.parentNode) { pair.parentNode.insertBefore(el, pair); pair.remove(); }
+      var hideCard = function () {
+        var hold = document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']");
+        if (!hold) return;
+        /* off: the card goes, the grid stands where the pair stood */
+        var pair = el.closest(".lc-dg-pair");
+        if (pair && pair.parentNode) { pair.parentNode.insertBefore(el, pair); pair.remove(); }
+        else hold.remove();
+      };
+      /* ☷ BELOW, BESIDE OR BEHIND (Michel, 2026-12-07: "the button who creates a form, if
+         pressed long, should offer 3 options: below, beside and behind") — the three words
+         of the page's own layout=; behind wears the same tabs as a layout="behind" part */
+      var showCard = function (how) {
+        /* the grid and its card become one block, so a layout row or stack
+           the grid sits in still counts one member */
+        var pair2 = document.createElement("div");
+        pair2.className = "lc-dg-pair" + (how === "beside" ? " lc-dg-pair-beside" : how === "behind" ? " lc-behind" : "");
+        pair2.setAttribute("data-layout", how);
+        el.parentNode.insertBefore(pair2, el);
+        var hold = document.createElement("div");
+        hold.className = "lc-dg-ondemand";
+        hold.setAttribute("data-for", lcId);
+        var p = document.createElement("p");
+        p.className = "form";
+        p.setAttribute("master", lcId);
+        var a = document.createElement("a");
+        a.href = "#";
+        a.textContent = bindId;
+        p.appendChild(a);
+        hold.appendChild(p);
+        if (how === "behind") {
+          var pane = function (n, front, tab) {
+            var d = document.createElement("div");
+            d.className = "lc-behind-pane" + (front ? " lc-on" : "");
+            d.setAttribute("role", "tabpanel");
+            d._lcTab = tab;
+            d.appendChild(n);
+            pair2.appendChild(d);
+          };
+          var gt = el.querySelector(":scope > .lc-datagrid-title");
+          pane(el, true, { text: (gt ? gt.textContent.replace(/^\W+/, "") : "") || bindId, kind: "datagrid" });
+          pane(hold, false, { text: "card", kind: "form" });
+          var bar = document.createElement("div");
+          bar.className = "lc-behind-bar"; bar.setAttribute("role", "tablist");
+          pair2.appendChild(bar);
+          if (window.lcBehindTabs) window.lcBehindTabs(pair2);
         } else {
-          /* on: the grid and its card become one block, so a layout row or
-             stack the grid sits in still counts one member */
-          var pair2 = document.createElement("div");
-          pair2.className = "lc-dg-pair";
-          el.parentNode.insertBefore(pair2, el);
           pair2.appendChild(el);
-          var hold = document.createElement("div");
-          hold.className = "lc-dg-ondemand";
-          hold.setAttribute("data-for", lcId);
-          var p = document.createElement("p");
-          p.className = "form";
-          p.setAttribute("master", lcId);
-          var a = document.createElement("a");
-          a.href = "#";
-          a.textContent = bindId;
-          p.appendChild(a);
-          hold.appendChild(p);
           pair2.appendChild(hold);
-          if (window.lcScanElement) window.lcScanElement(hold);
-          var made = hold.querySelector(".lc-form");
-          if (made) made.classList.add("lc-dg-ondemand-card");
         }
-        render(window.lcDatasets[bindId] || data);
-      });
+        if (window.lcScanElement) window.lcScanElement(hold);
+        var made = hold.querySelector(".lc-form");
+        if (made) made.classList.add("lc-dg-ondemand-card");
+      };
+      if (cb) {
+        var cardHeld = false, cardT = null;
+        var chooseCard = function () {
+          var on = !!document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']"), cur = cardLayout();
+          window.lcPickMenu(cb, [["below", "☷ below the grid"], ["beside", "☷ beside the grid"], ["behind", "☷ behind the grid, as a tab"]].map(function (o) {
+            return { v: o[0], label: o[1], cur: on && o[0] === cur };
+          }), function (how) {
+            hideCard();
+            if (how) { try { localStorage.setItem(viewKey + ":card", how); } catch (e2) {} showCard(how); }
+            render(window.lcDatasets[bindId] || data);
+          });
+        };
+        cb.addEventListener("pointerdown", function () {
+          cardHeld = false;
+          cardT = setTimeout(function () { cardHeld = true; swallowNext(); chooseCard(); }, 450);
+        });
+        ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { cb.addEventListener(ev, function () { clearTimeout(cardT); }); });
+        cb.addEventListener("contextmenu", function (e) {
+          e.preventDefault(); e.stopPropagation(); clearTimeout(cardT);
+          if (!cardHeld) { cardHeld = true; swallowNext(); chooseCard(); }
+        });
+        cb.addEventListener("click", function (e) {
+          e.stopPropagation();
+          if (cardHeld) { cardHeld = false; return; }   /* the hold opened the list: the release is not a tap */
+          if (document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']")) hideCard();
+          else showCard(cardLayout());
+          render(window.lcDatasets[bindId] || data);
+        });
+      }
       var fb = el.querySelector(".lc-dg-findbtn");
       if (fb) fb.addEventListener("click", function (e) {
         e.stopPropagation();
