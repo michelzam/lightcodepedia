@@ -1705,3 +1705,62 @@ def step_cols_single(context, gid):
     if context.page.locator(_g(gid) + " .lc-dg-col").count():
         context.page.locator(_g(gid) + " .lc-dg-viewbtn").click()
     context.page.evaluate("() => { try { Object.keys(localStorage).filter(k => k.indexOf('lc_view:') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} }")
+
+
+# ── ☷ a referenced object's card (2026-12-07) ──
+def _refcard_value(context, sel, text):
+    context.page.wait_for_function("""([s, t]) => { const c = document.querySelector(s); if (!c) return false;
+      return (c.textContent || '').includes(t); }""", arg=[sel, text], timeout=10_000)
+
+
+@when('I tap ☷ beside "{name}" in the grid "{gid}"')
+def step_ref_tap_grid(context, name, gid):
+    cell = context.page.locator("[data-lc-id='%s'] td" % gid).filter(has_text=name).first
+    cell.hover()
+    cell.locator(".lc-dg-refopen").click()
+    context.page.wait_for_timeout(700)
+
+
+@then('a {cls} card stands under "{gid}" showing "{text}"')
+def step_ref_under_grid(context, cls, gid, text):
+    sel = "[data-lc-id='%s'] ~ .lc-refcard[data-ref='%s'], .lc-dg-pair:has([data-lc-id='%s']) ~ .lc-refcard[data-ref='%s']" % (gid, cls, gid, cls)
+    context.page.wait_for_selector(sel, timeout=10_000)
+    _refcard_value(context, sel + " .lc-form-name", text)
+
+
+@when('I tap ☷ beside the {field} on that {cls} card')
+def step_ref_tap_card(context, field, cls):
+    card = context.page.locator(".lc-refcard[data-ref='%s'] .lc-form" % cls).first
+    row = card.locator(".ag-row", has=context.page.locator(".ag-cell", has_text=re.compile("^" + field + "$", re.I))).first
+    row.locator(".lc-form-refopen").click()
+    context.page.wait_for_timeout(700)
+
+
+@then('a {cls} card stands under the {parent} card showing "{text}"')
+def step_ref_chain(context, cls, parent, text):
+    sel = ".lc-refcard[data-ref='%s'] .lc-refcard[data-ref='%s']" % (parent, cls)
+    context.page.wait_for_selector(sel, timeout=10_000)
+    _refcard_value(context, sel + " .lc-form-name", text)
+
+
+@then('no referenced card stands under "{gid}"')
+def step_ref_none(context, gid):
+    context.page.wait_for_timeout(300)
+    n = context.page.locator(".lc-refcard").count()
+    assert n == 0, "%d referenced card(s) still open" % n
+
+
+@when('I tap ☷ beside the {field} on the card under "{gid}"')
+def step_ref_tap_ondemand(context, field, gid):
+    card = context.page.locator(".lc-dg-ondemand[data-for='%s'] .lc-form" % gid)
+    row = card.locator(".ag-row", has=context.page.locator(".ag-cell", has_text=re.compile("^" + field + "$", re.I))).first
+    row.locator(".lc-form-refopen").click()
+    context.page.wait_for_timeout(700)
+
+
+@then('a {cls} card stands under that card showing "{text}"')
+def step_ref_under_card(context, cls, text):
+    sel = ".lc-dg-ondemand .lc-refcard[data-ref='%s']" % cls
+    context.page.wait_for_selector(sel, timeout=10_000)
+    _refcard_value(context, sel + " .lc-form-name", text)
+

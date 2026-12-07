@@ -190,6 +190,13 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-table td.lc-dg-refcell { cursor: pointer; white-space: nowrap; position: relative; padding-right: 1.6em; }
 .lc-dg-table td.lc-dg-refcell .lc-dg-caret { position: absolute; right: .55em; top: 50%; transform: translateY(-62%); margin: 0; }
 .lc-dg-table td.lc-dg-refcell:hover .lc-dg-caret { color: #0066cc; }
+/* ☷ a referenced object's card (2026-12-07) */
+.lc-dg-refopen { font: inherit; font-size: .8em; line-height: 1; margin-left: .35em; padding: .1em .3em; border: 1px solid #c7d2e0; border-radius: .5em; background: #fff; color: #475569; cursor: pointer; opacity: .35; vertical-align: middle; }
+tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-visible { opacity: 1; }
+.lc-dg-refopen:hover { border-color: #0066cc; color: #0066cc; background: #eff6ff; }
+@media (hover: none) { .lc-dg-refopen { opacity: .6; } }
+.lc-refcard { margin: .5em 0 0 1.2em; border-left: 3px solid #bfdbfe; padding-left: .6em; }
+.lc-refcard .lc-form { margin: 0; }
 .lc-dg-refmenu { max-height: 16em; overflow-y: auto; }
 .lc-dg-refmenu .lc-dg-cur { background: #eff6ff; font-weight: 600; }
 .lc-dg-refsearch { display: block; width: calc(100% - .8em); margin: .3em .4em; font: inherit; padding: .25em .45em; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
@@ -330,6 +337,61 @@ Auto-included by docs/_layouts/default.html.
     });
     setTimeout(function () { document.addEventListener("click", outside, true); }, 0);
     return menu;
+  };
+  /* ☷ A REFERENCED OBJECT'S CARD, UNDER (Michel, 2026-12-07: "go ref card and for the grid
+     too, for all referenced columns, regardless if it's the current master or not … flexible,
+     open, and let's us learn"). The same card a page writes, fed ONE object on its own
+     channel: it follows the row its opener follows, repaints when its class moves, and
+     its own references open the next one under it — a chain, never a tree. One per
+     opener; the same ☷ again closes it. */
+  var _lcRefN = 0;
+  window.lcRefCard = function (after, s) {
+    var open = after._lcRefCard;
+    if (open && open.isConnected) {
+      var same = open._lcCol === s.col && open._lcObj === String(s.id);
+      open.remove(); after._lcRefCard = null;
+      if (same) return null;
+    }
+    var chan = "_lcref" + (++_lcRefN);
+    var hold = document.createElement("div");
+    hold.className = "lc-refcard";
+    hold.setAttribute("data-ref", s.refCls);
+    hold.setAttribute("data-col", s.col);
+    hold._lcCol = s.col;
+    var p = document.createElement("p");
+    p.className = "form";
+    p.setAttribute("master", chan);
+    p.setAttribute("source", s.refCls);
+    var a = document.createElement("a");
+    a.href = "#"; a.textContent = s.refCls;
+    p.appendChild(a); hold.appendChild(p);
+    after.parentNode.insertBefore(hold, after.nextSibling);
+    after._lcRefCard = hold;
+    if (window.lcScanElement) window.lcScanElement(hold);
+    var plural = function (w) { w = (window.lcPrettifyKey ? window.lcPrettifyKey(w) : w).toLowerCase(); return /[^aeiou]y$/.test(w) ? w.slice(0, -1) + "ies" : /s$/.test(w) ? w : w + "s"; };
+    var show = function (id) {
+      id = id == null ? "" : String(id);
+      hold._lcObj = id;
+      var r = ((window.lcDatasets || {})[s.refCls] || []).filter(function (x) { return String(x.obj) === id; })[0] || null;
+      window.lcMasterDetail.publish(chan, r);
+      /* its name, and how many point at it: an edit here moves them all */
+      var lab = window.lcRefLabel ? window.lcRefLabel(s.refCls) : "obj";
+      var n = s.cls ? ((window.lcDatasets || {})[s.cls] || []).filter(function (x) { return x && String(x[s.col]) === id; }).length : 0;
+      var nm = hold.querySelector(".lc-form-name");
+      if (nm && r) nm.textContent = s.refCls + " " + (r[lab] != null && r[lab] !== "" ? r[lab] : r.obj) + (n > 1 ? " · used by " + n + " " + plural(s.cls) : "");
+    };
+    show(s.id);
+    /* it follows the row its opener follows (a replay of the last pick is not news) */
+    var armed = false;
+    if (s.chan) window.lcMasterDetail.subscribe(s.chan, function (row) {
+      if (!armed || !hold.isConnected || after._lcRefCard !== hold) return;
+      if (row && row[s.col] != null && row[s.col] !== "") show(row[s.col]);
+    });
+    armed = true;
+    var moved = function () { if (hold.isConnected) show(hold._lcObj); };
+    moved._lcEl = hold;
+    (window.lcDatasetListeners[s.refCls] = window.lcDatasetListeners[s.refCls] || []).push(moved);
+    return hold;
   };
   /* ONE DOOR for New, an edit and a verb: the page's runtime — or, when the
      class came through a link (lc://), the channel to the page that owns it
@@ -2370,11 +2432,13 @@ Auto-included by docs/_layouts/default.html.
           var curR = rr.filter(function (r) { return String(r.obj) === String(v); })[0];
           /* a part on another page keeps its id, shown as it is */
           var shown = curR ? nameOf(curR) : (f.part && v != null ? String(v) : "");   /* plain, like any other cell; the icon is the column's */
-          if (f.ro || editSaid === "false" || window.lcNotMine(model, row)) return "<td>" + esc(shown) + "</td>";
+          /* ☷ beside the name: the referenced object's card, under the grid (2026-12-07) */
+          var refOpen = !f.part && curR ? "<button class='lc-dg-refopen' type='button' data-col='" + c + "' data-row='" + idx + "' title='" + esc(f.ref + " " + shown) + " — its card, under the grid' aria-label='" + esc("open the card of " + f.ref + " " + shown) + "'>☷</button>" : "";
+          if (f.ro || editSaid === "false" || window.lcNotMine(model, row)) return "<td class='lc-dg-refro'>" + esc(shown) + refOpen + "</td>";
           /* a rich pick, like AG Grid's (Michel, 2026-10-17: "the picklist is
              a bit narrow"): the value and its icon, a ▾, a roomy list */
           return "<td class='lc-dg-refcell' data-col='" + c + "' data-row='" + idx + "' data-ref='" + esc(f.ref) + "' title='pick a " + esc(f.ref) + "'>"
-            + "<span class='lc-dg-refval'>" + esc(shown) + "</span><span class='lc-dg-caret'>⌄</span></td>";
+            + "<span class='lc-dg-refval'>" + esc(shown) + "</span>" + refOpen + "<span class='lc-dg-caret'>⌄</span></td>";
         }
         /* a datetime reads as Oct 18 13:15, its date always (Michel, 2026-10-20; time-only today until then) */
         if (f && f.t === "datetime") v = window.lcTimeShort(v);
@@ -2862,6 +2926,23 @@ Auto-included by docs/_layouts/default.html.
         /* a click in a typed cell or a picklist still selects its row — the
            bound card follows the row being edited (a swallowed click left
            the first row selected, classroom 4's roster, 2026-10-16) */
+        el.querySelectorAll(".lc-dg-refopen").forEach(function (b) {
+          b.addEventListener("mousedown", function (e) { e.stopPropagation(); });
+          b.addEventListener("dblclick", function (e) { e.stopPropagation(); });
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var row = sorted[parseInt(b.getAttribute("data-row"), 10)], col = b.getAttribute("data-col");
+            if (!row) return;
+            /* its row is the selection first, as a pick in it would be */
+            var tr = b.closest("tr, .lc-dg-card"), key = row.obj != null ? "o:" + row.obj : "i:" + b.getAttribute("data-row");
+            el.querySelectorAll(colsOn ? ".lc-dg-card" : "tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
+            if (tr) tr.classList.add("lc-dg-selected");
+            if (key !== selKey && lcId && window.lcMasterDetail) { selKey = key; lastPubJson = JSON.stringify(row); window.lcMasterDetail.publish(lcId, row); }
+            /* under the grid — under its card pair when below or beside, in its tab when behind */
+            var pr = el.closest(".lc-dg-pair"), after = pr && !pr.classList.contains("lc-behind") ? pr : el;
+            window.lcRefCard(after, { chan: lcId, cls: bindId, col: col, refCls: model.fields[col].ref, id: row[col] });
+          });
+        });
         el.querySelectorAll("td.lc-dg-refcell").forEach(function (cell) {
           cell.addEventListener("click", function (e) {
             e.stopPropagation();

@@ -517,6 +517,16 @@ class Meeting(Object, source="meetings"):
 [Meeting](#)
 {: .diagram scope="Meeting" }
 
+## ☷ A referenced object's card
+
+Every reference wears a small **☷** beside its name, in a grid's cell and on
+a card's row: a tap opens the referenced object's own card under it, a second
+tap closes it. A meeting's *contact* opens Ana's card; on it, Ana's *firm*
+opens Acme's — a chain, one card under the other. The card follows the row:
+pick another meeting and it shows that meeting's contact. It edits like any
+card, and its title says how many objects point at it, since an edit there
+moves them all.
+
 ## 🧥 A class as source — the list, dressed
 
 A class **is** a dataset: its name is a dataset id. Say `source="<dataset>"`

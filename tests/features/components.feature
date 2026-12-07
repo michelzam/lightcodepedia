@@ -671,3 +671,23 @@ Feature: Component gallery behaviors
     And the first ticket's priority is the number 3, shown "🟡 3"
     When I pick "📞 call" for the first ticket's channel in "tickets_grid"
     Then the tickets list keeps "call" for the first ticket
+
+  Scenario: ☷ beside a reference opens its object's card under the grid or the card — it follows the row and chains
+    Michel, 2026-12-07: "what if any form with a reference … could offer a button to show the whole
+    referenced object below?" → "go ref card and for the grid too, for all referenced columns,
+    regardless if it's the current master or not".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I tap ☷ beside "ana" in the grid "meetings_grid"
+    Then a Person card stands under "meetings_grid" showing "Person ana"
+    When I tap ☷ beside the firm on that Person card
+    Then a Firm card stands under the Person card showing "Firm acme"
+    When I pick the row "Demo" in the grid "meetings_grid"
+    Then a Person card stands under "meetings_grid" showing "Person cleo"
+    When I tap ☷ beside "cleo" in the grid "meetings_grid"
+    Then no referenced card stands under "meetings_grid"
+    When I tap ☷ on the grid "meetings_grid"
+    And I pick the row "Kickoff" in the grid "meetings_grid"
+    And I tap ☷ beside the contact on the card under "meetings_grid"
+    Then a Person card stands under that card showing "Person ana"
+

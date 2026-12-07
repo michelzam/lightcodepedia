@@ -50,6 +50,11 @@ Auto-included by docs/_layouts/default.html.
 .lc-form-refpick { display: flex; align-items: center; height: 100%; cursor: pointer; gap: .4em; }
 .lc-form-refpick .lc-form-refval { flex: 1; }
 .lc-form-refpick .lc-form-refcaret { color: var(--lc-ink-mute, #616161); }
+.lc-form-refbox { display: flex; align-items: center; gap: .4em; height: 100%; }
+.lc-form-refbox > :first-child { flex: 1; min-width: 0; }
+.lc-form-refname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-form-refopen { flex: none; font: inherit; font-size: .8em; line-height: 1; padding: .15em .35em; border: 1px solid #c7d2e0; border-radius: .5em; background: #fff; color: #475569; cursor: pointer; }
+.lc-form-refopen:hover, .lc-form-refopen:focus-visible { border-color: #0066cc; color: #0066cc; background: #eff6ff; }
 .lc-form-refpick:hover .lc-form-refcaret, .lc-form-refpick:focus-visible .lc-form-refcaret { color: #0066cc; }
 .lc-form-bool .lc-form-bool-cb { margin: 0; accent-color: #0066cc; cursor: pointer; }
 .lc-form-bool .lc-form-bool-cb:disabled { cursor: default; }
@@ -232,7 +237,7 @@ Auto-included by docs/_layouts/default.html.
   window.lcSafeHtml = lcSafeHtml;   /* a cell alone in its paragraph uses it too (cells.md) */
 
   function makeFormCellRenderer(opts) {
-    return function(params) {
+    var inner = function(params) {
       var t = params.data._type;
       var v = params.value;
 
@@ -467,6 +472,30 @@ Auto-included by docs/_layouts/default.html.
         return uw;
       }
       return String(v);
+    };
+    /* ☷ BESIDE A REFERENCE: the referenced object's card, under this card (Michel,
+       2026-12-07: "go ref card … for all referenced columns, regardless if it's the
+       current master or not") — dataset.md's lcRefCard; the row shown NOW decides */
+    return function (params) {
+      var out = inner(params), k = params.data._key, v = params.value;
+      if (!opts.refOpen || !(k in opts.refOpen) || !window.lcRefCard || v == null || v === "") return out;
+      var box = document.createElement("span");
+      box.className = "lc-form-refbox";
+      if (out && out.nodeType) box.appendChild(out);
+      else { var s = document.createElement("span"); s.className = "lc-form-refname"; s.textContent = out == null ? "" : String(out); box.appendChild(s); }
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "lc-form-refopen"; b.textContent = "☷";
+      b.title = "its card, under this one";
+      b.setAttribute("aria-label", "open the card of " + v);
+      b.addEventListener("mousedown", function (e) { e.stopPropagation(); });
+      b.addEventListener("dblclick", function (e) { e.stopPropagation(); });
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var body = b.closest(".lc-form-body"), o = ((body && body._lcCur) || {}).opts || opts, r = o.refOpen && o.refOpen[k];
+        if (r && r.id) window.lcRefCard(b.closest(".lc-form"), { chan: r.chan, cls: r.cls, col: k, refCls: r.refCls, id: r.id });
+      });
+      box.appendChild(b);
+      return box;
     };
   }
 
@@ -916,11 +945,12 @@ Auto-included by docs/_layouts/default.html.
            an object — its verbs come as buttons under the card, live or grey
            by its state, and an edit goes through the object, not the row */
         var gridEl = document.querySelector(".lc-datagrid[data-lc-id='" + bound + "']");
-        var cls = gridEl ? gridEl.getAttribute("data-bind") : "";
+        /* no grid behind the channel: a referenced object's card names its class (source=) */
+        var cls = gridEl ? gridEl.getAttribute("data-bind") : (el.getAttribute("source") || "");
         var model = cls && row.obj != null ? (window.lcModels || {})[cls] : null;
         /* a subclass's object shows its own fields' rules and verbs */
         if (model && row._kind && (window.lcModels || {})[row._kind]) { cls = row._kind; model = window.lcModels[cls]; }
-        var locked = [], chips = [], picks = {}, refs = {}, refNames = {}, required = [], longs = {}, dresses = {};
+        var locked = [], chips = [], picks = {}, refs = {}, refNames = {}, required = [], longs = {}, dresses = {}, refOpen = {};
         /* locked="as_a, so_that": fields shown, never typed in — a card on a
            plain list keeps its givens read-only (Michel, 2026-10-31) */
         (el.getAttribute("locked") || "").split(",").forEach(function (k) { k = k.trim(); if (k) locked.push(k); });
@@ -984,6 +1014,7 @@ Auto-included by docs/_layouts/default.html.
               /* a part on another page keeps its id, shown as it is */
               if (k in row) row[k] = cur ? nm(cur) : (f.part ? String(row[k] == null ? "" : row[k]) : "");
               if (!f.ro) { picks[k] = [""].concat(Object.keys(refs[k])); refNames[k] = Object.keys(refs[k]); }
+              if (!f.part) refOpen[k] = { chan: bound, cls: cls, refCls: f.ref, id: cur ? String(cur.obj) : "" };
             }
           });
           if (model.state) chips.push(model.state);
@@ -1022,7 +1053,7 @@ Auto-included by docs/_layouts/default.html.
                picklist to link with the first feature" — the backlog is a plain
                list the learner's 💾 saves); a class's enum wins for its field */
             locked: locked, chips: chips, options: model ? Object.assign({}, optionsMap, picks) : optionsMap, dresses: dresses, required: required, numbers: numbers,
-            refs: model ? refNames : undefined, model: model || undefined, longs: longs,
+            refs: model ? refNames : undefined, model: model || undefined, longs: longs, refOpen: model ? refOpen : undefined,
             /* an edit lands on the master's own row (the shown object may be
                the derived copy), then the grid repaints */
             onChange: function(o, k, v){
