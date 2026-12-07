@@ -8,6 +8,7 @@ to score without the material, and the detector must name it.
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 import canvas_quiz as cq
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 
 def q(answers, text="Which fix works on the reservations list?", **kw):
@@ -212,6 +213,9 @@ def test_a_survey_of_choices_passes_the_lint():
     quiz = cq.parse_md('# ⚙️ Quiz\n{: .canvas_quiz attempts="2" }' + body)
     assert cq.tells(quiz), "a graded quiz with every option a key went unjudged"
     assert not cq.needs_why(survey), "a survey's answers were asked to explain themselves"
+    real = cq.load(os.path.join(ROOT, "courses/micro_build_ai/module_10/__quiz/building_skills.md"))
+    found = cq.tells(real) + cq.leaks(real, os.path.join(ROOT, "courses/micro_build_ai"))
+    assert found == [], found
     assert cq.needs_why(quiz), "a quiz's options stopped owing their why"
 
 

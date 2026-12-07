@@ -33,8 +33,11 @@ Auto-included by docs/_layouts/default.html.
 {%- endcomment -%}
 
 <style>
-.lc-visits { font-size: 0.8em; color: #64748b; margin: 1.5em 0 0.5em; }
-.lc-visits::before { content: "👣 "; }
+/* THE NOTICE READS AS ITS OWN PARAGRAPH (Michel, 2026-12-07, on the course's
+   🛟 block: "the same text font size and starts with the only emoji I asked
+   for?"): no mark of the engine's in front, the size and colour of the text
+   around it. The author's sentence carries its own emoji, or none. */
+.lc-visits { margin: 1em 0 0.5em; }
 </style>
 
 <script>
