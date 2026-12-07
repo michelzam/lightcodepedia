@@ -691,3 +691,23 @@ Feature: Component gallery behaviors
     And I tap ☷ beside the contact on the card under "meetings_grid"
     Then a Person card stands under that card showing "Person ana"
 
+  Scenario: An edit in one card shows at once in every card of that object; ✕ closes a card that was opened
+    Michel, 2026-12-07: "a form open this way (dynamically) should be able to be closed also directly
+    … what happens when a value changes in one of those forms or grids? Is there a propagation?"
+    Every view reads the class's one list: an edit lands there, before any save, and each view repaints.
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I tap ☷ beside "acme" in the grid "meetings_grid"
+    And I tap ☷ on the grid "meetings_grid"
+    And I pick the row "Kickoff" in the grid "meetings_grid"
+    And I tap ☷ beside the contact on the card under "meetings_grid"
+    And I tap ☷ beside the firm on that Person card
+    Then 2 Firm cards are open
+    When on the first Firm card I write "Acme Corp" as its name
+    Then both Firm cards show "Acme Corp", and the Firm list holds it
+    When I close the first Firm card with ✕
+    Then 1 Firm cards are open
+    When I close the card under "meetings_grid" with ✕
+    Then no card stands under "meetings_grid"
+    And 1 Firm cards are open
+

@@ -527,6 +527,16 @@ pick another meeting and it shows that meeting's contact. It edits like any
 card, and its title says how many objects point at it, since an edit there
 moves them all.
 
+**✕** closes a card that was opened rather than written — a ☷ card and a
+referenced object's card — right where it stands.
+
+**One list, every view.** A grid, its card, a referenced card: each shows
+the class's one list. An edit made in any of them lands in that list at
+once, before any save, and every other view of the same object repaints. A
+list with `save=` then turns its grid's 💾 amber (or saves itself with
+`autosave="true"`), whichever view the edit came from; a list without
+`save=` keeps the edit in the page only, until reload.
+
 ## 🧥 A class as source — the list, dressed
 
 A class **is** a dataset: its name is a dataset id. Say `source="<dataset>"`

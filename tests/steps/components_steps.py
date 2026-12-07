@@ -1764,3 +1764,41 @@ def step_ref_under_card(context, cls, text):
     context.page.wait_for_selector(sel, timeout=10_000)
     _refcard_value(context, sel + " .lc-form-name", text)
 
+
+@then('{n:d} Firm cards are open')
+def step_ref_count(context, n):
+    context.page.wait_for_timeout(300)
+    got = context.page.locator(".lc-refcard[data-ref='Firm']").count()
+    assert got == n, got
+
+
+@when('on the first Firm card I write "{text}" as its name')
+def step_ref_write(context, text):
+    card = context.page.locator(".lc-refcard[data-ref='Firm'] .lc-form").first
+    cell = card.locator(".ag-row", has=context.page.locator(".ag-cell", has_text=re.compile("^Name$"))).first.locator(".ag-cell").nth(1)
+    cell.dblclick()
+    context.page.keyboard.press("Control+A")
+    context.page.keyboard.type(text)
+    context.page.keyboard.press("Enter")
+    context.page.wait_for_timeout(1200)
+
+
+@then('both Firm cards show "{text}", and the Firm list holds it')
+def step_ref_both(context, text):
+    got = context.page.evaluate("""() => [...document.querySelectorAll(".lc-refcard[data-ref='Firm'] .lc-form")].map(f => f.textContent)""")
+    assert len(got) == 2 and all(text in g for g in got), got
+    names = context.page.evaluate("() => (window.lcDatasets.Firm || []).map(r => r.name)")
+    assert text in names, names
+
+
+@when('I close the first Firm card with ✕')
+def step_ref_close(context):
+    context.page.locator(".lc-refcard[data-ref='Firm'] .lc-form-close").first.click()
+    context.page.wait_for_timeout(400)
+
+
+@when('I close the card under "{gid}" with ✕')
+def step_card_close(context, gid):
+    context.page.locator(".lc-dg-ondemand[data-for='%s'] > .lc-form .lc-form-close" % gid).first.click()
+    context.page.wait_for_timeout(600)
+

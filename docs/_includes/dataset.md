@@ -197,6 +197,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
 @media (hover: none) { .lc-dg-refopen { opacity: .6; } }
 .lc-refcard { margin: .5em 0 0 1.2em; border-left: 3px solid #bfdbfe; padding-left: .6em; }
 .lc-refcard .lc-form { margin: 0; }
+.lc-form-close { margin-left: auto; font: inherit; font-size: 1em; line-height: 1; padding: .15em .4em; border: 1px solid transparent; border-radius: .4em; background: none; color: #64748b; cursor: pointer; }
+.lc-form-meta + .lc-form-close { margin-left: .3em; }
+.lc-form-close:hover, .lc-form-close:focus-visible { border-color: #c7d2e0; color: #0f172a; background: #fff; }
 .lc-dg-refmenu { max-height: 16em; overflow-y: auto; }
 .lc-dg-refmenu .lc-dg-cur { background: #eff6ff; font-weight: 600; }
 .lc-dg-refsearch { display: block; width: calc(100% - .8em); margin: .3em .4em; font: inherit; padding: .25em .45em; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
@@ -345,6 +348,18 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
      its own references open the next one under it — a chain, never a tree. One per
      opener; the same ☷ again closes it. */
   var _lcRefN = 0;
+  /* ✕ ON A CARD THAT WAS OPENED, NOT WRITTEN (Michel, 2026-12-07: "a form open this way
+     (dynamically) should be able to be closed also directly instead of having necessarily
+     to look how and where it was open") — the ☷ card and a referenced object's card */
+  window.lcCardClose = function (hold, onClose) {
+    var bar = hold.querySelector(".lc-form-title");
+    if (!bar || bar.querySelector(":scope > .lc-form-close")) return;
+    var x = document.createElement("button");
+    x.type = "button"; x.className = "lc-form-close"; x.textContent = "✕";
+    x.title = "close this card"; x.setAttribute("aria-label", "close this card");
+    x.addEventListener("click", function (e) { e.stopPropagation(); onClose(); });
+    bar.appendChild(x);
+  };
   window.lcRefCard = function (after, s) {
     var open = after._lcRefCard;
     if (open && open.isConnected) {
@@ -368,7 +383,10 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     after.parentNode.insertBefore(hold, after.nextSibling);
     after._lcRefCard = hold;
     if (window.lcScanElement) window.lcScanElement(hold);
-    var plural = function (w) { w = (window.lcPrettifyKey ? window.lcPrettifyKey(w) : w).toLowerCase(); return /[^aeiou]y$/.test(w) ? w.slice(0, -1) + "ies" : /s$/.test(w) ? w : w + "s"; };
+    window.lcCardClose(hold, function () { hold.remove(); if (after._lcRefCard === hold) after._lcRefCard = null; });
+    var plural = function (w) { w = (window.lcPrettifyKey ? window.lcPrettifyKey(w) : w).toLowerCase();
+      var odd = { criterion: "criteria", person: "people", child: "children", analysis: "analyses" };
+      return odd[w] || (/[^aeiou]y$/.test(w) ? w.slice(0, -1) + "ies" : /(s|x|ch|sh)$/.test(w) ? w + "es" : w + "s"); };
     var show = function (id) {
       id = id == null ? "" : String(id);
       hold._lcObj = id;
@@ -3538,6 +3556,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (window.lcScanElement) window.lcScanElement(hold);
         var made = hold.querySelector(".lc-form");
         if (made) made.classList.add("lc-dg-ondemand-card");
+        window.lcCardClose(hold, function () { hideCard(); render(window.lcDatasets[bindId] || data); });
       };
       if (cb) {
         var cardHeld = false, cardT = null;
