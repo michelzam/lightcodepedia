@@ -3398,7 +3398,7 @@
     "url": "/assets/ux-report.html#scenario_376"
   },
   {
-    "status": "✅",
+    "status": "❌",
     "scenario": "The last row's verbs are not clipped by the grid's frame",
     "feature": "A class wears a dataset — the grid dresses the rows",
     "tags": "",
