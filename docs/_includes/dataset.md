@@ -2419,9 +2419,9 @@ Auto-included by docs/_layouts/default.html.
       /* ▥ the field the columns stand on: by=, else the state, else the first enum shown */
       var byF = null, colVals = null;
       if (model) {
-        /* every field the columns may stand on: the state, then the enums, in the class's order */
+        /* every field the columns may stand on: the state, then every enum of the class, shown or not */
         var byCands = (model.order || Object.keys(model.fields)).filter(function (c) {
-          var f = model.fields[c]; return f && !f.hidden && f.enum && f.enum.length && (f.state || c === byAttr || cols.indexOf(c) >= 0);
+          var f = model.fields[c]; return f && !f.hidden && f.enum && f.enum.length;
         });
         byCands.sort(function (a, b) { return (model.fields[b].state ? 1 : 0) - (model.fields[a].state ? 1 : 0); });
         var byName = (byChoice && byCands.indexOf(byChoice) >= 0 ? byChoice : "") || byAttr || model.state || byCands[0] || "";

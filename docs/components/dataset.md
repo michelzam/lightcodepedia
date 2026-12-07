@@ -658,8 +658,8 @@ selects (the card that follows the grid follows), ＋ adds, ☷ shows the card,
 **▥** in its corner: the reader's switch between rows and columns, kept per
 page. When the class has several — a state and enums, or two enums, like the
 tickets above — **hold ▥** (or right-click it): a list names each one with its
-first values, the columns stand on the one you pick, and **—** goes back to
-rows.
+first values — every one of the class, even those the grid leaves out of its
+columns — the columns stand on the one you pick, and **—** goes back to rows.
 
 [the families, as columns](#)
 {: .datagrid source="Family" view="columns" by="stage" #families_cols }
