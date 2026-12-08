@@ -1,25 +1,5 @@
 [
  {
-  "run": "2026-12-02T01:30Z",
-  "pages": 75,
-  "heap_max_mb": 82.4,
-  "heap_avg_mb": 18.0,
-  "dom_max": 3256,
-  "errors": 168,
-  "passed": 900,
-  "scenarios": 903
- },
- {
-  "run": "2026-12-02T02:11Z",
-  "pages": 75,
-  "heap_max_mb": 82.4,
-  "heap_avg_mb": 18.0,
-  "dom_max": 3256,
-  "errors": 169,
-  "passed": 900,
-  "scenarios": 903
- },
- {
   "run": "2026-12-03T07:08Z",
   "pages": 75,
   "heap_max_mb": 82.4,
@@ -298,5 +278,25 @@
   "errors": 154,
   "passed": 914,
   "scenarios": 923
+ },
+ {
+  "run": "2026-12-08T03:44Z",
+  "pages": 77,
+  "heap_max_mb": 82.4,
+  "heap_avg_mb": 18.5,
+  "dom_max": 3809,
+  "errors": 149,
+  "passed": 914,
+  "scenarios": 925
+ },
+ {
+  "run": "2026-12-08T04:28Z",
+  "pages": 77,
+  "heap_max_mb": 82.4,
+  "heap_avg_mb": 18.2,
+  "dom_max": 3775,
+  "errors": 170,
+  "passed": 914,
+  "scenarios": 925
  }
 ]
