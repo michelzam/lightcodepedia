@@ -613,12 +613,165 @@ Auto-included by docs/_layouts/default.html.
     s = String(s || "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   }
+  /* THE MAP IN 3D (Michel, 2026-12-08: "grids are meh … with 3D maps (pitch)
+     would be better" → "go 3D map"). view="3d" puts a turning stage above
+     the tree: the goal on top, who under it, the hows in a ring, each
+     feature under its how, wearing its check's colour — red, green, amber
+     built, grey wanted or elsewhere — and following it live, since the stage
+     reads the tree it stands on. Drag turns it, a tap on a feature goes to
+     its check (the leaf's own link). The tree stays below: it is the text a
+     screen reader and a search read. three.js through the layout's importmap,
+     as the 3D scene loads it. */
+  var _imapThree = null;
+  function imapThree() {
+    return _imapThree || (_imapThree = Promise.all([import("three"), import("three/addons/controls/OrbitControls.js")])
+      .then(function (m) { return { THREE: m[0], Orbit: m[1].OrbitControls }; }));
+  }
+  var IMAP_COLOURS = { goal: "#facc15", who: "#3b82f6", how: "#8b5cf6", passing: "#16a34a", failing: "#dc2626",
+                       implemented: "#f97316", wanted: "#94a3b8", missing: "#cbd5e1", plain: "#64748b" };
+  function imapText(THREE, text, colour) {
+    var words = String(text || "").split(/\s+/), lines = [], cur = "";
+    words.forEach(function (w) { if ((cur + " " + w).trim().length > 26 && cur) { lines.push(cur); cur = w; } else cur = (cur + " " + w).trim(); });
+    if (cur) lines.push(cur);
+    lines = lines.slice(0, 3);
+    var c = document.createElement("canvas"), x = c.getContext("2d"), fs = 44, pad = 18;
+    x.font = "600 " + fs + "px system-ui, sans-serif";
+    var w = Math.max.apply(null, lines.map(function (l) { return x.measureText(l).width; })) + pad * 2;
+    c.width = Math.ceil(w); c.height = lines.length * (fs + 10) + pad * 2;
+    x.font = "600 " + fs + "px system-ui, sans-serif";
+    x.fillStyle = "rgba(255,255,255,0.92)"; x.strokeStyle = colour; x.lineWidth = 6;
+    if (x.roundRect) { x.beginPath(); x.roundRect(3, 3, c.width - 6, c.height - 6, 22); x.fill(); x.stroke(); }
+    else { x.fillRect(0, 0, c.width, c.height); }
+    x.fillStyle = "#111827"; x.textBaseline = "top";
+    lines.forEach(function (l, i) { x.fillText(l, pad, pad + i * (fs + 10)); });
+    var tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    var k = 0.0052; sp.scale.set(c.width * k, c.height * k, 1);
+    sp.renderOrder = 2;
+    return sp;
+  }
+  function imap3d(box, height) {
+    var stage = document.createElement("div");
+    stage.className = "lc-imap-3d";
+    stage.setAttribute("role", "img");
+    stage.style.cssText = "height:" + height + "px;border-radius:10px;overflow:hidden;position:relative;margin:1em 0 0.4em;" +
+      "background:radial-gradient(circle at 50% 30%, #ffffff, #e0ecff 70%);border:1px solid #e5e7eb;touch-action:none";
+    var hint = document.createElement("div");
+    hint.textContent = "drag to turn · tap a feature to see its check";
+    hint.style.cssText = "position:absolute;left:10px;bottom:8px;font-size:12px;color:#475569;pointer-events:none";
+    stage.appendChild(hint);
+    box.parentNode.insertBefore(stage, box);
+    var api = { update: function () {} }, world = null;
+    function read() {
+      var d = {}; try { d = JSON.parse(box.getAttribute("data-lc-value") || "{}"); } catch (e) {}
+      var leaves = Array.prototype.slice.call(box.querySelectorAll(".lc-imap-what"));
+      return { goal: d.goal || "", who: d.who || "", hows: (d.impacts || []).map(function (r, i) {
+        var a = leaves[i] && leaves[i].querySelector("a[data-feature]");
+        var st = a ? a.getAttribute("data-state") : "plain";
+        var name = leaves[i] ? leaves[i].firstChild && leaves[i].textContent.replace(/^🦄\s*/, "").split("\n")[0] : "";
+        if (a) name = a.textContent.replace(/\s*(📝|🔧|🟢|🔴|⚪)\s*$/u, "");
+        return { how: r.how || "", what: (name || r.what || "").trim(), state: st || "implemented", link: a };
+      }) };
+    }
+    /* the stage says what it shows, in words, with or without WebGL */
+    function mark() {
+      var d = read();
+      stage.setAttribute("aria-label", "Impact map in 3D: " + d.goal + ". " + d.hows.map(function (h) {
+        return h.what + " (" + h.state + ")"; }).join(", "));
+      stage.setAttribute("data-states", d.hows.map(function (h) { return h.state; }).join(","));
+    }
+    mark();
+    api.update = mark;
+    imapThree().then(function (L) {
+      var THREE = L.THREE, scene = new THREE.Scene();
+      var w = stage.clientWidth || 600;
+      var cam = new THREE.PerspectiveCamera(45, w / height, 0.1, 100);
+      cam.position.set(0, 1.6, 12);
+      var r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      r.setSize(w, height);
+      stage.insertBefore(r.domElement, hint);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      var sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(4, 8, 6); scene.add(sun);
+      var ctl = new L.Orbit(cam, r.domElement);
+      ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = 5; ctl.maxDistance = 18;
+      ctl.target.set(0, 0.6, 0);
+      var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      ctl.autoRotate = !still; ctl.autoRotateSpeed = 1.4;
+      ctl.addEventListener("start", function () { ctl.autoRotate = false; });
+      var group = null, feats = [], t0 = performance.now();
+      function ball(colour, size) {
+        return new THREE.Mesh(new THREE.SphereGeometry(size, 32, 20),
+          new THREE.MeshStandardMaterial({ color: colour, roughness: 0.35, metalness: 0.1 }));
+      }
+      function line(a, b) {
+        var g = new THREE.BufferGeometry().setFromPoints([a, b]);
+        return new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x94a3b8 }));
+      }
+      function build() {
+        var d = read();
+        if (group) scene.remove(group);
+        group = new THREE.Group(); feats = [];
+        var pGoal = new THREE.Vector3(0, 2.7, 0), pWho = new THREE.Vector3(0, 1.4, 0);
+        var g = ball(IMAP_COLOURS.goal, 0.42); g.position.copy(pGoal); group.add(g);
+        var gl = imapText(THREE, "🎯 " + d.goal, IMAP_COLOURS.goal); gl.position.set(0, 3.45, 0); group.add(gl);
+        var wh = ball(IMAP_COLOURS.who, 0.32); wh.position.copy(pWho); group.add(wh);
+        var wl = imapText(THREE, "👤 " + d.who, IMAP_COLOURS.who); wl.position.set(0, 1.95, 0); group.add(wl);
+        group.add(line(pGoal, pWho));
+        var n = Math.max(1, d.hows.length);
+        d.hows.forEach(function (h, i) {
+          var a = (i / n) * Math.PI * 2 + Math.PI / 2;
+          var pHow = new THREE.Vector3(Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6);
+          var pWhat = new THREE.Vector3(Math.cos(a) * 3.4, -1.3, Math.sin(a) * 3.4);
+          var hb = ball(IMAP_COLOURS.how, 0.24); hb.position.copy(pHow); group.add(hb);
+          var hl = imapText(THREE, "🔀 " + h.how, IMAP_COLOURS.how); hl.position.copy(pHow).add(new THREE.Vector3(0, 0.62, 0)); group.add(hl);
+          var col = IMAP_COLOURS[h.state] || IMAP_COLOURS.implemented;
+          var fb = ball(col, 0.36); fb.position.copy(pWhat); group.add(fb);
+          var fl = imapText(THREE, "🦄 " + h.what, col); fl.position.copy(pWhat).add(new THREE.Vector3(0, -0.78, 0)); group.add(fl);
+          group.add(line(pWho, pHow)); group.add(line(pHow, pWhat));
+          fb.userData = { link: h.link, state: h.state }; fl.userData = fb.userData;
+          feats.push(fb, fl);
+        });
+        scene.add(group);
+      }
+      build();
+      api.update = function () { mark(); build(); };
+      var ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), down = null;
+      r.domElement.addEventListener("pointerdown", function (e) { down = [e.clientX, e.clientY]; });
+      r.domElement.addEventListener("pointerup", function (e) {
+        if (!down || Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) > 6) return;
+        var b = r.domElement.getBoundingClientRect();
+        ptr.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
+        ray.setFromCamera(ptr, cam);
+        var hit = ray.intersectObjects(feats, false)[0];
+        if (hit && hit.object.userData.link) hit.object.userData.link.click();
+      });
+      function frame(t) {
+        if (!stage.isConnected) return;
+        feats.forEach(function (o) {
+          if (o.isMesh && o.userData.state === "failing") { var s = 1 + 0.12 * Math.sin((t - t0) / 180); o.scale.set(s, s, s); }
+          else if (o.isMesh) o.scale.set(1, 1, 1);
+        });
+        ctl.update(); r.render(scene, cam);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+      if (window.ResizeObserver) new ResizeObserver(function () {
+        var nw = stage.clientWidth; if (!nw) return;
+        cam.aspect = nw / height; cam.updateProjectionMatrix(); r.setSize(nw, height);
+      }).observe(stage);
+    }).catch(function (e) { hint.textContent = "3D unavailable here: the map is below"; console.error("[lc-imap-3d]", e); });
+    return { update: function () { api.update(); } };
+  }
+
   function upgradeImpactMap(el) {
     if (el.dataset.lcUpgraded) return;
     el.dataset.lcUpgraded = "1";
     var raw = (el.querySelector("code") || {}).textContent || "";
     var pitchRef = el.getAttribute("pitch") || "";
     var valuated = el.getAttribute("valuated") === "true", estimated = el.getAttribute("estimated") === "true";
+    var view3d = (el.getAttribute("view") || "").toLowerCase() === "3d";
+    var h3d = parseInt(el.getAttribute("height"), 10) || 380;
     parseData(raw, "yaml").then(function (m) {
       m = m || {};
       var box = document.createElement("div");
@@ -693,6 +846,11 @@ Auto-included by docs/_layouts/default.html.
       }
       render();
       el.parentNode.replaceChild(box, el);
+      if (view3d) {
+        var stage = imap3d(box, h3d);
+        var render2d = render;
+        render = function () { render2d(); stage.update(); };
+      }
       if (pitchRef && window.lcDatasetListeners)
         (window.lcDatasetListeners[pitchRef] = window.lcDatasetListeners[pitchRef] || []).push(render);
 

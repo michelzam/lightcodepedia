@@ -117,6 +117,16 @@ the grid's own selection, so bound forms follow; the avatar stands at the
 row). Form *fields* need no verb: `at:` already reaches them by id. Content, edits and
 quiz answers have no verb, by doctrine: the tutor shows, never does.
 
+One exception, for demos: **`move`** carries a card of a
+[grid shown as columns](/components/dataset) one column on, through the
+card's own **‹ ›** — the tap the reader has, so Doc does nothing the page
+does not let anyone do (a guard that says no refuses Doc too). It is for an
+authored tour; the AI tutor has no verb.
+
+```yaml
+- { at: board, do: move, with: "Ben → today", say: "Watch: I carry Ben's card to Today." }
+```
+
 ## 🔧 Knobs
 
 In the YAML (or as attributes on the block):

@@ -509,7 +509,9 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
      has no verb to call. Names stay snake_case (doctrine 2).
        open / close [title]   fold or unfold accordion sections
        present / reel / read  page modes (same engine as the pill)
-       xray [seconds]         the lens; with at: also the ⚙️ on that part */
+       xray [seconds]         the lens; with at: also the ⚙️ on that part
+       move card → column     the one content verb (2026-12-08): a card one
+                              column on, through the card's own ‹ › button */
   window.lcVerbs = (function () {
     var map = {};
     return {
@@ -628,6 +630,42 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
     for (var i = 0; i < rows.length; i++)
       if (rows[i].textContent.toLowerCase().indexOf(t) >= 0) return rows[i];
     return g;   /* row virtualised out of the DOM: stand at the grid itself */
+  });
+  /* move: a card of a grid shown as columns, one column on — through the
+     card's own ‹ › button, the same path the visitor's tap takes, so Doc can
+     do nothing the page does not let anyone do (a guard says no, Doc's tap
+     is refused the same way). The one verb that changes content: Michel,
+     2026-12-08, "go doc moves" — the home's demo, where Doc carries the card
+     and the check decides. Authored script only; the AI tutor has no verb.
+     with: "Ben → today" (or "Ben, today"): the card's title text, the column. */
+  function _lcMoveArgs(arg) {
+    var p = String(arg || "").split(/\s*(?:→|->|,)\s*/);
+    return p.length === 2 && p[0] && p[1] ? { card: p[0].trim(), to: p[1].trim() } : null;
+  }
+  function _lcMoveCard(el, a) {
+    var g = _lcGridOf(el);
+    if (!g || !a) return null;
+    var t = a.card.toLowerCase(), cards = g.querySelectorAll(".lc-dg-card");
+    for (var i = 0; i < cards.length; i++) {
+      var head = cards[i].querySelector(".lc-dg-card-top b");
+      if (head && head.textContent.trim().toLowerCase() === t) return cards[i];
+    }
+    return null;
+  }
+  window.lcVerbs.register("move", function (el, arg) {
+    var a = _lcMoveArgs(arg), card = _lcMoveCard(el, a);
+    if (!card) return false;
+    var btns = card.querySelectorAll(".lc-dg-cmove[data-to]");
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].getAttribute("data-to").toLowerCase() === a.to.toLowerCase()) {
+        if (btns[i].classList.contains("lc-dg-off")) return false;
+        btns[i].click();
+        return true;
+      }
+    }
+    return false;
+  }, function (el, arg) {
+    return _lcMoveCard(el, _lcMoveArgs(arg)) || _lcGridOf(el);
   });
   ["present", "reel", "read"].forEach(function (m) {
     window.lcVerbs.register(m, function () {

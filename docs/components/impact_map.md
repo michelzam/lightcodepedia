@@ -44,8 +44,31 @@ Feature: Families meet the dog before they pay
 |---|---|
 | `#id` | the map's id (default `impact_map`) |
 | `valuated="true"` · `estimated="true"` | show each leaf's `value` (with `value_why`) and `effort` (with `effort_why`) — quiet otherwise |
+| `view="3d"` · `height="400"` | a turning 3D stage above the tree — goal, who, the hows in a ring, each feature wearing its check's colour, live; drag turns it, a tap on a feature goes to its check. The tree stays below, as the text |
 | `pitch="id"` | pulls `goal`/`who` from that pitch when your YAML leaves them empty; chip + x-ray wire |
 | `feature:` (row field) | the id of a `.feature` card — the leaf links to it, takes its title when `what` is empty, and wears its state (📝 wanted · 🔧 implemented · 🟢 proven · 🔴 failing · ⚪ elsewhere) |
+
+## In 3D
+
+`view="3d"` sets the same map on a stage that turns: the goal on top, who
+under it, the hows in a ring, each feature under its how. A feature wears
+its check's colour and follows it — 🔴 red, 🟢 green, 🟠 built, grey wanted
+or elsewhere — and a failing one pulses. Drag to turn it; tap a feature to
+go to its check. The tree stays under the stage: it is what a screen reader
+and a search read.
+
+```yaml
+goal: More dogs go home
+who: The shelter coordinator
+impacts:
+  - how: She stops payments that come before a visit
+    feature: visit_first
+  - how: She sees each week where families stop
+    what: The count table
+  - how: Families book a visit on their phone
+    what: Online booking
+```
+{: .impact_map #shelter_map_3d view="3d" height="360" }
 
 ## A target on each leaf
 
