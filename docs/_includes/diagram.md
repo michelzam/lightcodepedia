@@ -94,8 +94,35 @@ Auto-included by docs/_layouts/default.html.
       });
     }
 
+    /* A DIAGRAM IN A SHUT FOLD WAITS FOR THE FOLD (Michel, 2026-12-08: the
+       CRM's five diagrams cost 1.5 s while its model section stayed shut).
+       Checked a tick later, so a section heading has had its turn to fold
+       the page first; the diagram draws on the toggle that makes it seen. */
+    function shutFold(el) {
+      for (var d = el.parentElement; d; d = d.parentElement) {
+        if (d.tagName === "DETAILS" && !d.open) return d;
+      }
+      return null;
+    }
+
     function upgradeDiagram(el) {
-      if (el.dataset.lcDiagramDone) return;
+      if (el.dataset.lcDiagramDone || el.dataset.lcDiagramWaits) return;
+      el.dataset.lcDiagramWaits = "1";
+      setTimeout(function () { drawWhenSeen(el); }, 0);
+    }
+
+    function drawWhenSeen(el) {
+      var fold = shutFold(el);
+      if (!fold) { delete el.dataset.lcDiagramWaits; drawDiagram(el); return; }
+      fold.addEventListener("toggle", function again() {
+        if (!fold.open) return;
+        fold.removeEventListener("toggle", again);
+        drawWhenSeen(el);
+      });
+    }
+
+    function drawDiagram(el) {
+      if (el.dataset.lcDiagramDone || !el.parentNode) return;
       el.dataset.lcDiagramDone = "1";
       var scope = (el.getAttribute("scope") || "").replace(/[^A-Za-z0-9_*,]/g, "");
       var arg = (scope && scope !== "*") ? ('"' + scope + '"') : "None";

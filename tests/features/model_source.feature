@@ -378,6 +378,8 @@ Feature: A class wears a dataset — the grid dresses the rows
       """
     When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_06/drawn.md"
     And I wait for the page to be interactive
+    Then the diagram in the section accordion waits, undrawn, while the section is shut
+    When the section accordion is opened
     Then the diagram in the section accordion names "Family, Company, address, meet"
 
   Scenario: A transition from any state leaves a superstate, not the first state

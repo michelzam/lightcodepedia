@@ -355,6 +355,19 @@ def step_form_field(context, fid, label):
     expect(form).to_contain_text(label, timeout=T)
 
 
+@then("the diagram in the section accordion waits, undrawn, while the section is shut")
+def step_diagram_waits(context):
+    # a diagram in a shut fold draws when the fold opens (Michel, 2026-12-08)
+    context.page.wait_for_selector(".lc-acc-section .diagram", state="attached", timeout=30000)
+    context.page.wait_for_timeout(1500)
+    assert context.page.locator(".lc-acc-section .lc-diagram svg").count() == 0, "drawn while shut"
+
+
+@when("the section accordion is opened")
+def step_open_section_acc(context):
+    context.page.evaluate("() => { document.querySelector('.lc-acc-section > details').open = true; }")
+
+
 @then('the diagram in the section accordion names "{words}"')
 def step_diagram_names(context, words):
     d = context.page.locator(".lc-acc-section .lc-diagram svg")
