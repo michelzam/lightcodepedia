@@ -2975,7 +2975,7 @@
     "url": "/assets/ux-report.html#scenario_329"
   },
   {
-    "status": "✅",
+    "status": "❌",
     "scenario": "The icon, the scenario titles and the map's footer, on the impact map's own page",
     "feature": "A feature card says what it is, reads easily, and names the map it answers to",
     "tags": "",
