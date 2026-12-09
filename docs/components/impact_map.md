@@ -58,7 +58,7 @@ go to its check. The tree stays under the stage: it is what a screen reader
 and a search read.
 
 ```yaml
-goal: More dogs go home
+goal: More dogs go home, and no adoption fails after payment
 who: The shelter coordinator
 impacts:
   - how: She stops payments that come before a visit

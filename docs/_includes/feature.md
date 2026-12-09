@@ -684,7 +684,7 @@ Registers with window.lcScanElement so the editor preview also renders cards.
           if (rawErr.indexOf("AssertionError") >= 0) {
             errDiv.textContent = rawErr.replace(/^.*AssertionError:?\s*/, "") || "assertion failed";
           } else {
-            errDiv.textContent = engineErrText(rawErr);
+            errDiv.textContent = failedAbove(s) ? WAITS : engineErrText(rawErr);
           }
           s.querySelector(".lc-feature-step-row").insertAdjacentElement("afterend", errDiv);
         }
@@ -703,6 +703,19 @@ Registers with window.lcScanElement so the editor preview also renders cards.
      published, nothing changed, and the message had sent him after a fix that
      could never work (2026-08-06). Never prescribe an action that may not
      help: name what happened and say whose problem it is. */
+  /* A STEP THAT FELL BECAUSE THE ONE ABOVE DID (Michel, 2026-12-09, Richard on
+     Module 06 page 1: "When" said what was missing, then "Then" read
+     self.grid, never set, and blamed "the page's bug, not yours"). A non-
+     assertion error after a red step of the same scenario is that red step's
+     echo: say so, never blame the page. */
+  function failedAbove(s) {
+    for (var p = s.previousElementSibling; p; p = p.previousElementSibling) {
+      if (p.classList.contains("lc-feature-scenario")) return false;
+      if (p.querySelector(".lc-feature-step-icon.fail")) return true;
+    }
+    return false;
+  }
+  var WAITS = "\u2191 Waits for the step above \u2014 fix that one first, then run again.";
   function engineErrText(raw) {
     var e = String(raw || "").trim();
     /* NOTHING THERE IS NOT THE ENGINE'S FAULT (Michel, 2026-11-15, Module 09
@@ -838,7 +851,7 @@ Registers with window.lcScanElement so the editor preview also renders cards.
             if (last.indexOf("AssertionError") >= 0) {
               errDiv.textContent = last.replace(/^.*AssertionError:?\s*/, "") || "assertion failed";
             } else {
-              errDiv.textContent = engineErrText(last);
+              errDiv.textContent = failedAbove(s) ? WAITS : engineErrText(last);
             }
             s.querySelector(".lc-feature-step-row").insertAdjacentElement("afterend", errDiv);
           }
