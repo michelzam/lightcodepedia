@@ -1813,3 +1813,15 @@ def step_card_chip(context, gid, col):
     assert got, "no card"
     assert all(g["chip"] and not g["line"] for g in got), got
 
+
+@then('the grid "{gid}" is shut')
+def step_grid_shut(context, gid):
+    context.page.wait_for_selector(_g(gid), state="attached", timeout=20_000)
+    context.page.wait_for_timeout(400)
+    assert not context.page.locator(_g(gid)).is_visible(), gid + " shows before its gate opens"
+
+
+@then('the grid "{gid}" opens')
+def step_grid_opens(context, gid):
+    context.page.wait_for_selector(_g(gid) + " tbody tr", state="visible", timeout=10_000)
+

@@ -2179,6 +2179,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     wrap.className = "lc-datagrid" + (/^(true|1|on|yes)$/i.test(el.getAttribute("wrap") || "") ? " lc-dg-wrap" : "");
     wrap.setAttribute("data-bind", bindId);
     if (lcId) wrap.setAttribute("data-lc-id", lcId);
+    /* a gate the author wrote on the grid stays the grid's: visible="= quiz.passed"
+       (Michel, 2026-12-09, the bootcamp landing's offer opens on the fourth answer) */
+    if (el.getAttribute("visible")) wrap.setAttribute("visible", el.getAttribute("visible"));
     /* GATE 2 — the column settings this part declares, for the page's one check (cells.md) */
     (function () { var c = {}; ["sort", "columns", "dates", "locked", "compute"].forEach(function (k) { var v = el.getAttribute(k); if (v) c[k] = v; }); if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
 

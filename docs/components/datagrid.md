@@ -104,6 +104,24 @@ A row whose list has a `url` column opens that address when tapped — on a
 plain grid only. A grid that feeds a card (it has an `#id`, or wears a class)
 selects its row instead; the card shows the address with **↗ Open**.
 
+## 🚪 A grid that opens on an answer
+
+Like any block, a grid can wait: `visible="= quiz.passed"` keeps it shut until
+the quiz is answered right — the bootcamp landing opens its offer this way.
+
+**Q:** Which state is Milwaukee in?
+
+- [ ] Minnesota
+  > Not quite: Minneapolis is.
+- [x] Wisconsin
+  > Right — the grid below opens.
+- [ ] Michigan
+  > Not quite: Detroit is.
+{: .quiz #gate_quiz }
+
+[Midwest cities, opened by the answer](#)
+{: .datagrid source="midwest" visible="= gate_quiz.passed" #gated_grid }
+
 ## 🔧 Knobs
 
 | Attribute | What it does |

@@ -712,3 +712,14 @@ Feature: Component gallery behaviors
     Then no card stands under "meetings_grid"
     And 1 Firm cards are open
 
+  Scenario: A grid gated by a quiz stays shut until the right answer, then opens
+    Michel, 2026-12-09: the bootcamp landing's offer opens on the fourth answer — a grid kept the gate
+    its author wrote only as a paragraph, and showed from the start.
+    When I navigate to "/components/datagrid"
+    And I wait for the page to be interactive
+    Then the grid "gated_grid" is shut
+    When I pick "Minnesota" in the quiz "gate_quiz"
+    Then the grid "gated_grid" is shut
+    When I pick "Wisconsin" in the quiz "gate_quiz"
+    Then the grid "gated_grid" opens
+

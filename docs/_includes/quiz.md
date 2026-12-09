@@ -204,6 +204,10 @@ ol.lc-quiz[multi="true"] li.lc-quiz-selected:not(.lc-quiz-correct):not(.lc-quiz-
       el.dataset.lcQuizGraded = '1';
       if (allCorrect) stamp("correct");
       if (allCorrect && firstTry && celebrate && window.lcConfetti) window.lcConfetti(el);
+      /* the first answer is told once, to whoever listens — the visits door
+         counts it as a check (Michel, 2026-12-09: "I hope we can trace this?") */
+      if (firstTry) try { document.dispatchEvent(new CustomEvent('lc-quiz-answered',
+        { detail: { id: el.id || '', correct: !!allCorrect } })); } catch (e) {}
       reportScore(quizId, allCorrect, el);
     }
 

@@ -207,6 +207,11 @@ Auto-included by docs/_layouts/default.html.
 
   function listen() {
     document.addEventListener("lc-feature-result", function () { setTimeout(checks, 50); });
+    /* a named quiz's first answer is a check: right at once → green, else red */
+    document.addEventListener("lc-quiz-answered", function (ev) {
+      var d = ev.detail || {};
+      if (d.id) once("check", d.id, d.correct ? "green" : "red");
+    });
     document.addEventListener("lc-avatar-ended", function (ev) {
       if (ev.detail && ev.detail.completed) send("heard", ev.detail.id || "");
     });
