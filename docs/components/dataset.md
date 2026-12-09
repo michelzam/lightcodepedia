@@ -667,7 +667,8 @@ Feature: A class wears a dataset
 `view="columns"` shows a class's rows as cards, one column per value of a
 state or an enum — `by="stage"`, else the class's state, else its first
 enum. The columns keep the class's order and wear its dress, with a count.
-A card shows the grid's columns, the first as its title, and moves:
+A card shows the grid's columns, the first as its title — a state or a
+dressed enum as a **chip** under it, as the columns' heads wear them — and moves:
 
 - **‹ ›** take it to the column before or after — for a state, through the
   transition that leads there (greyed, with what it needs, when its guard

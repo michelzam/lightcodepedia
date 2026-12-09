@@ -1802,3 +1802,14 @@ def step_card_close(context, gid):
     context.page.locator(".lc-dg-ondemand[data-for='%s'] > .lc-form .lc-form-close" % gid).first.click()
     context.page.wait_for_timeout(600)
 
+
+@then('every card of the grid "{gid}" wears its {col} as a chip, not as a line')
+def step_card_chip(context, gid, col):
+    """Michel, 2026-12-09, "chips: go": a card shows a state or a dressed enum as a chip, as its column's head does."""
+    got = context.page.evaluate("""([s, c]) => [...document.querySelectorAll(s + ' .lc-dg-card')].map(k => ({
+        chip: (k.querySelector('.lc-dg-card-chips .lc-dg-chip[data-col="' + c + '"]') || {}).textContent || '',
+        line: [...k.querySelectorAll('.lc-dg-card-line span')].some(x => x.textContent.trim().toLowerCase() === c) }))""",
+        [_g(gid), col])
+    assert got, "no card"
+    assert all(g["chip"] and not g["line"] for g in got), got
+

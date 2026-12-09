@@ -151,6 +151,8 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-cmenu { cursor: pointer; color: #64748b; padding: 0 .25em; border-radius: 4px; line-height: 1.1; }
 .lc-dg-cmenu:hover, .lc-dg-cmenu:focus-visible { background: #eff6ff; color: #0066cc; }
 .lc-dg-card-line { color: #475569; font-size: .92em; overflow-wrap: anywhere; }
+.lc-dg-card-chips { display: flex; flex-wrap: wrap; gap: .25em; margin: .15em 0 .2em; }
+.lc-dg-card-chips .lc-dg-chip { font-size: .85em; }
 .lc-dg-card-line span { color: #94a3b8; }
 .lc-dg-card-moves { display: flex; justify-content: space-between; margin-top: .2em; }
 .lc-dg-cmove { border: 1px solid transparent; background: none; color: #0066cc; font: inherit; font-size: 1.15em; line-height: 1; padding: 0 .4em .1em;
@@ -2655,8 +2657,17 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             return "<button type='button' class='lc-dg-cmove" + (ok ? "" : " lc-dg-off") + "' data-row='" + idx + "' data-to='" + esc(v) + "'"
               + " title='" + esc(tip) + "' aria-label='" + esc(tip) + "'>" + (d < 0 ? "‹" : "›") + "</button>";
           };
-          var vals = shown.map(function (c) {
+          /* a state or a dressed enum is a chip, in one row under the title, as on the
+             column's head (Michel, 2026-12-09, "chips: go"); the rest are lines */
+          var chips = [];
+          var vals = shown.map(function (c, i) {
             var f = model.fields[c], v = row[c], t = fText(row, c);
+            if (i && f && (f.state || f.dress && Object.keys(f.dress).length) && v != null && v !== "") {
+              var lk = f.state ? window.lcStateLook(model, v) : window.lcEnumLook(f, v);
+              chips.push("<span class='lc-dg-chip' data-col='" + esc(c) + "' style='" + (lk.style || "") + "' title='"
+                + esc(window.lcPrettifyKey ? window.lcPrettifyKey(c) : c) + "'>" + esc(lk.label) + "</span>");
+              return [c, ""];
+            }
             if (f && f.state) t = window.lcStateLook(model, v).label;
             else if (f && f.dress && v != null && v !== "") t = window.lcEnumLook(f, v).label;
             else if (f && f.t === "datetime") t = window.lcTimeShort(v);
@@ -2666,6 +2677,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           return "<div class='lc-dg-card' data-row='" + idx + "' data-key='" + esc(key) + "' draggable='true' tabindex='0'>"
             + "<div class='lc-dg-card-top'><b>" + esc(head || "—") + "</b>"
             + "<span class='lc-dg-cmenu' data-row='" + idx + "' title='what this one can do' aria-label='what this one can do' role='button' tabindex='0'>⋯</span></div>"
+            + (chips.length ? "<div class='lc-dg-card-chips'>" + chips.join("") + "</div>" : "")
             + vals.slice(1).filter(function (x) { return x[1] !== ""; }).map(function (x) {
                 return "<div class='lc-dg-card-line'><span>" + esc(window.lcPrettifyKey ? window.lcPrettifyKey(x[0]) : x[0]) + "</span> " + esc(x[1]) + "</div>";
               }).join("")

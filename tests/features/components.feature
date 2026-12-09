@@ -658,6 +658,7 @@ Feature: Component gallery behaviors
     Then the list offers "Channel" and "Priority"
     When I pick "Priority" in that list
     Then the grid "tickets_grid" shows the columns "—, ⚪ 1, 🟡 3, 🔥 5" by their labels
+    And every card of the grid "tickets_grid" wears its channel as a chip, not as a line
     When I tap ▦ on the grid "tickets_grid"
     Then the grid "tickets_grid" shows rows again
     And the grid "family_grid" wears ▥ that a hold does not open
