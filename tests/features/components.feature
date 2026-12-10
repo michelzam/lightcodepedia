@@ -49,6 +49,7 @@ Feature: Component gallery behaviors
     When I click the bound grid "crew_grid" row containing "Bo"
     Then the chart "days_chart" draws 2 points, 2 bars and 2 marks, the first mark reading "first save"
     And the chart "crew_chart" draws 2 series with "bo" in blue
+    And the chart "race_chart" draws 2 series, each its own colour, its legend naming "ada" and "bo"
 
   Scenario: A line chart tells a journey — the valley before the summit, chips below, hints on every part
     Michel, 2026-11-09, on the desk's learning journey: "catch the green/red story a bit like
@@ -566,6 +567,16 @@ Feature: Component gallery behaviors
     When I tap 🔎 on the grid "midwest_grid"
     Then the grid "midwest_grid" shows 12 rows and a faint 🔎
 
+  Scenario: ▮ databars — the biggest number wears the longest bar, a negative one a red bar, the values still read
+    Michel, 2026-12-10: "a generic databar inside numeric datagrid cells to visually show
+    Jessey's the best in the trader's grid".
+    When I navigate to "/components/datagrid"
+    And I wait for the page to be interactive
+    Then in the grid "bar_grid" the bar of "people" is 100 for "Detroit" and 17 for "Green Bay"
+    And in the grid "bar_grid" the bar of "growth" for "Detroit" is red and its cell reads "-4"
+    And in the grid "bar_grid" the picked row still shows its bars
+    And in the grid "midwest_grid" no cell wears a bar
+
   Scenario: 🔎 offers a column's choices as a pick list, and typing still works
     Michel, 2026-12-03: "if the attribute/column is an enum or state, or object, it should
     propose a picklist, etc … even if a text based expression is also already possible".
@@ -659,6 +670,14 @@ Feature: Component gallery behaviors
     Then the card "Nguyen" in "families_acts" stands in "met" and offers the button "🏠 Adopt"
     When I unfold the details of the card "Diallo" in "families_acts"
     Then that fold reads "Since"
+
+  Scenario: ▥ labels="false" — a card's lines and its fold say the value alone
+    Michel, 2026-12-10, on the Spring 2027 board: "without attribute's name (no 'Capability' label, the value is enough)".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the cards of "families_bare" name no field, and those of "families_acts" still do
+    When I unfold the details of the card "Diallo" in "families_bare"
+    Then that fold does not read "Since"
 
   Scenario: ▥ held, a grid with several enums or states lets the reader choose which one the columns stand on
     Michel, 2026-12-06: "when a grid has multiple states and enums, a long press/tap on that button should offer

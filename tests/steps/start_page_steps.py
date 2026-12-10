@@ -176,3 +176,11 @@ def step_chip_only(context):
 @then("the site links are hidden")
 def step_links_hidden(context):
     assert not context.page.locator("#lc-topbar .lc-links").is_visible(), "the site links show on the Canvas road"
+
+
+@then("the page's check does not claim to pass before it runs")
+def step_not_claiming(context):
+    card = context.page.locator(".lc-feature").first
+    card.wait_for(state="attached", timeout=20_000)
+    st = card.get_attribute("data-status")
+    assert st != "passing", "the check wears %r before anything ran" % st

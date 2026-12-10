@@ -1863,3 +1863,110 @@ def step_cards_count(context, gid, n):
     got = context.page.locator(_g(gid) + " .lc-dg-card").count()
     assert got == n, "%d cards" % got
 
+
+# ▥ a card's own buttons and its fold (components/dataset.md)
+def _grid_card(context, name, gid):
+    card = context.page.locator("[data-lc-id=%s] .lc-dg-card" % gid, has_text=name).first
+    card.wait_for(state="visible", timeout=30_000)
+    return card
+
+
+@then('the card "{name}" in "{gid}" offers the button "{label}" and not "{other}"')
+def step_card_offers_not(context, name, gid, label, other):
+    card = _grid_card(context, name, gid)
+    expect(card.locator(".lc-dg-cverb", has_text=label)).to_be_visible(timeout=10_000)
+    expect(card.locator(".lc-dg-cverb", has_text=other)).to_have_count(0)
+
+
+@when('on the card "{name}" in "{gid}", I press "{label}"')
+def step_card_press(context, name, gid, label):
+    _grid_card(context, name, gid).locator(".lc-dg-cverb", has_text=label).click()
+
+
+@then('the card "{name}" in "{gid}" stands in "{col}" and offers the button "{label}"')
+def step_card_stands(context, name, gid, col, label):
+    card = context.page.locator("[data-lc-id=%s] .lc-dg-col[data-val='%s'] .lc-dg-card" % (gid, col), has_text=name).first
+    expect(card).to_be_visible(timeout=15_000)
+    expect(card.locator(".lc-dg-cverb", has_text=label)).to_be_visible(timeout=10_000)
+
+
+@when('I unfold the details of the card "{name}" in "{gid}"')
+def step_card_unfold(context, name, gid):
+    card = _grid_card(context, name, gid)
+    card.locator(".lc-dg-card-fold > summary").click()
+    context.lc_fold = card.locator(".lc-dg-card-fold")
+    expect(context.lc_fold).to_have_attribute("open", "", timeout=5_000)
+
+
+@then('that fold reads "{text}"')
+def step_fold_reads(context, text):
+    expect(context.lc_fold).to_contain_text(text)
+
+
+
+@then('the cards of "{bare}" name no field, and those of "{named}" still do')
+def step_cards_bare(context, bare, named):
+    b = context.page.locator("[data-lc-id=%s] .lc-dg-card" % bare).first
+    b.wait_for(state="visible", timeout=30_000)
+    expect(context.page.locator("[data-lc-id=%s] .lc-dg-card-line span" % bare)).to_have_count(0)
+    expect(context.page.locator("[data-lc-id=%s] .lc-dg-card-line span" % named).first).to_be_attached(timeout=10_000)
+
+
+@then('that fold does not read "{text}"')
+def step_fold_not(context, text):
+    expect(context.lc_fold).not_to_contain_text(text)
+
+
+def _bar_cell(context, gid, col, who):
+    return context.page.evaluate(
+        """([id, col, who]) => {
+             const g = document.querySelector('.lc-datagrid[data-lc-id="' + id + '"]');
+             if (!g) return null;
+             const heads = Array.from(g.querySelectorAll("thead tr:first-child th")).map(th => (th.getAttribute("data-col") || th.textContent).trim().toLowerCase());
+             const ci = heads.findIndex(h => h.indexOf(col) >= 0);
+             const tr = Array.from(g.querySelectorAll("tbody tr")).find(r => r.textContent.indexOf(who) >= 0);
+             if (ci < 0 || !tr) return {heads: heads};
+             const td = tr.children[ci];
+             return {bar: td.getAttribute("data-lc-bar"), bg: td.style.backgroundImage, text: td.textContent.trim()};
+           }""", [gid, col, who])
+
+
+@then('in the grid "{gid}" the bar of "{col}" is {a:d} for "{who}" and {b:d} for "{other}"')
+def step_bar_lengths(context, gid, col, a, who, b, other):
+    expect(context.page.locator(".lc-datagrid[data-lc-id='" + gid + "'] td[data-lc-bar]").first).to_be_attached(timeout=15_000)
+    x, y = _bar_cell(context, gid, col, who), _bar_cell(context, gid, col, other)
+    assert x and y and x.get("bar") == str(a) and y.get("bar") == str(b), (x, y)
+
+
+@then('in the grid "{gid}" the bar of "{col}" for "{who}" is red and its cell reads "{text}"')
+def step_bar_red(context, gid, col, who, text):
+    x = _bar_cell(context, gid, col, who)
+    assert x and "220, 38, 38" in (x.get("bg") or "") and x.get("text") == text, x
+
+
+@then('in the grid "{gid}" no cell wears a bar')
+def step_no_bar(context, gid):
+    expect(context.page.locator(".lc-datagrid[data-lc-id='" + gid + "'] tbody tr").first).to_be_visible(timeout=15_000)
+    expect(context.page.locator(".lc-datagrid[data-lc-id='" + gid + "'] td[data-lc-bar]")).to_have_count(0)
+
+
+@then('in the grid "{gid}" the picked row still shows its bars')
+def step_bar_on_picked(context, gid):
+    sel = context.page.locator(".lc-datagrid[data-lc-id='" + gid + "'] tr.lc-dg-selected td[data-lc-bar]").first
+    expect(sel).to_be_attached(timeout=15_000)
+    bg = sel.evaluate("td => getComputedStyle(td).backgroundImage")
+    assert "gradient" in bg, bg
+
+
+@then('the chart "{cid}" draws {n:d} series, each its own colour, its legend naming "{a}" and "{b}"')
+def step_chart_series_own(context, cid, n, a, b):
+    """2026-12-10, the knowledge race: no master, so no line is picked — each wears its own colour"""
+    box = context.page.locator(".lc-chart[data-lc-id='" + cid + "'] svg")
+    expect(box).to_be_visible(timeout=15_000)
+    got = context.page.evaluate(
+        """(cid) => Array.from(document.querySelectorAll(".lc-chart[data-lc-id='" + cid + "'] svg polyline"))
+                     .map(p => [p.getAttribute('data-series'), p.getAttribute('stroke')])""", cid)
+    assert len(got) == n and len(set(g[1] for g in got)) == n, got
+    legend = context.page.evaluate(
+        """(cid) => Array.from(document.querySelectorAll(".lc-chart[data-lc-id='" + cid + "'] [data-legend]")).map(x => x.textContent.trim())""", cid)
+    assert legend == [a, b], legend

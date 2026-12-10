@@ -469,6 +469,9 @@ Auto-included by docs/_layouts/default.html.
 
   /* several measures on one scale: the colours, in y= order */
   var LINE_COLORS = ["#0066cc", "#059669", "#b45309", "#7c3aed"], BAR_COLOR = "#f9a8d4";
+  /* series= with no master to focus one: every line its own colour, a legend names them
+     (Michel, 2026-12-10, the knowledge race: five traders, five blue lines, no name) */
+  var SERIES_COLORS = ["#0066cc", "#059669", "#b45309", "#7c3aed", "#db2777", "#0e7490", "#4d7c0f", "#b91c1c"];
 
   function renderLine(el, data, xCol, yCol, o) {
     o = o || {};
@@ -598,11 +601,13 @@ Auto-included by docs/_layouts/default.html.
       });
     }
 
+    var eachOwn = !!o.series && o.focus == null && !multi, seriesSeen = [];
     ys.forEach(function (yc, yi) {
-      Object.keys(groups).sort().forEach(function (g) {
+      Object.keys(groups).sort().forEach(function (g, gi) {
         var rows = groups[g].slice().sort(function (a, b) { return cmp(String(a[xCol]), String(b[xCol])); });
         var focused = !o.series || o.focus == null || g === o.focus;
-        var color = !focused ? "#c7d2e0" : LINE_COLORS[yi % LINE_COLORS.length];
+        var color = !focused ? "#c7d2e0" : eachOwn ? SERIES_COLORS[gi % SERIES_COLORS.length] : LINE_COLORS[yi % LINE_COLORS.length];
+        if (eachOwn) seriesSeen.push([g, color]);
         /* dips="col": the valley before the summit — the line dives to minus the
            row's dips value just before its point, then climbs (Michel, 2026-11-09:
            "catch the green/red story … so we can see how the red was productive") */
@@ -678,8 +683,11 @@ Auto-included by docs/_layouts/default.html.
            (Michel, 2026-11-09: "file name is truncated … keep the page number") */
         var lx = String(x).replace(/_/g, " ");
         if (o.top) lx = lx.split(" ")[0];
-        var xl = svgEl(svg, NS, "text", { x: pL + inset + i * step, y: pT + cH + 14, "text-anchor": "middle", "font-size": 9, fill: "#6b7280", "data-axis": "x" });
-        xl.textContent = xText(lx, 10);
+        /* the last label ends at the plot's edge instead of running off it */
+        var xl = svgEl(svg, NS, "text", { x: pL + inset + i * step, y: pT + cH + 14, "text-anchor": i > 0 && i === xs.length - 1 && !inset ? "end" : "middle", "font-size": 9, fill: "#6b7280", "data-axis": "x" });
+        /* ten letters when the columns are tight; as many as the room between two labels holds when
+           it is wide (2026-12-10, the knowledge race: "12-03 11:2" with half the plot empty) */
+        xl.textContent = xText(lx, Math.max(10, Math.floor(step * lblEvery / 6)));
         if (hints.x) svgEl(xl, NS, "title", {}).textContent = x + "\n" + hints.x;
       }
     });
@@ -727,6 +735,14 @@ Auto-included by docs/_layouts/default.html.
 
     /* the legend: what each colour is — the lines on the left scale, the
        bars on the right one */
+    if (eachOwn && seriesSeen.length > 1) {
+      var sl = document.createElement("div");
+      sl.className = "lc-chart-legend";
+      sl.innerHTML = seriesSeen.map(function (p) {
+        return "<span data-legend='" + String(p[0]).replace(/'/g, "") + "'><i style='background:" + p[1] + ";height:3px'></i>" + String(p[0]).replace(/</g, "&lt;") + "</span>";
+      }).join("");
+      el.appendChild(sl);
+    }
     if (multi) {
       var lg = document.createElement("div");
       lg.className = "lc-chart-legend";

@@ -100,6 +100,24 @@ nothing is published, and a master/detail still follows the row you pick.
 [Midwest cities, thousands of people — try 🔎, then >500](#)
 {: .datagrid source="midwest" #midwest_grid }
 
+## ▮ Bars in the numbers — who leads, at a glance
+
+`databars="people"` lays a light bar behind each number of that column, as long
+as its share of the column's largest: the leader shows before you read a digit.
+A negative number gets a red bar, leftward from zero. The value still reads, and
+a header click still re-sorts — the bars follow their rows.
+
+```yaml
+- { city: Milwaukee, people: 561, growth: 2 }
+- { city: Madison, people: 280, growth: 9 }
+- { city: Green Bay, people: 107, growth: 3 }
+- { city: Detroit, people: 633, growth: -4 }
+```
+{: .dataset #bar_cities }
+
+[Cities, thousands of people — and their growth, %](#)
+{: .datagrid source="bar_cities" databars="people, growth" sort="-people" #bar_grid }
+
 A row whose list has a `url` column opens that address when tapped — on a
 plain grid only. A grid that feeds a card (it has an `#id`, or wears a class)
 selects its row instead; the card shows the address with **↗ Open**.
@@ -139,6 +157,7 @@ the quiz is answered right — the bootcamp landing opens its offer this way.
 | `save="dogs.yaml"` | The reader's edits persist in *their own* connected repo — relative lands beside the lesson, `/my/…` at the bench root; the fence stays the author's seed — see below |
 | `filter="<local>=<master>"` | Required with `master`: which field to match |
 | `sort="name"` · `sort="-knowledge"` | The order the table opens in; a leading `-` puts the highest first — a ranking. Numbers compare as numbers. A header click still re-sorts |
+| `databars="knowledge, trades"` | Each number of these columns sits on a light bar, as long as its share of the column's largest — a ranking read at a glance; a negative one red, leftward from zero |
 | `columns="i_want, value"` | Show these columns, in this order; the rows keep every field, so a bound card and 💾 still see the whole row. A named column shows even before any row fills it |
 | `empty="…"` | What to show when the data is empty — a bound list that starts with no rows (`[]`) shows it, then paints as soon as rows arrive. Say it plainly when the grid is *waiting* on a choice made elsewhere — the default reads like a fault |
 

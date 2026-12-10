@@ -279,3 +279,9 @@ one line per value: with a master, the selected one in blue, the others grey.
 
 [Everyone](#)
 {: .chart #crew_chart bind="days" type="line" x="day" y="points" series="who" master="crew_grid" filter="who=who" height="200" title="📈 Everyone — the picked one in blue" }
+
+With no master, every line of a `series` wears its own colour, and a legend
+under the plot names them — a race read at a glance:
+
+[Everyone, each in their colour](#)
+{: .chart #race_chart bind="days" type="line" x="day" y="points" series="who" height="200" title="📈 Everyone — a colour each" }

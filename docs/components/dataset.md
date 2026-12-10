@@ -712,13 +712,17 @@ Three knobs make the cards a board people act on without a menu:
 - **`fold="since"`** — those fields behind a **details** fold on the card;
   a web address there is a link. The card stays short until a reader asks.
 - **`col_width="12em"`** — a narrower or wider column, so six fit a page.
+- **`labels="false"`** — the value alone on a card's lines and in its fold,
+  without the field's name: for a reader who needs the words, not the form.
 
 An enum that is `required=True` draws no **—** column: every card has a
-value. The [Spring 2027 teaser](/courses/build_ai/spring27) builds a résumé
-from a board like this one, columns by station, ➕ Add on every card.
+value.
 
 [the families, a button on each card](#)
 {: .datagrid source="Family" view="columns" by="stage" verbs="meet:🤝 Meet, adopt:🏠 Adopt" fold="since" col_width="12em" #families_acts }
+
+[the same families, the values alone](#)
+{: .datagrid source="Family" view="columns" by="stage" fold="since" col_width="12em" labels="false" #families_bare }
 
 ## 🕗 Born with a default — a value, or a function
 

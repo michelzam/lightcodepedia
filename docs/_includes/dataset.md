@@ -53,7 +53,8 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-pages button { background: none; border: 1px solid #d1d5db; border-radius: 4px; padding: 0.15em 0.55em; cursor: pointer; color: #374151; }
 .lc-dg-pages button:hover { background: #f3f4f6; }
 .lc-dg-table tbody tr { cursor: pointer; }
-.lc-dg-table tr.lc-dg-selected td { background: #e8f0fe !important; }
+.lc-dg-table tr.lc-dg-selected td { background-color: #e8f0fe !important; }
+/* ▮ a databar keeps its bar on the picked row: the row tints, the bar stays (2026-12-10) */
 /* A CLASS IS A DATASET (Michel, 2026-10-15): a grid on a class dresses the
    rows — the state cell wears a chip, the gutter ⋯ drops the row's verbs,
    legal ones live and the others grey; typed cells; ➕ New under the list. */
@@ -2160,6 +2161,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     }).filter(Boolean);
     var colWidth = (el.getAttribute("col_width") || "").trim();   /* ▥ a narrower column: col_width="10.5em" */
     var foldCols = (el.getAttribute("fold") || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+    var bareLines = el.getAttribute("labels") === "false";   /* ▥ the value alone on a card's lines: labels="false" */
     /* columns="topic, title": the table SHOWS these, in this order, and still
        PUBLISHES the whole row — a narrow list on the left of a bound card that
        reads every field (Michel, 2026-10-04, the stories example). */
@@ -2167,6 +2169,11 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     /* resize= (Michel, 2026-12-03): a scrolling grid (height=) wears the grip
        under it — drag it taller or shorter; resize="false" keeps it fixed */
     var resizeOk = !/^(false|0|off|no)$/i.test(el.getAttribute("resize") || "");
+    /* ▮ DATABARS (Michel, 2026-12-10: "a generic databar inside numeric datagrid cells to
+       visually show Jessey's the best in the trader's grid"): databars="knowledge, trades" —
+       each number of those columns sits on a light bar, as long as its share of the
+       column's largest; a negative one red, leftward from zero. The value still reads. */
+    var barCols = (el.getAttribute("databars") || "").split(",").map(function (c) { return c.trim(); }).filter(Boolean);
     var shownCols = (el.getAttribute("columns") || "").split(",")
       .map(function (c) { return c.trim(); }).filter(Boolean);
     /* dates="time": those columns print as a date and an hour, "Oct 23 12:00 PM" — a time
@@ -2212,7 +2219,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     if (el.getAttribute("visible")) wrap.setAttribute("visible", el.getAttribute("visible"));
     if (el.getAttribute("chips")) wrap.setAttribute("chips", el.getAttribute("chips"));
     /* GATE 2 — the column settings this part declares, for the page's one check (cells.md) */
-    (function () { var c = {}; ["sort", "columns", "dates", "locked", "compute"].forEach(function (k) { var v = el.getAttribute(k); if (v) c[k] = v; }); if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
+    (function () { var c = {}; ["sort", "columns", "dates", "locked", "compute", "databars"].forEach(function (k) { var v = el.getAttribute(k); if (v) c[k] = v; }); if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
 
     el.parentNode.replaceChild(wrap, el);
     el = wrap;
@@ -2328,10 +2335,11 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       });
     }
 
+    var liveSrc = null;   /* the live table a worked-out list follows, found at each paint */
     var onRemoteState = function (e) {
       if (!el.isConnected) { document.removeEventListener("lc-remote-state", onRemoteState); return; }
       var m = (window.lcModels || {})[bindId];
-      if (lastData && e.detail === (m ? m.src : bindId)) render(lastData);
+      if (lastData && (e.detail === (m ? m.src : bindId) || (liveSrc && e.detail === liveSrc))) render(lastData);
     };
     document.addEventListener("lc-remote-state", onRemoteState);
 
@@ -2374,6 +2382,26 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             b = b.trim(); if (!roRemote && window.lcRemote[b] && !window.lcRemote[b].db) roRemote = b;
           });
         }
+      }
+      /* ● ↻ A LIST WORKED OUT FROM A LIVE TABLE (Michel, 2026-12-10, the marketplace's
+         traders: "why not having there a refresh button for the grid? It's a query, so
+         R/O, but not live"): it was live all along — the table behind it reads itself
+         again and the answer follows — but its corner said nothing. Now it wears the
+         table's ● and ↻, and ↻ reads that table again. */
+      liveSrc = null;
+      if (!(window.lcRemote && window.lcRemote[bindId] && window.lcRemote[bindId].db) && window.lcLiveOf) {
+        var behind = function (id) {
+          var m = (window.lcModels || {})[id], out = [id];
+          if (m && m.src && m.src !== id) out.push(m.src);
+          return out;
+        };
+        behind(bindId).forEach(function (id) {
+          var qEl = document.querySelector(".lc-query[data-lc-id='" + id + "']");
+          ((qEl && qEl.getAttribute("data-bind")) || "").split(",").forEach(function (b) {
+            b = b.trim(); if (!b || liveSrc) return;
+            behind(b).forEach(function (x) { if (!liveSrc && window.lcLiveOf(x)) liveSrc = x; });
+          });
+        });
       }
       if (data && filterKeys && masterRow) {
         data = data.filter(function (r) {
@@ -2442,6 +2470,22 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           .concat(dflt.filter(function (c) { return colOrder.indexOf(c) < 0; }));
       }
       function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/'/g, "&#39;"); }
+      /* ▮ the column's reach, over every row (not the page shown): its largest and its lowest */
+      var barReach = {};
+      barCols.forEach(function (c) {
+        var hi = 0, lo = 0;
+        (data || []).forEach(function (r) { var n = Number(r[c]); if (r[c] !== "" && r[c] != null && isFinite(n)) { hi = Math.max(hi, n); lo = Math.min(lo, n); } });
+        barReach[c] = { hi: hi, lo: lo };
+      });
+      function barred(td, v, c) {
+        var n = Number(v), R = barReach[c];
+        if (v === "" || v == null || !isFinite(n) || !R || (R.hi - R.lo) <= 0) return td;
+        var span = R.hi - R.lo, z = 100 * (-R.lo) / span;          /* where zero sits, in % of the cell */
+        var a = n >= 0 ? z : z - 100 * (-n) / span, b = n >= 0 ? z + 100 * n / span : z;
+        var tint = n >= 0 ? "rgba(37,99,235,.18)" : "rgba(220,38,38,.2)";
+        var bg = "linear-gradient(90deg,transparent " + a.toFixed(1) + "%," + tint + " " + a.toFixed(1) + "%," + tint + " " + b.toFixed(1) + "%,transparent " + b.toFixed(1) + "%)";
+        return td.replace(/^<td/, "<td data-lc-bar='" + Math.round(b - a) + "' style='background-image:" + bg + "'");
+      }
       /* REQUIRED (Michel, 2026-10-24): a blank value of a required attribute is
          marked, and its row waits — never saved blank, never refused on sight */
       function dressedCell(row, c, idx) {
@@ -2648,10 +2692,11 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         + "</thead><tbody>"
         + slice.map(function (row) {
             var urlVal = urlCol ? (row[urlCol] || "") : "";
+            var cellOf = function (c, td) { return barCols.indexOf(c) >= 0 ? barred(td, row[c], c) : td; };
             var trAttrs = urlVal ? " data-url='" + urlVal.replace(/'/g, "&#39;") + "' style='cursor:pointer'" : "";
             return "<tr" + trAttrs + ">"
               + (gut ? gutTd(sorted.indexOf(row)) : "")
-              + cols.map(function (c) {
+              + cols.map(function (c) { return cellOf(c, (function () {
                   if (model) return dressedCell(row, c, sorted.indexOf(row));
                   var v = row[c] !== undefined ? row[c] : "";
                   /* a UTC stamp prints on the reader's clock, UTC on hover;
@@ -2668,7 +2713,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
                          " data-col='" + c + "' data-row='" + sorted.indexOf(row) + "'" +
                          " inputmode='" + (typeof row[c] === "number" ? "decimal" : "text") +
                          "'>" + v + "</td>";
-                }).join("") + "</tr>";
+                })()); }).join("") + "</tr>";
           }).join("") + "</tbody></table>" + (boxed ? "</div>" : "")
         + (resizeOk ? "<div class='lc-dg-vgrip' title='drag to resize — double-click: back to its height'></div>" : "");
 
@@ -2724,7 +2769,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           var val = /^https?:\/\/\S+$/.test(v.trim())
             ? "<a href='" + esc(v.trim()) + "' target='_blank' rel='noopener'>" + esc(v.trim().replace(/^https?:\/\/(www\.)?/, "")) + " ↗</a>"
             : esc(v);
-          return "<div class='lc-dg-card-line'><span>" + name + "</span> " + val + "</div>";
+          return "<div class='lc-dg-card-line'>" + (bareLines ? "" : "<span>" + name + "</span> ") + val + "</div>";
         }).join("");
         return lines ? "<details class='lc-dg-card-fold'><summary>details</summary>" + lines + "</details>" : "";
       }
@@ -2762,7 +2807,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             + "<div class='lc-dg-card-top'><b>" + esc(head || "—") + "</b>"
             + "<span class='lc-dg-cmenu' data-row='" + idx + "' title='what this one can do' aria-label='what this one can do' role='button' tabindex='0'>⋯</span></div>"
             + vals.slice(1).filter(function (x) { return x[1] !== ""; }).map(function (x) {
-                return "<div class='lc-dg-card-line'><span>" + esc(window.lcPrettifyKey ? window.lcPrettifyKey(x[0]) : x[0]) + "</span> " + esc(x[1]) + "</div>";
+                return "<div class='lc-dg-card-line'>" + (bareLines ? "" : "<span>" + esc(window.lcPrettifyKey ? window.lcPrettifyKey(x[0]) : x[0]) + "</span> ") + esc(x[1]) + "</div>";
               }).join("")
             + cardFold(row) + cardButtons(row, idx)
             /* the chips sit on the last line, between ‹ and › (Michel, 2026-12-09) */
@@ -2848,7 +2893,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       var rfTip = pending.length ? "↻ adds the column" + (pending.length > 1 ? "s " : " ") + pending.join(", ") + " to the table, then reads it" : "read the database again";
       /* the corner, right to left (Michel, 2026-10-17): ＋, the save state
          (always there), ↻ (on hover) — so nothing leaves a hole */
-      var liveL = dbR && dbR.unl && window.lcLiveOf ? window.lcLiveOf(dbSrc) : null;
+      var liveL = dbR && dbR.unl && window.lcLiveOf ? window.lcLiveOf(dbSrc) : (!dbR && liveSrc ? window.lcLiveOf(liveSrc) : null);
       var liveMark = liveL ? "<span class='lc-dg-cbtn lc-dg-live " + (liveL.on ? "lc-dg-live-on" : "lc-dg-live-off") + "' title='"
         + (liveL.on ? "live — the others&#39; changes arrive by themselves" : "live, but the line is down — the others&#39; changes are not arriving") + "' aria-label='live'>●</span>" : "";
       var corner = liveMark + (dbR && !frozen && tidyN ? "<button class='lc-dg-cbtn lc-dg-tidy' type='button' title='" + esc(tidyN + " leftover(s) to tidy — tap to review") + "' aria-label='review the leftovers'>🧹<b>" + tidyN + "</b></button>" : "")
@@ -2858,7 +2903,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             + "<button class='lc-dg-cbtn lc-dg-save lc-dg-st-" + st + "' type='button'"
             + (st === "dirty" || st === "error" ? "" : " disabled") + " title='" + esc(stTip) + "' aria-label='" + esc(stTip) + "'>"
             + "<span>" + { ok: "✓", dirty: "●", saving: "⟳", error: "⚠" }[st] + "</span></button>" : "")
-        + (!dbR && roRemote ? "<button class='lc-dg-cbtn lc-dg-refresh lc-dg-roreload' type='button' title='read it again — the list lives elsewhere' aria-label='read the list again'>↻</button>" : "")
+        + (!dbR && liveSrc ? "<button class='lc-dg-cbtn lc-dg-refresh lc-dg-livereload' type='button' title='read the table it is worked out from again' aria-label='read the table again'>↻</button>" : "")
+        + (!dbR && !liveSrc && roRemote ? "<button class='lc-dg-cbtn lc-dg-refresh lc-dg-roreload' type='button' title='read it again — the list lives elsewhere' aria-label='read the list again'>↻</button>" : "")
         + (filePath ? "<button class='lc-dg-cbtn lc-dg-filesave" + (fileDirty ? " lc-dg-pending" : "") + "' type='button'" + (fileDirty || fileEl._lcSaving ? "" : " disabled")
            + " title='" + esc((fileDirty ? "changes not saved yet — keep these rows (" : "nothing new to save (") + filePath + ")") + "' aria-label='💾 save'>💾</button>" : "")
         + (model && !window.lcDerivedClass(model) ? "<button class='lc-dg-cbtn lc-dg-new' type='button' title='a new " + esc(bindId) + "' aria-label='a new " + esc(bindId) + "'>＋</button>" : "");
@@ -3501,6 +3547,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         var mm = (window.lcModels || {})[bindId], ops = mm && mm.remote && (window.lcRemoteOps || {})[mm.remote.prefix];
         if (ops) ops.send({ t: "follow" }); else window.lcRemoteReload(roRemote);
       });
+      var lvBtn = el.querySelector(".lc-dg-livereload");
+      if (lvBtn) lvBtn.addEventListener("click", function (e) { e.stopPropagation(); window.lcRemoteReload(liveSrc); });
       var tidyBtn = el.querySelector(".lc-dg-tidy");
       if (tidyBtn) tidyBtn.addEventListener("click", function (e) { e.stopPropagation(); window.lcStructPanel(dbSrc); });
       if (rf) rf.addEventListener("click", function (e) {
