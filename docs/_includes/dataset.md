@@ -2173,7 +2173,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
        visually show Jessey's the best in the trader's grid"): databars="knowledge, trades" —
        each number of those columns sits on a light bar, as long as its share of the
        column's largest; a negative one red, leftward from zero. The value still reads. */
-    var barCols = (el.getAttribute("databars") || "").split(",").map(function (c) { return c.trim(); }).filter(Boolean);
+    var barAll = /^(true|1|on|yes)$/i.test((el.getAttribute("databars") || "").trim());
+    var barCols = barAll ? [] : (el.getAttribute("databars") || "").split(",").map(function (c) { return c.trim(); }).filter(Boolean);
     var shownCols = (el.getAttribute("columns") || "").split(",")
       .map(function (c) { return c.trim(); }).filter(Boolean);
     /* dates="time": those columns print as a date and an hour, "Oct 23 12:00 PM" — a time
@@ -2219,7 +2220,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     if (el.getAttribute("visible")) wrap.setAttribute("visible", el.getAttribute("visible"));
     if (el.getAttribute("chips")) wrap.setAttribute("chips", el.getAttribute("chips"));
     /* GATE 2 — the column settings this part declares, for the page's one check (cells.md) */
-    (function () { var c = {}; ["sort", "columns", "dates", "locked", "compute", "databars"].forEach(function (k) { var v = el.getAttribute(k); if (v) c[k] = v; }); if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
+    (function () { var c = {}; ["sort", "columns", "dates", "locked", "compute", "databars"].forEach(function (k) { var v = el.getAttribute(k); if (v && !(k === "databars" && /^(true|1|on|yes)$/i.test(v.trim()))) c[k] = v; }); if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
 
     el.parentNode.replaceChild(wrap, el);
     el = wrap;
@@ -2470,6 +2471,16 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           .concat(dflt.filter(function (c) { return colOrder.indexOf(c) < 0; }));
       }
       function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/'/g, "&#39;"); }
+      /* ▮ databars="true": every column of numbers but id (Michel, 2026-12-10: "make that generic,
+         but configurable") — a column is numeric when every value it holds reads as a number */
+      if (barAll) barCols = cols.filter(function (c) {
+        if (c === "id" || c === "obj") return false;
+        var seen = 0, ok = (data || []).every(function (r) {
+          var v = r[c]; if (v === "" || v == null) return true;
+          seen++; return typeof v === "number" || (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()));
+        });
+        return ok && seen > 0;
+      });
       /* ▮ the column's reach, over every row (not the page shown): its largest and its lowest */
       var barReach = {};
       barCols.forEach(function (c) {

@@ -1991,3 +1991,17 @@ def step_pages_only(context, name, qid, pos):
 def step_pages_arrow(context, arrow, name):
     context.page.locator(".lc-quiz-pagenav[data-pages='%s'] .lc-quiz-pg" % name, has_text=arrow).click()
 
+
+
+@then('in the grid "{gid}" the column "{col}" wears no bar')
+def step_col_no_bar(context, gid, col):
+    x = _bar_cell(context, gid, col, "Detroit")
+    assert x and x.get("bar") is None, x
+
+
+@then("no part of the page says a column is missing")
+def step_no_missing_column(context):
+    context.page.wait_for_timeout(600)
+    bad = context.page.evaluate("() => window.lcColumnsReport ? window.lcColumnsReport() : []")
+    assert not bad, bad
+    expect(context.page.locator(".lc-gate2")).to_have_count(0)

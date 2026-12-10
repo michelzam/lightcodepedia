@@ -569,13 +569,18 @@ Feature: Component gallery behaviors
 
   Scenario: ▮ databars — the biggest number wears the longest bar, a negative one a red bar, the values still read
     Michel, 2026-12-10: "a generic databar inside numeric datagrid cells to visually show
-    Jessey's the best in the trader's grid".
+    Jessey's the best in the trader's grid"; then "make that generic, but configurable":
+    databars="true" bars every column of numbers.
     When I navigate to "/components/datagrid"
     And I wait for the page to be interactive
     Then in the grid "bar_grid" the bar of "people" is 100 for "Detroit" and 17 for "Green Bay"
     And in the grid "bar_grid" the bar of "growth" for "Detroit" is red and its cell reads "-4"
     And in the grid "bar_grid" the picked row still shows its bars
     And in the grid "midwest_grid" no cell wears a bar
+    And in the grid "bar_all_grid" the bar of "people" is 100 for "Detroit" and 17 for "Green Bay"
+    And in the grid "bar_all_grid" the bar of "growth" for "Detroit" is red and its cell reads "-4"
+    And in the grid "bar_all_grid" the column "city" wears no bar
+    And no part of the page says a column is missing
 
   Scenario: 🔎 offers a column's choices as a pick list, and typing still works
     Michel, 2026-12-03: "if the attribute/column is an enum or state, or object, it should
