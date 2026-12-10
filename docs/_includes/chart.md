@@ -40,6 +40,9 @@ Dataset-bound (SVG) — re-renders on every dataset update:
                   the column — ✗ below the axis (deeper with each red in a row), ✓
                   above, ? on the axis (a question asked) — the line threading them
                   to the point; replaces dips for the rows that carry one
+    play="true"   (10 s) or play="20" (seconds): the plot starts empty under ▶ Play: the lines draw left to right, each
+                  legend name shows when its line starts; ↺ plays it again (once played, a
+                  live redraw shows it whole)
     title="… [col] …"   a title may hold [col] placeholders, filled from the first row drawn
     hints="y: … | bars: … | x: … | top: … | bottom: … | dips: … | trail: …"
                   what a hover says about each part of the chart — the grid's
@@ -59,6 +62,11 @@ Auto-included by docs/_layouts/default.html.
 <style>
 .lc-chart { margin: 1em 0; position: relative; }
 .lc-chart svg { display: block; width: 100%; height: auto; }
+.lc-chart-play { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); font: inherit; font-size: .95em; font-weight: 600;
+  padding: .55em 1.3em; border-radius: 99px; border: 0; background: #0066cc; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.lc-chart-play:hover { background: #0052a3; }
+.lc-chart-play.lc-chart-replay { left: auto; right: .4em; top: auto; bottom: .3em; transform: none; padding: .2em .55em; font-size: .85em; font-weight: normal;
+  background: #fff; color: #475569; border: 1px solid #cbd5e1; box-shadow: none; }
 .lc-chart-legend { display: flex; flex-wrap: wrap; gap: 0.4em 1.1em; font-size: 0.8em; color: #374151; margin-top: 0.3em; }
 .lc-chart-legend span { display: inline-flex; align-items: center; gap: 0.35em; }
 .lc-chart-legend i { display: inline-block; width: 16px; border-radius: 2px; }
@@ -251,6 +259,8 @@ Auto-included by docs/_layouts/default.html.
                   marks: el.getAttribute("marks") || "", hover: el.getAttribute("hover") || "", labels: el.getAttribute("labels") || "",
                   top: el.getAttribute("top") || "", bottom: el.getAttribute("bottom") || "", color: el.getAttribute("color") || "",
                   dips: el.getAttribute("dips") || "", trail: el.getAttribute("trail") || "",
+                  /* play="true": 10 seconds; play="20": that many (Michel, 2026-12-10: "it should play slower") */
+                  play: (function (v) { v = String(v || "").trim(); return /^(true|on|yes)$/i.test(v) ? 10 : /^\d+(\.\d+)?$/.test(v) && +v > 0 ? +v : 0; })(el.getAttribute("play")),
                   hints: parseHints(el.getAttribute("hints") || ""), focus: null };
     var masterRow = null;
     var wrap = document.createElement("div");
@@ -575,6 +585,7 @@ Auto-included by docs/_layouts/default.html.
     /* a signed scale: the zero line is the axis the story crosses */
     if (minV < 0 && maxV > 0) svgEl(svg, NS, "line", { x1: pL, y1: Y(0), x2: pL + cW, y2: Y(0), stroke: "#6b7280", "stroke-width": 1, "data-zero": "1" });
 
+    var layer0 = svg.childNodes.length;   /* ▶ play: what is drawn from here to the x labels is the data */
     /* bars behind the line: a second measure on its own scale (its ticks at
        the right), for the focused series only */
     if (o.bars) {
@@ -674,6 +685,7 @@ Auto-included by docs/_layouts/default.html.
       });
     });
 
+    var layer1 = svg.childNodes.length;
     /* x labels, thinned when dense */
     var lblEvery = Math.max(1, Math.ceil(xs.length / Math.max(2, Math.floor(cW / 40))));
     xs.forEach(function (x, i) {
@@ -735,11 +747,15 @@ Auto-included by docs/_layouts/default.html.
 
     /* the legend: what each colour is — the lines on the left scale, the
        bars on the right one */
+    /* ▶ play: the legend in the order the lines start, left to right */
+    var firstX = {};
+    Object.keys(groups).forEach(function (g) { firstX[g] = Math.min.apply(null, groups[g].map(function (d) { return X(d); })); });
+    if (o.play) seriesSeen.sort(function (a, b) { return firstX[a[0]] - firstX[b[0]] || (a[0] < b[0] ? -1 : 1); });
     if (eachOwn && seriesSeen.length > 1) {
       var sl = document.createElement("div");
       sl.className = "lc-chart-legend";
       sl.innerHTML = seriesSeen.map(function (p) {
-        return "<span data-legend='" + String(p[0]).replace(/'/g, "") + "'><i style='background:" + p[1] + ";height:3px'></i>" + String(p[0]).replace(/</g, "&lt;") + "</span>";
+        return "<span data-legend='" + String(p[0]).replace(/'/g, "") + "' data-first='" + Math.round(firstX[p[0]]) + "'><i style='background:" + p[1] + ";height:3px'></i>" + String(p[0]).replace(/</g, "&lt;") + "</span>";
       }).join("");
       el.appendChild(sl);
     }
@@ -754,6 +770,54 @@ Auto-included by docs/_layouts/default.html.
         (o.bars ? String(o.bars).split(",").map(function (c, i) { return item(i ? "#dbeafe" : BAR_COLOR, c.trim() + " (right)", true); }).join("") : "");
       el.appendChild(lg);
     }
+    if (o.play) playable(el, svg, NS, Array.prototype.slice.call(svg.childNodes, layer0, layer1), pL, pL + cW + pR, W, H, o.play);
+  }
+
+  /* ▶ PLAY (Michel, 2026-12-10: "a play button in the line chart (knob play=true) so that the
+     lines are drawn from left to right and the legend appears in the order of those lines. So at
+     start, the chart is empty and invites to play"). The data layer sits behind a curtain that
+     opens left to right; each legend name shows when its line starts. Once played, a redraw (a
+     live change) shows it whole; ↺ plays it again. */
+  var playN = 0;
+  function playable(el, svg, NS, nodes, x0, x1, W, H, secs) {
+    x0 -= 10;   /* a first point sits on the axis: its dot's radius must start hidden too */
+    var id = "lc-play-" + (++playN);
+    var defs = svgEl(svg, NS, "defs", {}), cp = svgEl(defs, NS, "clipPath", { id: id });
+    var curtain = svgEl(cp, NS, "rect", { x: 0, y: 0, height: H, width: el._lcPlayed ? W : x0 });
+    nodes.forEach(function (n) { if (n.setAttribute) n.setAttribute("clip-path", "url(#" + id + ")"); });
+    var names = Array.prototype.slice.call(el.querySelectorAll(".lc-chart-legend [data-first]"));
+    var show = function (edge) { names.forEach(function (n) { n.style.visibility = +n.getAttribute("data-first") <= edge + 1 ? "" : "hidden"; }); };
+    el.style.position = "relative";
+    el.setAttribute("data-play", el._lcPlayed ? "played" : "ready");
+    el.setAttribute("data-play-secs", String(secs));
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "lc-chart-play" + (el._lcPlayed ? " lc-chart-replay" : "");
+    btn.textContent = el._lcPlayed ? "↺" : "▶ Play";
+    btn.title = el._lcPlayed ? "play it again" : "draw the lines, left to right";
+    btn.setAttribute("aria-label", btn.title);
+    el.appendChild(btn);
+    show(el._lcPlayed ? W : -1);
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      btn.hidden = true;
+      el.setAttribute("data-play", "playing");
+      var t0 = null, dur = (window.lcChartPlayScale || 1) * secs * 1000;   /* a test may shorten the show */
+      var step = function (t) {
+        if (!el.isConnected || !curtain.isConnected) return;
+        if (t0 === null) t0 = t;
+        var k = Math.min(1, (t - t0) / dur), edge = x0 + (x1 - x0) * k;
+        curtain.setAttribute("width", k >= 1 ? W : edge);
+        show(k >= 1 ? W : edge);
+        if (k < 1) { requestAnimationFrame(step); return; }
+        el._lcPlayed = true;
+        el.setAttribute("data-play", "played");
+        btn.textContent = "↺"; btn.title = "play it again"; btn.setAttribute("aria-label", btn.title);
+        btn.className = "lc-chart-play lc-chart-replay"; btn.hidden = false;
+      };
+      curtain.setAttribute("width", x0); show(-1);
+      requestAnimationFrame(step);
+    });
   }
 
   /* ── boot ────────────────────────────────────────────── */

@@ -2005,3 +2005,86 @@ def step_no_missing_column(context):
     bad = context.page.evaluate("() => window.lcColumnsReport ? window.lcColumnsReport() : []")
     assert not bad, bad
     expect(context.page.locator(".lc-gate2")).to_have_count(0)
+
+
+def _fth(context, gid, col):
+    """the filter-row cell under a column's header"""
+    return context.page.evaluate(
+        """([id, col]) => {
+             const g = document.querySelector('.lc-datagrid[data-lc-id="' + id + '"]');
+             const inp = g && g.querySelector('.lc-dg-finput[data-fcol="' + col + '"]');
+             if (!inp) return null;
+             const b = inp.closest('th').querySelector('.lc-dg-barbtn');
+             return b ? b.getAttribute('aria-pressed') : 'none';
+           }""", [gid, col])
+
+
+@then('on the grid "{gid}" the column "{col}" offers ▮ and "{other}" does not')
+def step_bar_offered(context, gid, col, other):
+    expect(context.page.locator(".lc-datagrid[data-lc-id='" + gid + "'] .lc-dg-finput").first).to_be_visible(timeout=15_000)
+    assert _fth(context, gid, col) == "false", _fth(context, gid, col)
+    assert _fth(context, gid, other) == "none", _fth(context, gid, other)
+
+
+@when('on the grid "{gid}" I tap ▮ under "{col}"')
+def step_tap_bar(context, gid, col):
+    b = context.page.locator(".lc-datagrid[data-lc-id='" + gid + "'] .lc-dg-barbtn[data-bcol='" + col + "']")
+    expect(b).to_be_visible(timeout=15_000)
+    b.click()
+
+
+@then('in the grid "{gid}" the column "{col}" wears bars, and "{other}" none')
+def step_col_bars(context, gid, col, other):
+    expect(context.page.locator(".lc-datagrid[data-lc-id='" + gid + "'] td[data-lc-bar]").first).to_be_attached(timeout=15_000)
+    x, y = _bar_cell(context, gid, col, "Chicago"), _bar_cell(context, gid, other, "Chicago")
+    assert x and x.get("bar") == "100" and y and y.get("bar") is None, (x, y)
+
+
+def _play_state(context, cid):
+    return context.page.evaluate(
+        """(cid) => { const el = document.querySelector(".lc-chart[data-lc-id='" + cid + "']");
+             if (!el) return null;
+             const rect = el.querySelector("clipPath rect"), btn = el.querySelector(".lc-chart-play");
+             const shown = Array.from(el.querySelectorAll(".lc-chart-legend [data-legend]")).filter(n => n.style.visibility !== "hidden").map(n => n.textContent.trim());
+             const order = Array.from(el.querySelectorAll(".lc-chart-legend [data-legend]")).map(n => n.textContent.trim());
+             return {play: el.getAttribute("data-play"), curtain: rect ? +rect.getAttribute("width") : null,
+                     svgW: +el.querySelector("svg").getAttribute("width"), btn: btn && !btn.hidden ? btn.textContent : null,
+                     shown: shown, order: order, clipped: el.querySelectorAll("polyline[clip-path]").length}; }""", cid)
+
+
+@then('the chart "{cid}" is empty, its legend hidden, and invites to ▶ Play')
+def step_play_ready(context, cid):
+    expect(context.page.locator(".lc-chart[data-lc-id='" + cid + "'] .lc-chart-play")).to_be_visible(timeout=15_000)
+    st = _play_state(context, cid)
+    assert st["play"] == "ready" and st["btn"] == "▶ Play" and st["clipped"] == 2 and st["curtain"] <= 44 and st["shown"] == [], st
+
+
+@when('I press ▶ Play on the chart "{cid}"')
+def step_play_press(context, cid):
+    context.page.locator(".lc-chart[data-lc-id='" + cid + "'] .lc-chart-play").click()
+
+
+@then('halfway, the chart "{cid}" shows "{a}" in its legend and not yet "{b}"')
+def step_play_half(context, cid, a, b):
+    for _ in range(100):
+        st = _play_state(context, cid)
+        if st["play"] == "playing" and a in st["shown"] and b not in st["shown"] and st["curtain"] > 44:
+            return
+        context.page.wait_for_timeout(30)
+    raise AssertionError(st)
+
+
+@then('the chart "{cid}" ends whole, its legend "{a}" then "{b}", with ↺ to play again')
+def step_play_end(context, cid, a, b):
+    for _ in range(200):
+        st = _play_state(context, cid)
+        if st["play"] == "played":
+            break
+        context.page.wait_for_timeout(50)
+    assert st["play"] == "played" and st["curtain"] >= st["svgW"] and st["order"] == [a, b] and st["shown"] == [a, b] and st["btn"] == "↺", st
+
+
+@then('the chart "{cid}" plays for {n:d} seconds, as its play="{v}" says')
+def step_play_secs(context, cid, n, v):
+    got = context.page.locator(".lc-chart[data-lc-id='" + cid + "']").get_attribute("data-play-secs")
+    assert got == str(n), got

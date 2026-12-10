@@ -51,6 +51,18 @@ Feature: Component gallery behaviors
     And the chart "crew_chart" draws 2 series with "bo" in blue
     And the chart "race_chart" draws 2 series, each its own colour, its legend naming "ada" and "bo"
 
+  Scenario: ▶ play="true" — the chart opens empty, the lines draw left to right, the legend fills in their order
+    Michel, 2026-12-10: "a play button in the line chart (knob play=true) so that the lines are drawn
+    from left to right and the legend appears in the order of those lines. So at start, the chart is
+    empty and invites to play".
+    When I navigate to "/components/chart"
+    And I wait for the page to be interactive
+    Then the chart "played_chart" is empty, its legend hidden, and invites to ▶ Play
+    And the chart "played_chart" plays for 6 seconds, as its play="6" says
+    When I press ▶ Play on the chart "played_chart"
+    Then halfway, the chart "played_chart" shows "ada" in its legend and not yet "bo"
+    And the chart "played_chart" ends whole, its legend "ada" then "bo", with ↺ to play again
+
   Scenario: A line chart tells a journey — the valley before the summit, chips below, hints on every part
     Michel, 2026-11-09, on the desk's learning journey: "catch the green/red story a bit like
     in the snapshot, so we can see how the red was productive"; "use chips … one tool per
@@ -581,6 +593,22 @@ Feature: Component gallery behaviors
     And in the grid "bar_all_grid" the bar of "growth" for "Detroit" is red and its cell reads "-4"
     And in the grid "bar_all_grid" the column "city" wears no bar
     And no part of the page says a column is missing
+
+  Scenario: ▮ in 🔎 — the reader turns a column's bars on and off, kept on this device
+    Michel, 2026-12-10: "make them active … on the research header, when it's open" → "go ▮ in 🔎".
+    When I navigate to "/components/datagrid"
+    And I wait for the page to be interactive
+    Then in the grid "midwest_grid" no cell wears a bar
+    When I tap 🔎 on the grid "midwest_grid"
+    Then on the grid "midwest_grid" the column "people" offers ▮ and "state" does not
+    When on the grid "midwest_grid" I tap ▮ under "people"
+    Then in the grid "midwest_grid" the column "people" wears bars, and "city" none
+    When I reload the page
+    And I wait for the page to be interactive
+    Then in the grid "midwest_grid" the column "people" wears bars, and "city" none
+    When I tap 🔎 on the grid "midwest_grid"
+    And on the grid "midwest_grid" I tap ▮ under "people"
+    Then in the grid "midwest_grid" no cell wears a bar
 
   Scenario: 🔎 offers a column's choices as a pick list, and typing still works
     Michel, 2026-12-03: "if the attribute/column is an enum or state, or object, it should

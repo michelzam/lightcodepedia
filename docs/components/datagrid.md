@@ -118,6 +118,12 @@ a header click still re-sorts — the bars follow their rows.
 [Cities, thousands of people — and their growth, %](#)
 {: .datagrid source="bar_cities" databars="people, growth" sort="-people" #bar_grid }
 
+**The reader's own bars.** On a grid that wears 🔎, open it: each column of
+numbers gets a small **▮** beside its filter box — tap it, that column's bars
+come on (or go off). Kept on this device for this grid, like the column order;
+the author's `databars=` is only where it starts. Try it on the Midwest cities
+above: 🔎, then ▮ under *people*.
+
 `databars="true"` bars every column of numbers at once — here `people` and
 `growth`, never `city`:
 

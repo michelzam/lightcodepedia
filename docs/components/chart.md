@@ -285,3 +285,11 @@ under the plot names them — a race read at a glance:
 
 [Everyone, each in their colour](#)
 {: .chart #race_chart bind="days" type="line" x="day" y="points" series="who" height="200" title="📈 Everyone — a colour each" }
+
+`play="true"` turns the same chart into a little show: it opens empty under
+**▶ Play**, the lines draw from left to right, and each name joins the legend
+when its line starts — so a race is watched, not just read. **↺** plays it again.
+The show lasts ten seconds; `play="20"` makes it twenty.
+
+[Everyone, played](#)
+{: .chart #played_chart bind="days" type="line" x="day" y="points" series="who" play="6" height="200" title="▶ Everyone — press play" }

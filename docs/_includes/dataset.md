@@ -188,6 +188,10 @@ Auto-included by docs/_layouts/default.html.
 @media (prefers-reduced-motion: reduce) { .lc-dg-card-landed { animation: none; } }
 @media (hover: none) { .lc-dg-cbtn.lc-dg-findbtn { opacity: .6; } }
 .lc-dg-frow th { padding: 2px 4px; background: #f8fafc; }
+.lc-dg-fbar { display: flex; align-items: center; gap: .25em; }
+.lc-dg-barbtn { flex: none; font: inherit; font-size: .8em; line-height: 1; padding: .2em .35em; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: #94a3b8; cursor: pointer; }
+.lc-dg-barbtn[aria-pressed="true"] { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; }
+@media (pointer: coarse) { .lc-dg-barbtn { min-width: 32px; min-height: 32px; } }
 .lc-dg-finput { width: 100%; min-width: 3em; box-sizing: border-box; font: inherit; font-size: .85em; font-weight: normal; padding: .15em .35em; border: 1px solid #cbd5e1; border-radius: 5px; }
 .lc-dg-cbtn.lc-dg-filesave.lc-dg-saving { opacity: .6; cursor: progress; }
 .lc-dg-cbtn.lc-dg-filesave[disabled]:not(.lc-dg-saving), .lc-dg-cbtn.lc-dg-filesave[disabled]:not(.lc-dg-saving):hover { opacity: .35; cursor: default; border-color: #c7d2e0; color: #475569; background: #fff; }
@@ -2174,7 +2178,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
        each number of those columns sits on a light bar, as long as its share of the
        column's largest; a negative one red, leftward from zero. The value still reads. */
     var barAll = /^(true|1|on|yes)$/i.test((el.getAttribute("databars") || "").trim());
-    var barCols = barAll ? [] : (el.getAttribute("databars") || "").split(",").map(function (c) { return c.trim(); }).filter(Boolean);
+    var barNamed = barAll ? [] : (el.getAttribute("databars") || "").split(",").map(function (c) { return c.trim(); }).filter(Boolean);
+    var barCols = barNamed.slice();
     var shownCols = (el.getAttribute("columns") || "").split(",")
       .map(function (c) { return c.trim(); }).filter(Boolean);
     /* dates="time": those columns print as a date and an hour, "Oct 23 12:00 PM" — a time
@@ -2473,7 +2478,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/'/g, "&#39;"); }
       /* ▮ databars="true": every column of numbers but id (Michel, 2026-12-10: "make that generic,
          but configurable") — a column is numeric when every value it holds reads as a number */
-      if (barAll) barCols = cols.filter(function (c) {
+      var numCols = cols.filter(function (c) {
         if (c === "id" || c === "obj") return false;
         var seen = 0, ok = (data || []).every(function (r) {
           var v = r[c]; if (v === "" || v == null) return true;
@@ -2481,6 +2486,13 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         });
         return ok && seen > 0;
       });
+      /* ▮ IN 🔎 (Michel, 2026-12-10: "make them active … on the research header, when it's open"):
+         the reader's own bars — a ▮ beside each number column's filter box, on or off, kept on
+         this device for this grid; the author's databars= is where it starts */
+      var barPick = {};
+      try { barPick = JSON.parse(localStorage.getItem(viewKey + ":bars") || "{}") || {}; } catch (e) { barPick = {}; }
+      var barDefault = function (c) { return barAll ? numCols.indexOf(c) >= 0 : barNamed.indexOf(c) >= 0; };
+      barCols = cols.filter(function (c) { return c in barPick ? !!barPick[c] && numCols.indexOf(c) >= 0 : barDefault(c); });
       /* ▮ the column's reach, over every row (not the page shown): its largest and its lowest */
       var barReach = {};
       barCols.forEach(function (c) {
@@ -2692,9 +2704,11 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
                   if (n && n <= 12 && words) ch = Object.keys(seen);
                 }
                 var dl = ch && ch.length ? "lc-dl-" + (lcId || bindId || "g") + "-" + ci : "";
-                return "<th><input class='lc-dg-finput' type='search' data-fcol='" + c + "' value='" + esc(fVals[c] || "") + "'"
+                var barOn = barCols.indexOf(c) >= 0, isNum = numCols.indexOf(c) >= 0;
+                return "<th>" + (isNum ? "<span class='lc-dg-fbar'>" : "") + "<input class='lc-dg-finput' type='search' data-fcol='" + c + "' value='" + esc(fVals[c] || "") + "'"
                   + (dl ? " list='" + esc(dl) + "'" : "")
                   + " placeholder='" + (dl ? "pick or type" : "filter") + "' aria-label='filter " + esc(c) + "' title='text: contains · >60 <=3: compare · =exact · !not'>"
+                  + (isNum ? "<button type='button' class='lc-dg-barbtn' data-bcol='" + esc(c) + "' aria-pressed='" + barOn + "' title='" + (barOn ? "hide the bars of " : "a bar behind each number of ") + esc(c) + "' aria-label='bars for " + esc(c) + "'>▮</button></span>" : "")
                   + (dl ? "<datalist id='" + esc(dl) + "'>" + ch.filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort().map(function (v) {
                         var shown = f && f.state && window.lcStateLook ? window.lcStateLook(model, v).label : v;   /* ⚪ none, matched as none */
                         return "<option value='=" + esc(v) + "' label='" + esc(shown) + "'></option>"; }).join("") + "</datalist>" : "")
@@ -3804,6 +3818,17 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           chipOff = chipOff || {}; chipOff[c] = chipOff[c] || {};
           if (chipOff[c][v]) delete chipOff[c][v]; else chipOff[c][v] = 1;
           try { localStorage.setItem(viewKey + ":chips", JSON.stringify(chipOff)); } catch (e2) {}
+          render(window.lcDatasets[bindId] || data);
+        });
+      });
+      el.querySelectorAll(".lc-dg-barbtn").forEach(function (b) {
+        ["pointerdown", "keydown"].forEach(function (ev) { b.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+        b.addEventListener("click", function (e) {
+          e.stopPropagation();
+          var c = b.getAttribute("data-bcol"), on = b.getAttribute("aria-pressed") !== "true", pick = {};
+          try { pick = JSON.parse(localStorage.getItem(viewKey + ":bars") || "{}") || {}; } catch (e2) {}
+          if (on === barDefault(c)) delete pick[c]; else pick[c] = on;   /* back to the author's: nothing kept */
+          try { if (Object.keys(pick).length) localStorage.setItem(viewKey + ":bars", JSON.stringify(pick)); else localStorage.removeItem(viewKey + ":bars"); } catch (e2) {}
           render(window.lcDatasets[bindId] || data);
         });
       });
