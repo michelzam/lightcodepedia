@@ -304,6 +304,29 @@ Feature: A quiz publishes its verdict
 ```
 {: .feature #quiz_reward_proof tags="learn" status="passing" }
 
+## 📖 Quizzes as pages, in place
+
+Give several quizzes the same `pages="name"`: they become one sequence that
+stays in place. Only the current one shows, with the paragraph right above it
+as its question; a right answer turns the page after a moment to read its why.
+Discreet **‹ 1 / 2 ›** go back, and forward again up to the furthest answered.
+
+**Q:** What turns a bullet list into a quiz?
+
+- [x] `{: .quiz }` on the line after it
+  > Right — one line of markup.
+- [ ] A Python cell
+  > No code at all: one line of markup.
+{: .quiz #paged_one pages="demo" }
+
+**Q:** And what makes two quizzes one sequence?
+
+- [ ] Writing them one after the other
+  > They would both show at once.
+- [x] The same `pages="…"` on both
+  > Right — they now share one place on the page.
+{: .quiz #paged_two pages="demo" }
+
 ## ⚠️ Limits of v1
 
 - **No per-attempt log.** Re-answering correctly after a wrong pick counts as correct in the score. It's a learning tool, not an exam platform.

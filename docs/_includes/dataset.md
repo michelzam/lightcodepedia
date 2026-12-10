@@ -154,7 +154,7 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-card-line { color: #475569; font-size: .92em; overflow-wrap: anywhere; }
 .lc-dg-card-chips { display: flex; flex-wrap: wrap; gap: .25em; margin: .15em 0 .2em; }
 .lc-dg-card-chips .lc-dg-chip { font-size: .85em; }
-.lc-dg-card-moves .lc-dg-card-chips { flex: 1; justify-content: center; margin: 0 .2em; align-items: center; }
+.lc-dg-card-moves .lc-dg-card-chips { flex: 1; justify-content: flex-start; margin: 0 .2em; align-items: center; }
 .lc-dg-ctogrow { display: flex; flex-wrap: wrap; gap: .3em .8em; margin-top: .4em; }
 .lc-dg-ctogs { display: inline-flex; flex-wrap: wrap; gap: .25em; }
 .lc-dg-ctog { border: 1px solid transparent; font: inherit; font-size: .85em; cursor: pointer; }

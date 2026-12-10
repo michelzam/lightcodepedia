@@ -767,3 +767,18 @@ Feature: Component gallery behaviors
     When I tap the chip toggle "📞 call" on the grid "email_cols"
     Then the grid "email_cols" holds 1 cards, every one wearing "📞 call" between its arrows
 
+  Scenario: Quizzes as pages — a right answer turns the page in place, ‹ goes back
+    Michel, 2026-12-10: "multipage quiz should be inplace. When you succeed, you go on the next page
+    who replaces the current one (maybe with some discrete arrows to go back?)".
+    When I navigate to "/components/quiz"
+    And I wait for the page to be interactive
+    Then of the pages "demo", only "paged_one" shows, with its question, "1 / 2"
+    When I pick "A Python cell" in the quiz "paged_one"
+    Then of the pages "demo", only "paged_one" shows, with its question, "1 / 2"
+    When I pick "on the line after it" in the quiz "paged_one"
+    Then of the pages "demo", only "paged_two" shows, with its question, "2 / 2"
+    When I tap "‹" under the pages "demo"
+    Then of the pages "demo", only "paged_one" shows, with its question, "1 / 2"
+    When I tap "›" under the pages "demo"
+    Then of the pages "demo", only "paged_two" shows, with its question, "2 / 2"
+

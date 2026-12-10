@@ -1970,3 +1970,24 @@ def step_chart_series_own(context, cid, n, a, b):
     legend = context.page.evaluate(
         """(cid) => Array.from(document.querySelectorAll(".lc-chart[data-lc-id='" + cid + "'] [data-legend]")).map(x => x.textContent.trim())""", cid)
     assert legend == [a, b], legend
+
+
+@then('of the pages "{name}", only "{qid}" shows, with its question, "{pos}"')
+def step_pages_only(context, name, qid, pos):
+    for _ in range(40):
+        got = context.page.evaluate("""([n, q]) => {
+          const qs = [...document.querySelectorAll('.lc-quiz[pages="' + n + '"]')];
+          const vis = qs.filter(x => x.offsetParent !== null).map(x => x.id);
+          const me = document.getElementById(q), p = me && me.previousElementSibling;
+          const nav = document.querySelector('.lc-quiz-pagenav[data-pages="' + n + '"] .lc-quiz-pgn');
+          return { vis, question: !!(p && p.tagName === 'P' && p.offsetParent !== null), pos: nav ? nav.textContent : '' }; }""", [name, qid])
+        if got["vis"] == [qid] and got["question"] and got["pos"] == pos:
+            return
+        context.page.wait_for_timeout(250)
+    raise AssertionError(got)
+
+
+@when('I tap "{arrow}" under the pages "{name}"')
+def step_pages_arrow(context, arrow, name):
+    context.page.locator(".lc-quiz-pagenav[data-pages='%s'] .lc-quiz-pg" % name, has_text=arrow).click()
+

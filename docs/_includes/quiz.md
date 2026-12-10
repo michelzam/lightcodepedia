@@ -36,6 +36,10 @@ Auto-included by docs/_layouts/default.html on every page.
 {%- endcomment -%}
 
 <style>
+.lc-quiz-pagenav { display: flex; align-items: center; gap: .6em; margin: .3em 0 1em; color: #64748b; font-size: .9em; }
+.lc-quiz-pg { border: 1px solid #e2e8f0; background: #fff; color: #475569; border-radius: 999px; width: 1.9em; height: 1.9em; cursor: pointer; font: inherit; line-height: 1; }
+.lc-quiz-pg:hover:not(:disabled), .lc-quiz-pg:focus-visible { border-color: #0066cc; color: #0066cc; outline: none; }
+.lc-quiz-pg:disabled { opacity: .3; cursor: default; }
 ul.lc-quiz, ol.lc-quiz { background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.5em 0.4em; margin: 1em 0; list-style: none; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
 .lc-quiz li { display: block; padding: 0.55em 0.85em 0.55em 2.2em; margin: 0.15em 0; border-radius: 6px; border: 1px solid transparent; cursor: pointer; position: relative; transition: background 0.15s, border-color 0.15s; line-height: 1.5; }
 .lc-quiz li::before { content: "○"; position: absolute; left: 0.75em; top: 0.5em; color: #b0b6bf; font-weight: 600; font-size: 1.15em; line-height: 1.4; }
@@ -95,6 +99,7 @@ ol.lc-quiz[multi="true"] li.lc-quiz-selected:not(.lc-quiz-correct):not(.lc-quiz-
     if (window.lcQuizScore && window.lcQuizScore.update) {
       window.lcQuizScore.update(quizId, correct);
     }
+    if (el && correct && el.getAttribute('pages')) pageSoon(el);
     // karma: count each unique quiz solved correctly (+5 pts, tracked in localStorage)
     if (correct) {
       var flag = 'lc_quiz_' + quizId;
@@ -107,6 +112,62 @@ ol.lc-quiz[multi="true"] li.lc-quiz-selected:not(.lc-quiz-correct):not(.lc-quiz-
   }
 
   var QUIZ_SEQ = 0;
+
+  /* QUIZZES AS PAGES, IN PLACE (Michel, 2026-12-10: "multipage quiz should be
+     inplace. When you succeed, you go on the next page who replaces the current
+     one (maybe with some discrete arrows to go back?)"). Quizzes that share
+     pages="name" are one sequence: only the current one shows, with the
+     paragraph right above it as its question; a right answer moves on after a
+     moment to read its why; ‹ n / N › go back, and forward again up to the
+     furthest answered. The verdicts are untouched (doctrine 5). */
+  var PAGED = {};
+  function pageQuestion(q) {
+    var p = q.previousElementSibling;
+    return p && p.tagName === 'P' && !p.classList.contains('lc-quiz') ? p : null;
+  }
+  function pageDraw(name) {
+    var g = PAGED[name]; if (!g) return;
+    g.list.sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
+    var n = g.list.length, cur = Math.min(g.cur, n - 1);
+    g.list.forEach(function (q, i) {
+      var show = i === cur, qp = pageQuestion(q);
+      q.style.display = show ? '' : 'none';
+      if (qp) qp.style.display = show ? '' : 'none';
+    });
+    if (!g.nav) {
+      g.nav = document.createElement('div');
+      g.nav.className = 'lc-quiz-pagenav';
+      g.nav.setAttribute('data-pages', name);
+      g.nav.innerHTML = "<button type='button' class='lc-quiz-pg' data-d='-1' aria-label='previous question'>‹</button>"
+        + "<span class='lc-quiz-pgn'></span>"
+        + "<button type='button' class='lc-quiz-pg' data-d='1' aria-label='next question'>›</button>";
+      g.nav.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('.lc-quiz-pg');
+        if (!b || b.disabled) return;
+        g.cur = Math.max(0, Math.min(g.list.length - 1, g.cur + parseInt(b.getAttribute('data-d'), 10)));
+        pageDraw(name);
+      });
+    }
+    var here = g.list[cur];
+    if (here.nextSibling !== g.nav) here.parentNode.insertBefore(g.nav, here.nextSibling);
+    var passed = function (q) { return q.getAttribute('data-passed') === '1'; };
+    g.nav.querySelector('.lc-quiz-pgn').textContent = (cur + 1) + ' / ' + n;
+    g.nav.querySelector("[data-d='-1']").disabled = cur === 0;
+    g.nav.querySelector("[data-d='1']").disabled = cur >= n - 1 || !passed(here);
+  }
+  function pageJoin(el) {
+    var name = el.getAttribute('pages');
+    var g = PAGED[name] = PAGED[name] || { list: [], cur: 0, nav: null };
+    if (g.list.indexOf(el) < 0) g.list.push(el);
+    pageDraw(name);
+  }
+  function pageSoon(el) {
+    var name = el.getAttribute('pages'), g = PAGED[name]; if (!g) return;
+    pageDraw(name);                      /* › wakes at once */
+    var i = g.list.indexOf(el);
+    if (i !== g.cur || i >= g.list.length - 1) return;
+    setTimeout(function () { if (g.cur === i) { g.cur = i + 1; pageDraw(name); } }, 1800);
+  }
 
   function upgradeQuiz(el) {
     if (el.dataset.lcQuizUpgraded) return;
@@ -121,6 +182,7 @@ ol.lc-quiz[multi="true"] li.lc-quiz-selected:not(.lc-quiz-correct):not(.lc-quiz-
        (visible="= why_it_matters.passed") and lets a proof READ the result —
        read only: a score is the learner's, never machine-set (doctrine 5). */
     if (el.id) el.setAttribute('data-lc-id', el.id);
+    if (el.getAttribute('pages')) setTimeout(function () { pageJoin(el); }, 0);
     var multi = el.getAttribute('multi') === 'true';
     var correctSet = {};
 
