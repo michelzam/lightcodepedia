@@ -70,6 +70,7 @@ Learn: what you shipped starts the next loop
 | `speed` | `1` | global animation rate |
 | `spin` | `true` | auto-rotate the hive; `"false"` starts it still |
 | `agents` | `5` | figures circulating the ring, `0`–`10` |
+| `board` | — | the id of a grid shown as columns: picking a station brings that grid's column of the same name into view and flashes it — the [Spring 2027 teaser](/courses/build_ai/spring27)'s journey leads to its skills board |
 
 ## Reading it
 

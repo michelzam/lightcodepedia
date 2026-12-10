@@ -219,3 +219,18 @@ def test_a_picture_in_an_intro_is_an_image_at_a_badge_size():
     html = cm.md_html("# T\n\n![The BUILD-AI badge](https://lightcodepedia.org/assets/badges/build-ai.png)\n\nSee [the map](x).")
     assert '<p><img src="https://lightcodepedia.org/assets/badges/build-ai.png" alt="The BUILD-AI badge" width="220"></p>' in html, html
     assert '<a href="x">the map</a>' in html and "!<a" not in html, html
+
+
+def test_the_final_project_is_a_hand_graded_assignment():
+    """Michel, 2026-12-09: "a Final project score, a bit like the Milestone 1 …
+    I'm the one who will input the score". Module 10's __assignment.md: its name,
+    its points, the progress frame over modules 08–10 — born unpublished, no
+    submission; a standing one only gets its description back."""
+    mdir = os.path.join(os.path.dirname(__file__), "..", "courses", "micro_build_ai", "module_10")
+    title, points, html = cm.assignment_of(mdir)
+    assert title == "🚩 Final Project - Modules 08-10" and points == 12, (title, points)
+    assert "since=8&upto=10" in html and "points:" not in html and "Final Project" not in html, html
+    new = cm.assignment_put(title, points, html, new=True)["assignment"]
+    assert new["published"] is False and new["submission_types"] == ["none"] and new["points_possible"] == 12
+    assert cm.assignment_put(title, points, html, new=False) == {"assignment": {"description": html}}
+    assert cm.assignment_of(os.path.join(mdir, "..", "module_09")) is None

@@ -137,7 +137,7 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-cfind { padding: .2em 0 .5em; } .lc-dg-cfind .lc-dg-finput { max-width: 20em; }
 .lc-dg-cols { display: flex; gap: .6em; overflow-x: auto; align-items: flex-start; padding: 2.2em .1em .5em; scroll-snap-type: x proximity; }
 .lc-dg-titled .lc-dg-cols { padding-top: .4em; }
-.lc-dg-col { flex: 0 0 15.5em; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; scroll-snap-align: start;
+.lc-dg-col { flex: 0 0 var(--lc-col-w, 15.5em); background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; scroll-snap-align: start;
   transition: background .15s, border-color .15s, opacity .15s; }
 .lc-dg-col-head { display: flex; align-items: center; justify-content: space-between; gap: .4em; padding: .45em .55em .35em; }
 .lc-dg-col-n { font-size: .8em; color: #64748b; font-weight: 600; }
@@ -153,7 +153,24 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-card-line { color: #475569; font-size: .92em; overflow-wrap: anywhere; }
 .lc-dg-card-chips { display: flex; flex-wrap: wrap; gap: .25em; margin: .15em 0 .2em; }
 .lc-dg-card-chips .lc-dg-chip { font-size: .85em; }
-.lc-dg-card-line span { color: #94a3b8; }
+.lc-dg-card-moves .lc-dg-card-chips { flex: 1; justify-content: center; margin: 0 .2em; align-items: center; }
+.lc-dg-ctogrow { display: flex; flex-wrap: wrap; gap: .3em .8em; margin-top: .4em; }
+.lc-dg-ctogs { display: inline-flex; flex-wrap: wrap; gap: .25em; }
+.lc-dg-ctog { border: 1px solid transparent; font: inherit; font-size: .85em; cursor: pointer; }
+.lc-dg-ctog:focus-visible { outline: 2px solid #0066cc; outline-offset: 1px; }
+.lc-dg-ctog-off { background: #f1f5f9 !important; color: #94a3b8; text-decoration: line-through; border-color: #e2e8f0; }
+.lc-dg-card-line span { color: #64748b; }
+.lc-dg-card-verbs { display: flex; flex-wrap: wrap; gap: .3em; margin-top: .35em; }
+.lc-dg-cverb { border: 1px solid #bfdbfe; background: #eff6ff; color: #0b4f99; font: inherit; font-size: .88em; padding: .15em .55em;
+  border-radius: 999px; cursor: pointer; }
+.lc-dg-cverb:hover, .lc-dg-cverb:focus-visible { background: #dbeafe; border-color: #0066cc; outline: 2px solid #0066cc; outline-offset: 1px; }
+.lc-dg-cverb.lc-dg-off { color: #64748b; background: #f8fafc; border-color: #e2e8f0; cursor: not-allowed; }
+.lc-dg-card-fold { margin-top: .25em; font-size: .92em; }
+.lc-dg-card-fold > summary { cursor: pointer; color: #0b4f99; width: max-content; border-radius: 4px; }
+.lc-dg-card-fold > summary:focus-visible { outline: 2px solid #0066cc; outline-offset: 1px; }
+.lc-dg-card-fold a { color: #0b4f99; }
+@keyframes lc-dg-colflash { 0% { box-shadow: 0 0 0 4px color-mix(in srgb, #0066cc 45%, transparent); } 100% { box-shadow: none; } }
+.lc-dg-col-flash { animation: lc-dg-colflash 1.4s ease-out; }
 .lc-dg-card-moves { display: flex; justify-content: space-between; margin-top: .2em; }
 .lc-dg-cmove { border: 1px solid transparent; background: none; color: #0066cc; font: inherit; font-size: 1.15em; line-height: 1; padding: 0 .4em .1em;
   border-radius: 6px; cursor: pointer; }
@@ -2132,6 +2149,17 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
        corner toggle"): view="columns" by="stage" — read before the wrap replaces el */
     var viewAttr = (el.getAttribute("view") || "").trim().toLowerCase();
     var byAttr = (el.getAttribute("by") || "").trim();
+    /* ▥ A CARD'S OWN BUTTONS AND FOLD (Michel, 2026-12-09, the Spring 2027 teaser: "a
+       one-click + Add to my résumé", "expandable details", "no separate oversized form"):
+       verbs="add:➕ Add to my résumé, drop:✕ Remove" — a verb of the class's state, a
+       button on the card while its pre holds (grey with what it needs when its guard says
+       no, absent otherwise); fold="you_do, evidence" — those fields behind ▸ on the card */
+    var cardVerbs = (el.getAttribute("verbs") || "").split(",").map(function (x) {
+      var i = x.indexOf(":"), n = (i < 0 ? x : x.slice(0, i)).trim();
+      return n ? { n: n, label: i < 0 ? "" : x.slice(i + 1).trim() } : null;
+    }).filter(Boolean);
+    var colWidth = (el.getAttribute("col_width") || "").trim();   /* ▥ a narrower column: col_width="10.5em" */
+    var foldCols = (el.getAttribute("fold") || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
     /* columns="topic, title": the table SHOWS these, in this order, and still
        PUBLISHES the whole row — a narrow list on the left of a bound card that
        reads every field (Michel, 2026-10-04, the stories example). */
@@ -2182,6 +2210,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     /* a gate the author wrote on the grid stays the grid's: visible="= quiz.passed"
        (Michel, 2026-12-09, the bootcamp landing's offer opens on the fourth answer) */
     if (el.getAttribute("visible")) wrap.setAttribute("visible", el.getAttribute("visible"));
+    if (el.getAttribute("chips")) wrap.setAttribute("chips", el.getAttribute("chips"));
     /* GATE 2 — the column settings this part declares, for the page's one check (cells.md) */
     (function () { var c = {}; ["sort", "columns", "dates", "locked", "compute"].forEach(function (k) { var v = el.getAttribute(k); if (v) c[k] = v; }); if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
 
@@ -2224,6 +2253,17 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
        Example: Touches") — the reader's pick, kept beside the view */
     var byChoice = "";
     try { byChoice = localStorage.getItem(viewKey + ":by") || ""; } catch (e) {}
+    /* CARDS BY THEIR CHIPS (Michel, 2026-12-09: "a filter for chips … so we can choose which
+       cards to show based on the chips"): 🔎 in columns shows every chip value as a toggle;
+       a value switched off hides its cards. The reader's choice is kept beside the view; the
+       author may open the grid already filtered — chips="built: built" (only those values). */
+    var chipOnly = {};
+    String(el.getAttribute("chips") || "").split(";").forEach(function (part) {
+      var m = /^\s*([\w-]+)\s*:\s*(.+)$/.exec(part);
+      if (m) chipOnly[m[1]] = m[2].split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+    });
+    var chipOff = null;
+    try { chipOff = JSON.parse(localStorage.getItem(viewKey + ":chips") || "null"); } catch (e) {}
     var colW = {};   /* a column's width the reader dragged, kept across repaints */
     /* COLUMNS IN THE READER'S ORDER (Michel, 2026-11-01: "the end user should
        be able to change the columns' order with d&d"): dragged by the header,
@@ -2529,10 +2569,24 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         var bf = byName && model.fields[byName];
         if (bf && bf.enum && bf.enum.length) {
           byF = byName;
-          colVals = (bf.state ? [] : [""]).concat(bf.enum.map(String));
+          colVals = (bf.state || bf.req ? [] : [""]).concat(bf.enum.map(String));
         }
       }
       var colsOn = colView && !!byF;
+      if (colsOn && model) {
+        if (!chipOff) {          /* first paint: the author's default, as switched-off values */
+          chipOff = {};
+          Object.keys(chipOnly).forEach(function (c) {
+            var f = model.fields[c]; if (!f) return;
+            var all = f.state ? (model.states || []) : (f.enum || []);
+            all.forEach(function (v) { if (chipOnly[c].indexOf(String(v)) < 0) (chipOff[c] = chipOff[c] || {})[String(v)] = 1; });
+          });
+        }
+        sorted = sorted.filter(function (row) {
+          return Object.keys(chipOff).every(function (c) { return !chipOff[c][row[c] == null ? "" : String(row[c])]; });
+        });
+        fShown = sorted.length;   /* 🔎's count says what the cards show */
+      }
       if (colsOn) {
         /* a value the class does not list still gets its column, at the end */
         sorted.forEach(function (r) { var v = r[byF] == null ? "" : String(r[byF]); if (colVals.indexOf(v) < 0) colVals.push(v); });
@@ -2647,6 +2701,33 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (f.state) return window.lcStateLook(model, v);
         return f.dress ? window.lcEnumLook(f, v) : { label: v, style: "" };
       }
+      function cardButtons(row, idx) {
+        if (!cardVerbs.length) return "";
+        var rm = (row._kind && (window.lcModels || {})[row._kind]) || model;
+        var cur = rm.state ? (row[rm.state] == null ? "" : String(row[rm.state])) : "";
+        var out = cardVerbs.map(function (cv) {
+          var t = rm.transitions && rm.transitions[cv.n];
+          if (!t || (t.pre.length && t.pre.indexOf(cur) < 0) || (t.post && String(t.post) === cur)) return "";
+          var g = row._off && row._off[cv.n], label = cv.label || (window.lcPrettifyKey ? window.lcPrettifyKey(cv.n) : cv.n);
+          var hint = g ? label + " needs [" + (window.lcGuardSaid ? window.lcGuardSaid(row._kind || bindId, g) : g) + "]" : label;
+          return "<button type='button' class='lc-dg-cverb" + (g ? " lc-dg-off" : "") + "' data-row='" + idx + "' data-verb='" + esc(cv.n) + "'"
+            + " title='" + esc(hint) + "'" + (g ? " aria-disabled='true'" : "") + ">" + esc(label) + "</button>";
+        }).join("");
+        return out ? "<div class='lc-dg-card-verbs'>" + out + "</div>" : "";
+      }
+      function cardFold(row) {
+        if (!foldCols.length) return "";
+        var lines = foldCols.map(function (c) {
+          var v = row[c] == null ? "" : String(row[c]);
+          if (!v) return "";
+          var name = esc(window.lcPrettifyKey ? window.lcPrettifyKey(c) : c);
+          var val = /^https?:\/\/\S+$/.test(v.trim())
+            ? "<a href='" + esc(v.trim()) + "' target='_blank' rel='noopener'>" + esc(v.trim().replace(/^https?:\/\/(www\.)?/, "")) + " ↗</a>"
+            : esc(v);
+          return "<div class='lc-dg-card-line'><span>" + name + "</span> " + val + "</div>";
+        }).join("");
+        return lines ? "<details class='lc-dg-card-fold'><summary>details</summary>" + lines + "</details>" : "";
+      }
       function boardHtml() {
         var shown = cols.filter(function (c) { return c !== byF; });
         var cardOf = function (row) {
@@ -2680,15 +2761,30 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           return "<div class='lc-dg-card' data-row='" + idx + "' data-key='" + esc(key) + "' draggable='true' tabindex='0'>"
             + "<div class='lc-dg-card-top'><b>" + esc(head || "—") + "</b>"
             + "<span class='lc-dg-cmenu' data-row='" + idx + "' title='what this one can do' aria-label='what this one can do' role='button' tabindex='0'>⋯</span></div>"
-            + (chips.length ? "<div class='lc-dg-card-chips'>" + chips.join("") + "</div>" : "")
             + vals.slice(1).filter(function (x) { return x[1] !== ""; }).map(function (x) {
                 return "<div class='lc-dg-card-line'><span>" + esc(window.lcPrettifyKey ? window.lcPrettifyKey(x[0]) : x[0]) + "</span> " + esc(x[1]) + "</div>";
               }).join("")
-            + "<div class='lc-dg-card-moves'>" + arrow(-1) + arrow(1) + "</div></div>";
+            + cardFold(row) + cardButtons(row, idx)
+            /* the chips sit on the last line, between ‹ and › (Michel, 2026-12-09) */
+            + "<div class='lc-dg-card-moves'>" + arrow(-1) + "<div class='lc-dg-card-chips'>" + chips.join("") + "</div>" + arrow(1) + "</div></div>";
         };
         var colH = height || el._lcH;
-        return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the cards' aria-label='filter the cards'></div>" : "")
-          + "<div class='lc-dg-cols' role='list'>" + colVals.map(function (v) {
+        /* only a field the cards show gets toggles: an author's default on a field kept
+           out of the columns stays fixed — a visitor cannot reopen what no chip names */
+        var chipCols = cols.filter(function (c, i, a) {
+          var f = model.fields[c]; return a.indexOf(c) === i && c !== byF && f && !f.hidden && (f.state || f.enum && f.enum.length && f.dress && Object.keys(f.dress).length);
+        });
+        var toggles = chipCols.map(function (c) {
+          var f = model.fields[c], all = f.state ? (model.states || []) : f.enum;
+          return "<span class='lc-dg-ctogs' data-ccol='" + esc(c) + "'>" + all.map(function (v) {
+            var lk = f.state ? window.lcStateLook(model, v) : window.lcEnumLook(f, v), off = chipOff && chipOff[c] && chipOff[c][String(v)];
+            return "<button type='button' class='lc-dg-chip lc-dg-ctog" + (off ? " lc-dg-ctog-off" : "") + "' data-ccol='" + esc(c) + "' data-cval='" + esc(String(v)) + "'"
+              + " aria-pressed='" + (off ? "false" : "true") + "' title='" + esc((off ? "show " : "hide ") + lk.label) + "' style='" + (lk.style || "") + "'>" + esc(lk.label) + "</button>";
+          }).join("") + "</span>";
+        }).join("");
+        return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the cards' aria-label='filter the cards'>"
+            + (toggles ? "<div class='lc-dg-ctogrow'>" + toggles + "</div>" : "") + "</div>" : "")
+          + "<div class='lc-dg-cols' role='list'" + (/^[\d.]+(em|rem|px|%)$/.test(colWidth) ? " style='--lc-col-w:" + colWidth + "'" : "") + ">" + colVals.map(function (v) {
             var rows = sorted.filter(function (r) { return (r[byF] == null ? "" : String(r[byF])) === v; });
             var look = colLook(v);
             return "<section class='lc-dg-col' data-val='" + esc(v) + "' role='listitem' aria-label='" + esc(look.label + ", " + rows.length) + "'>"
@@ -2782,7 +2878,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           + " title='" + (cardOn ? "hide the card" : "the picked row&#39;s card, " + ({ beside: "beside", behind: "behind" }[cardLayout()] || "under") + " the grid") + " — hold: below, beside or behind'"
           + " aria-label='" + (cardOn ? "hide the card" : "show the card") + "'>☷</button>" + corner;
       /* 🔎 where it helps: a list longer than ten rows (or a filter already on) */
-      if (fOn || data.length > 10) corner = "<button class='lc-dg-cbtn lc-dg-findbtn" + (fOn ? " lc-dg-find-on" : "") + "' type='button' aria-pressed='" + fOn + "'"
+      /* …and on cards that wear chips: 🔎 is where their toggles live */
+      var chipsHere = colsOn && model && cols.some(function (c) { var f = model.fields[c]; return c !== byF && f && (f.state || f.dress && Object.keys(f.dress).length); });
+      if (fOn || data.length > 10 || chipsHere) corner = "<button class='lc-dg-cbtn lc-dg-findbtn" + (fOn ? " lc-dg-find-on" : "") + "' type='button' aria-pressed='" + fOn + "'"
         + " title='" + (fOn ? esc(fShown + " of " + data.length + " rows — tap to clear the filter") : "filter the rows") + "'"
         + " aria-label='" + (fOn ? "clear the filter" : "filter the rows") + "'>🔎" + (fOn ? "<b>" + fShown + "</b>" : "") + "</button>" + corner;
       if (reorderOk && colOrder) corner = "<button class='lc-dg-cbtn lc-dg-colreset' type='button' title='the columns in their first order' aria-label='the columns in their first order'>↺</button>" + corner;
@@ -2851,6 +2949,22 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       var was = {};
       bodyEl.querySelectorAll(".lc-dg-card[data-key]").forEach(function (c) { was[c.getAttribute("data-key")] = c.getBoundingClientRect(); });
       bodyEl.innerHTML = html;
+      /* A SCROLLING BOX IS A TAB STOP (axe scrollable-region-focusable, WCAG 2.1.1; found
+         2026-12-09 on the Spring 2027 teaser's progress strip): a light grid whose rows or
+         columns overflow takes focus, names itself, and the arrow keys scroll it */
+      (function armScroll() {
+        var arm = function () {
+          bodyEl.querySelectorAll(".lc-dg-scroll, .lc-dg-cols").forEach(function (sc) {
+            var over = sc.scrollWidth > sc.clientWidth + 1 || sc.scrollHeight > sc.clientHeight + 1;
+            if (over && !sc.hasAttribute("tabindex")) {
+              sc.setAttribute("tabindex", "0");
+              if (!sc.getAttribute("role")) sc.setAttribute("role", "region");
+              if (!sc.getAttribute("aria-label")) sc.setAttribute("aria-label", ((bodyEl.closest && bodyEl.closest(".lc-datagrid") || bodyEl).querySelector(".lc-datagrid-name") || {}).textContent || "rows");
+            } else if (!over && sc.getAttribute("tabindex") === "0" && sc.getAttribute("role") === "region") sc.removeAttribute("tabindex");
+          });
+        };
+        if (window.requestAnimationFrame) requestAnimationFrame(arm); else arm();
+      })();
       if (colsOn && Object.keys(was).length && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
         bodyEl.querySelectorAll(".lc-dg-card[data-key]").forEach(function (c) {
           var w = was[c.getAttribute("data-key")];
@@ -3474,6 +3588,21 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           sp.addEventListener("click", function (e) { verbsMenu(sp, e); });
           sp.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); verbsMenu(sp, e); } });
         });
+        el.querySelectorAll(".lc-dg-cverb").forEach(function (b) {
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var row = sorted[parseInt(b.getAttribute("data-row"), 10)], v = b.getAttribute("data-verb");
+            if (!row) return;
+            if (b.classList.contains("lc-dg-off")) { window.lcGridSay(bindId, "⛔ " + b.getAttribute("title")); return; }
+            window.lcModelOp(bindId, { t: "verb", obj: String(row.obj), verb: v },
+              "_lc_verb(" + JSON.stringify(bindId) + "," + JSON.stringify(String(row.obj)) + "," + JSON.stringify(v) + ")");
+          });
+        });
+        /* the fold opens without selecting, dragging or moving the card */
+        el.querySelectorAll(".lc-dg-card-fold").forEach(function (d) {
+          d.addEventListener("mousedown", function (e) { e.stopPropagation(); });
+          d.addEventListener("click", function (e) { e.stopPropagation(); });
+        });
         el.querySelectorAll(".lc-dg-cmove[data-to]").forEach(function (b) {
           b.addEventListener("click", function (e) {
             e.stopPropagation();
@@ -3608,6 +3737,16 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         fOn = !fOn; fVals = {}; page = 0;
         fFocus = fOn ? { c: cols[0], at: 0 } : null;
         render(window.lcDatasets[bindId] || data);
+      });
+      el.querySelectorAll(".lc-dg-ctog").forEach(function (b) {
+        b.addEventListener("click", function (e) {
+          e.stopPropagation();
+          var c = b.getAttribute("data-ccol"), v = b.getAttribute("data-cval");
+          chipOff = chipOff || {}; chipOff[c] = chipOff[c] || {};
+          if (chipOff[c][v]) delete chipOff[c][v]; else chipOff[c][v] = 1;
+          try { localStorage.setItem(viewKey + ":chips", JSON.stringify(chipOff)); } catch (e2) {}
+          render(window.lcDatasets[bindId] || data);
+        });
       });
       el.querySelectorAll(".lc-dg-finput").forEach(function (inp) {
         ["click", "pointerdown", "keydown"].forEach(function (ev) { inp.addEventListener(ev, function (e) { e.stopPropagation(); }); });

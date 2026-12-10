@@ -9,7 +9,7 @@ Nova,Husky,2,
 {: .dataset #dogs }
 
 [The dogs](#)
-{: .datagrid source="dogs" #dog_list editable="true" height="190" title="Waiting for a home" }
+{: .datagrid source="dogs" #dog_list editable="true" title="Waiting for a home" }
 
 [Adoption fees](#)
-{: .chart source="dogs" #fee_chart type="bar" x="name" y="fee" height="200" title="Adoption fee (€)" }
+{: .chart source="dogs" #fee_chart type="bar" x="name" y="fee" height="150" title="Adoption fee (€)" }

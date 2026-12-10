@@ -56,11 +56,11 @@ Auto-included by docs/_layouts/default.html.
 .lc-bl-read b { display: inline-block; padding: 1px 8px; border-radius: 999px;
   color: #fff; font-size: 0.86em; letter-spacing: 0.03em; margin-right: 7px; }
 .lc-bl-read span { color: #475569; }
-.lc-bl-read.lc-bl-idle span { color: #94a3b8; font-style: italic; }
+.lc-bl-read.lc-bl-idle span { color: #64748b; font-style: italic; }
 .lc-bl-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .lc-bl-legend button { border: none; border-radius: 999px; padding: 4px 12px;
-  font-size: 0.8em; letter-spacing: 0.03em; cursor: pointer; color: #fff;
-  opacity: 0.62; transition: opacity 0.15s ease, transform 0.15s ease; }
+  font-size: 0.8em; letter-spacing: 0.03em; cursor: pointer; color: #0f172a; font-weight: 600;
+  transition: opacity 0.15s ease, transform 0.15s ease; }
 .lc-bl-legend button:hover, .lc-bl-legend button:focus-visible {
   opacity: 1; transform: translateY(-2px); outline: 2px solid #0f172a; outline-offset: 2px; }
 .lc-bl-legend button.is-pinned { opacity: 1; box-shadow: 0 0 0 2px #0f172a inset; }
@@ -237,7 +237,8 @@ Auto-included by docs/_layouts/default.html.
       b.type = "button";
       b.textContent = s.label;
       b.setAttribute("aria-pressed", "false");
-      b.style.background = "#" + PALETTE[i % PALETTE.length].toString(16).padStart(6, "0");
+      /* the pod's colour, lightened so its dark label reads at AA (axe, 2026-12-09) */
+      b.style.background = "color-mix(in srgb, #" + PALETTE[i % PALETTE.length].toString(16).padStart(6, "0") + " 55%, #fff)";
       b.addEventListener("mouseenter", function () { show(i); highlight(i); });
       b.addEventListener("focus", function () { show(i); highlight(i); });
       b.addEventListener("mouseleave", function () { show(null); highlight(null); });
@@ -258,7 +259,8 @@ Auto-included by docs/_layouts/default.html.
 
     loadThree().then(function (lib) {
       build(lib, stage, stations, {
-        speed: speed, spin: wantSpin && !calm, agents: agentCount, calm: calm
+        speed: speed, spin: wantSpin && !calm, agents: agentCount, calm: calm,
+        board: el.getAttribute("board") || ""
       }, {
         spinBtn: spinBtn, resetBtn: resetBtn, show: show, syncChip: syncChip,
         chipAt: function (i) { return chips[i] || null; },
@@ -574,7 +576,27 @@ Auto-included by docs/_layouts/default.html.
 
     function togglePin(i) {
       if (i == null) return;
-      if (pins[i]) unpin(i); else pin(i);
+      if (pins[i]) unpin(i); else { pin(i); toBoard(i); }
+    }
+
+    /* THE RING LEADS TO A BOARD (Michel, 2026-12-09, the Spring 2027 teaser: "connect
+       the 3D journey to the skill board"): board="<grid id>" — a station picked here
+       brings that grid's column of the same name into view, and flashes it */
+    function toBoard(i) {
+      var bid = opts.board;
+      var g = bid && document.querySelector("[data-lc-id='" + bid + "']");
+      if (!g) return;
+      var want = String(stations[i].label).toLowerCase(), hit = null;
+      g.querySelectorAll(".lc-dg-col").forEach(function (c) {
+        var v = String(c.getAttribute("data-val") || "").toLowerCase();
+        if (!hit && v && (v === want || want.indexOf(v) >= 0 || v.indexOf(want) >= 0)) hit = c;
+      });
+      if (!hit) return;
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      hit.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest", inline: "center" });
+      hit.classList.remove("lc-dg-col-flash"); void hit.offsetWidth; hit.classList.add("lc-dg-col-flash");
+      var first = hit.querySelector(".lc-dg-card");
+      if (first) try { first.focus({ preventScroll: true }); } catch (e) {}
     }
 
     ui.bind(setHover, togglePin, isPinned);

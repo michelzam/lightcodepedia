@@ -649,6 +649,17 @@ Feature: Component gallery behaviors
     When I tap ▦ on the grid "tickets_grid"
     Then the grid "tickets_grid" shows rows again
 
+  Scenario: ▥ a card wears its verbs as buttons and folds its details
+    Michel, 2026-12-09, the Spring 2027 teaser: "a one-click + Add to my résumé", "expandable details",
+    "no separate oversized form".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the card "Nguyen" in "families_acts" offers the button "🤝 Meet" and not "🏠 Adopt"
+    When on the card "Nguyen" in "families_acts", I press "🤝 Meet"
+    Then the card "Nguyen" in "families_acts" stands in "met" and offers the button "🏠 Adopt"
+    When I unfold the details of the card "Diallo" in "families_acts"
+    Then that fold reads "Since"
+
   Scenario: ▥ held, a grid with several enums or states lets the reader choose which one the columns stand on
     Michel, 2026-12-06: "when a grid has multiple states and enums, a long press/tap on that button should offer
     to choose between which. Example: Touches".
@@ -722,4 +733,18 @@ Feature: Component gallery behaviors
     Then the grid "gated_grid" is shut
     When I pick "Wisconsin" in the quiz "gate_quiz"
     Then the grid "gated_grid" opens
+
+  Scenario: Cards by their chips — 🔎 toggles a chip's cards off and on, and an author opens a grid already filtered
+    Michel, 2026-12-09: "we should add a filter for chips (a bit like for the .folder component, but nicely
+    integrated) so we can choose which cards to show based on the chips"; the chips on the last line,
+    between the arrows.
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the grid "email_cols" holds 2 cards, every one wearing "✉️ email" between its arrows
+    When I open 🔎 on the grid "email_cols"
+    Then the chip toggles of "email_cols" offer "✉️ email, 📞 call, 💬 chat"
+    When I tap the chip toggle "✉️ email" on the grid "email_cols"
+    Then the grid "email_cols" holds 0 cards
+    When I tap the chip toggle "📞 call" on the grid "email_cols"
+    Then the grid "email_cols" holds 1 cards, every one wearing "📞 call" between its arrows
 

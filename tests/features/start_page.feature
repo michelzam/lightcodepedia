@@ -15,6 +15,15 @@ Feature: 🎮 Join the game — the two-minute door into BUILD-AI
     And the fee chart is drawn
     And nothing on the page asked me to connect
 
+  Scenario: Before it runs, the page's own promise claims nothing
+    The card wore status="passing" from the page itself — a green badge over a
+    list where Nova has no fee (found 2026-12-09 on the Spring 2027 teaser,
+    which copied it).
+
+    When I navigate to "/courses/build_ai/start"
+    And I wait for the page to be interactive
+    Then the page's check does not claim to pass before it runs
+
   Scenario: The page's own promise starts red and names the gap
     A green check proves nothing to a newcomer. Nova's missing fee is the
     invitation to touch the data — and the check says her name.

@@ -1825,3 +1825,41 @@ def step_grid_shut(context, gid):
 def step_grid_opens(context, gid):
     context.page.wait_for_selector(_g(gid) + " tbody tr", state="visible", timeout=10_000)
 
+
+@then('the grid "{gid}" holds {n:d} cards, every one wearing "{chip}" between its arrows')
+def step_cards_chip_row(context, gid, n, chip):
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-col", timeout=20_000)
+    context.page.wait_for_timeout(300)
+    got = context.page.evaluate("""(s) => [...document.querySelectorAll(s + ' .lc-dg-card')].map(k =>
+      [...k.querySelectorAll('.lc-dg-card-moves > .lc-dg-card-chips .lc-dg-chip')].map(c => c.textContent.trim()))""", _g(gid))
+    assert len(got) == n, got
+    assert all(chip in g for g in got), got
+
+
+@when('I open 🔎 on the grid "{gid}"')
+def step_open_find(context, gid):
+    context.page.locator(_g(gid) + " .lc-dg-findbtn").click()
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-cfind", timeout=5_000)
+
+
+@then('the chip toggles of "{gid}" offer "{labels}"')
+def step_chip_toggles(context, gid, labels):
+    got = context.page.evaluate("(s) => [...document.querySelectorAll(s + ' .lc-dg-ctog')].map(b => b.textContent.trim())", _g(gid))
+    assert got == [x.strip() for x in labels.split(",")], got
+
+
+@when('I tap the chip toggle "{label}" on the grid "{gid}"')
+def step_tap_chip_toggle(context, gid, label):
+    context.page.locator(_g(gid) + " .lc-dg-ctog", has_text=label).first.click()
+    context.page.wait_for_timeout(300)
+    n = context.page.locator(_g(gid) + " .lc-dg-card").count()
+    b = context.page.locator(_g(gid) + " .lc-dg-findbtn b")
+    assert b.count() == 0 or b.inner_text().strip() == str(n), "🔎 says %s, %d cards show" % (b.inner_text(), n)
+
+
+@then('the grid "{gid}" holds {n:d} cards')
+def step_cards_count(context, gid, n):
+    context.page.wait_for_timeout(300)
+    got = context.page.locator(_g(gid) + " .lc-dg-card").count()
+    assert got == n, "%d cards" % got
+

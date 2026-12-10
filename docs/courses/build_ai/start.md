@@ -41,7 +41,7 @@ Feature: Every dog can go home
     assert not missing, "no fee yet for: " + ", ".join(missing)
     :::
 ```
-{: .feature #fee_proof visible="true" status="passing" celebration="true" }
+{: .feature #fee_proof visible="true" status="pending" celebration="true" }
 
 Red until you fill Nova's fee, green the moment you do. Not a screenshot of
 a test — the test, on the page, forever, for anyone who opens it.

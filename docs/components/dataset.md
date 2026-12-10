@@ -667,8 +667,9 @@ Feature: A class wears a dataset
 `view="columns"` shows a class's rows as cards, one column per value of a
 state or an enum — `by="stage"`, else the class's state, else its first
 enum. The columns keep the class's order and wear its dress, with a count.
-A card shows the grid's columns, the first as its title — a state or a
-dressed enum as a **chip** under it, as the columns' heads wear them — and moves:
+A card shows the grid's columns, the first as its title — every state or
+dressed enum as a **chip** on its last line, between ‹ and ›, as the columns'
+heads wear them — and moves:
 
 - **‹ ›** take it to the column before or after — for a state, through the
   transition that leads there (greyed, with what it needs, when its guard
@@ -688,6 +689,36 @@ columns — the columns stand on the one you pick, and **—** goes back to rows
 
 [the families, as columns](#)
 {: .datagrid source="Family" view="columns" by="stage" #families_cols }
+
+**Cards by their chips.** In columns, 🔎 also shows every chip value the cards
+wear as a toggle: tap one to hide its cards, again to bring them back — kept
+for this reader, beside the view. The author may open a grid already filtered:
+`chips="channel: email"` shows only those values (several: `"a: x, y; b: z"`).
+A filter on a field the cards do not show stays fixed, with no toggle: a
+reader cannot bring back what no chip names.
+
+[the tickets sent by email, by priority](#)
+{: .datagrid source="Ticket" view="columns" by="priority" chips="channel: email" columns="ticket, channel" #email_cols }
+
+### ▥ A card's own buttons, and its fold
+
+Three knobs make the cards a board people act on without a menu:
+
+- **`verbs="meet:🤝 Meet, adopt:🏠 Adopt"`** — those verbs of the class's
+  state, as buttons on the card: shown while the card's state allows the
+  verb, grey with what it needs when its guard says no, gone otherwise. The
+  word after `:` is the button's label; without one, the verb's own name.
+  One click, the verb runs, the card moves.
+- **`fold="since"`** — those fields behind a **details** fold on the card;
+  a web address there is a link. The card stays short until a reader asks.
+- **`col_width="12em"`** — a narrower or wider column, so six fit a page.
+
+An enum that is `required=True` draws no **—** column: every card has a
+value. The [Spring 2027 teaser](/courses/build_ai/spring27) builds a résumé
+from a board like this one, columns by station, ➕ Add on every card.
+
+[the families, a button on each card](#)
+{: .datagrid source="Family" view="columns" by="stage" verbs="meet:🤝 Meet, adopt:🏠 Adopt" fold="since" col_width="12em" #families_acts }
 
 ## 🕗 Born with a default — a value, or a function
 
