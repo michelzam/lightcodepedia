@@ -1,3 +1,4 @@
+import re
 import json
 
 from behave import given, then, when
@@ -327,12 +328,13 @@ def step_recording_model_cut(context):
     context.page.route("**/chat/completions*", fulfill)
 
 
-@then('the desk\'s ring offers "{a}", "{b}" and "{c}"')
-def step_ring_offers(context, a, b, c):
+@then("the desk's ring offers {names}")
+def step_ring_offers(context, names):
+    want = re.findall(r'"([^"]+)"', names)
     rows = context.page.locator('[data-lc-id="desk"] .lc-agent-ring-row')
-    expect(rows).to_have_count(3, timeout=20_000)
-    got = [rows.nth(i).get_attribute("data-pid") for i in range(3)]
-    assert got == [a, b, c], got
+    expect(rows).to_have_count(len(want), timeout=20_000)
+    got = [rows.nth(i).get_attribute("data-pid") for i in range(len(want))]
+    assert got == want, got
 
 
 @when('I paste "{key}" as the "{pid}" key on the desk')
@@ -1069,3 +1071,52 @@ def step_agent_box_hints(context, aid, text):
 def step_agent_box_empty(context, aid):
     context.page.wait_for_timeout(300)
     expect(_agent_box(context, aid)).to_have_value("")
+
+
+
+# ── Claude's own dialect (Michel, 2026-12-12) ────────────────────────────
+@given('Claude answers "{text}" and records the request')
+def step_claude_answers(context, text):
+    context.claude_asks = []
+    _record_hosts(context)
+
+    def fulfill(route):
+        req = route.request
+        context.asked_hosts.append(req.url.split("/")[2])
+        context.claude_asks.append({"url": req.url, "headers": req.headers,
+                                    "body": json.loads(req.post_data or "{}")})
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({
+            "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+            "content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": text}],
+            "stop_reason": "end_turn", "usage": {"input_tokens": 12, "output_tokens": 4}}))
+
+    context.page.route("**/api.anthropic.com/v1/messages*", fulfill)
+    context.page.route("**/chat/completions*", lambda r: (context.asked_hosts.append(r.request.url.split("/")[2]),
+                                                          r.fulfill(status=500, body="{}"))[1])
+
+
+@then('the desk shows "{text}"')
+def step_desk_shows(context, text):
+    expect(context.page.locator('[data-lc-id="desk"] .lc-agent-msg-bot')).to_contain_text(text, timeout=20_000)
+
+
+@then('Claude was asked with its key in x-api-key, the brain as system, effort "{effort}" and no temperature')
+def step_claude_wire(context, effort):
+    assert context.claude_asks, "Claude was never asked"
+    ask = context.claude_asks[-1]
+    h, b = ask["headers"], ask["body"]
+    assert ask["url"].endswith("/v1/messages"), ask["url"]
+    assert h.get("x-api-key") == "k-anthropic", h
+    assert "authorization" not in h, h
+    assert h.get("anthropic-version") and h.get("anthropic-dangerous-direct-browser-access") == "true", h
+    assert b.get("model") == "claude-opus-5-5", b
+    assert b.get("system") == "You sort family messages.", b
+    assert [m["role"] for m in b["messages"]] == ["user"], b
+    assert b.get("output_config", {}).get("effort") == effort, b
+    assert "temperature" not in b and "reasoning_effort" not in b, b
+    assert int(b.get("max_tokens") or 0) > 0, b
+
+
+@then('the question never went to "{host}"')
+def step_never_host(context, host):
+    assert host not in context.asked_hosts, context.asked_hosts

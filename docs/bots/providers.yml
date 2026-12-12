@@ -58,3 +58,18 @@ providers:
     key_url: https://aistudio.google.com/apikey
     key_hint: AIza...
     free: true
+  anthropic:
+    # FRONTIER, NOT FREE (Michel 2026-12-12: "anthropic api calls if we need
+    # high/frontier quality from agents"). Last on the ring, so it answers
+    # only when a reader holds its key and ★s it, or a page suggests it
+    # (provider: anthropic) for a role that needs judgment. Paid per token
+    # on the reader's own key (doctrine 4). A crew member may name a cheaper
+    # Claude (model: claude-haiku-5-5) for routine work.
+    name: Anthropic Claude
+    dialect: anthropic
+    base: https://api.anthropic.com/v1
+    model: claude-opus-5-5
+    models: [claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5]
+    key_name: Anthropic API key
+    key_url: https://console.anthropic.com/settings/keys
+    key_hint: sk-ant-...

@@ -564,7 +564,8 @@ consent once per sitting, and says who answered.
 
 Which engines exist is **declared, not coded**: `docs/bots/providers.yml`
 lists each one's name, endpoint, model and key page — never a key. Adding
-an engine that speaks the OpenAI-compatible dialect is one entry there.
+an engine that speaks the OpenAI-compatible dialect, or Claude's
+(`dialect: anthropic`), is one entry there.
 Your ★ outranks a page's `provider:`, which is only the author's
 suggestion; a page's `model:` applies on that provider alone, the ring's
 own preset answers elsewhere. Keys live in this browser, per device and
@@ -589,6 +590,44 @@ providers:
     key_url: https://console.groq.com/keys
     key_hint: gsk_...
     free: true
+```
+
+### 🧠 Claude, when the job needs judgment
+
+The free engines answer most questions well. When a role needs
+**frontier judgment** (checking a conversation against a method, weighing
+evidence, drafting what goes out under your name), hold an **Anthropic
+key** on the ring and ★ it, or suggest it on the agent itself:
+
+````markdown
+```yaml
+system: You check a draft email against the Mom Test. Say what to cut.
+provider: anthropic
+model: claude-haiku-5-5
+reasoning_effort: low
+```
+{: .agent }
+````
+
+Claude speaks its own dialect (the Messages API), so its ring entry says
+`dialect: anthropic`; the desk translates. Two things change for the
+author: Claude takes no `temperature` (it is dropped), and
+`reasoning_effort` (low, medium, high) sets how hard it thinks. The ring
+presets the most capable model, `claude-opus-5-5`. Name
+`claude-haiku-5-5` for routine sorting and extraction, at a fraction of
+the price. Claude is **not free**: every ask is paid on your own key, and
+the desk's usage line counts its tokens like any other engine's.
+
+```yaml
+  anthropic:
+    name: Anthropic Claude
+    dialect: anthropic
+    base: https://api.anthropic.com/v1
+    model: claude-opus-5-5
+    models: [claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5]
+    key_name: Anthropic API key
+    key_url: https://console.anthropic.com/settings/keys
+    key_hint: sk-ant-...
 ```
 
 ## 🔐 How your token stays safe

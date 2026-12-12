@@ -164,15 +164,23 @@ class Agent(Block):
         if req is not None:
             xhr = js.XMLHttpRequest.new()
             xhr.open("POST", str(req.url), False)
-            xhr.setRequestHeader("Authorization", "Bearer " + str(req.token))
-            xhr.setRequestHeader("Content-Type", "application/json")
+            heads = getattr(req, "headers", None)
+            if heads is not None:
+                for k in js.Object.keys(heads):
+                    xhr.setRequestHeader(str(k), str(getattr(heads, str(k))))
+            else:
+                xhr.setRequestHeader("Authorization", "Bearer " + str(req.token))
+                xhr.setRequestHeader("Content-Type", "application/json")
             xhr.send(str(req.body))
             status = int(xhr.status)
             if status < 200 or status >= 300:
                 raise AssertionError("the agent's engine answered " + str(status) + " — ask it by hand once, then run again")
             data = json.loads(str(xhr.responseText))
             try:
-                text = data["choices"][0]["message"]["content"]
+                if isinstance(data.get("content"), list):   # Claude's Messages dialect
+                    text = "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text")
+                else:
+                    text = data["choices"][0]["message"]["content"]
             except Exception:
                 raise AssertionError("the agent's engine sent no answer text")
             api.record(str(prompt), str(text))

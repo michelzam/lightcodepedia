@@ -425,7 +425,8 @@ Auto-included by docs/_layouts/default.html.
                        model: p.model || '', models: Array.isArray(p.models) ? p.models.map(String) : [],
                        key_name: p.key_name || ((p.name || id) + ' key'),
                        key_url: p.key_url || '', key_hint: p.key_hint || 'sk-...', free: !!p.free,
-                       limits: (p.limits && typeof p.limits === 'object') ? p.limits : null };
+                       limits: (p.limits && typeof p.limits === 'object') ? p.limits : null,
+                       dialect: p.dialect ? String(p.dialect) : '' };
         });
         if (Object.keys(ring).length) {
           Object.keys(PROVIDERS).forEach(function (id) { if (id !== 'custom') delete PROVIDERS[id]; });
@@ -501,7 +502,7 @@ Auto-included by docs/_layouts/default.html.
   function discoverModel(eng, key) {
     var pv = PROVIDERS[eng.id] || {};
     var prefs = (pv.models || []).filter(function (m) { return m && m !== eng.model; });
-    return fetch(eng.base + '/models', { headers: { Authorization: 'Bearer ' + key } })
+    return fetch(eng.base + '/models', { headers: wireHeaders(eng, key) })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         var list = ((j && j.data) || []).filter(function (m) { return m && m.id; });
@@ -541,9 +542,63 @@ Auto-included by docs/_layouts/default.html.
       model: (cfg.model && pid === suggested) ? cfg.model : (rememberedModel(pid) || pv.model),
       name: pv.name || pid,
       key_name: pv.key_name, key_url: pv.key_url, key_hint: pv.key_hint,
+      dialect: cfg.base_url ? '' : (pv.dialect || ''),
       id: pid
     };
   }
+
+  /* TWO DIALECTS, ONE ASK (Michel, 2026-12-12: "add anthropic api calls if
+     we need high/frontier quality from agents"). Every engine on the ring
+     speaks OpenAI's chat/completions — except Anthropic, which speaks its
+     own Messages API (dialect: anthropic in providers.yml). Only the wire
+     differs: the URL, the key's header, the body's shape and the answer's.
+     Everything around it — the ring, the ladder, the ledger — is the same.
+     Claude takes no temperature (newer models refuse sampling knobs); a
+     role's reasoning_effort becomes Claude's effort. The key goes from this
+     browser to Anthropic only, as every key goes to its own engine. */
+  function wireHeaders(eng, token) {
+    if (eng.dialect === 'anthropic') return {
+      'x-api-key': token, 'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true', 'Content-Type': 'application/json' };
+    return { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
+  }
+  function wireRequest(eng, cfg, userText) {
+    var system = String(cfg.system || DEFAULTS.system), body;
+    if (eng.dialect === 'anthropic') {
+      body = { model: eng.model, system: system,
+               max_tokens: parseInt(cfg.max_tokens != null ? cfg.max_tokens : DEFAULTS.max_tokens, 10),
+               messages: [{ role: 'user', content: String(userText) }] };
+      if (cfg.reasoning_effort) body.output_config = { effort: String(cfg.reasoning_effort) };
+      return { url: eng.base + '/messages', body: body };
+    }
+    body = { model: eng.model, messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: String(userText) } ] };
+    if (cfg.temperature != null) body.temperature = Number(cfg.temperature);
+    if (cfg.max_tokens != null) body.max_tokens = parseInt(cfg.max_tokens, 10);
+    /* a reasoning model thinks inside max_tokens; a role that wants the
+       answer, not the thinking, says so (gpt-oss on Groq: low/medium/high) */
+    if (cfg.reasoning_effort) body.reasoning_effort = String(cfg.reasoning_effort);
+    return { url: eng.base + '/chat/completions', body: body };
+  }
+  /* the answer, read in either dialect → { text, truncated, refused, usage, model } | null */
+  function wireAnswer(data) {
+    data = data || {};
+    if (Array.isArray(data.content)) {
+      var text = data.content.filter(function (b) { return b && b.type === 'text'; })
+        .map(function (b) { return b.text || ''; }).join('');
+      var u = data.usage || null;
+      return { text: text, truncated: data.stop_reason === 'max_tokens', refused: data.stop_reason === 'refusal',
+               model: data.model || '',
+               usage: u ? { prompt_tokens: u.input_tokens || 0, completion_tokens: u.output_tokens || 0,
+                            total_tokens: (u.input_tokens || 0) + (u.output_tokens || 0) } : null };
+    }
+    var choice = data.choices && data.choices[0];
+    if (!choice) return null;
+    return { text: (choice.message && choice.message.content) || '', truncated: choice.finish_reason === 'length',
+             refused: false, model: data.model || '', usage: data.usage || null };
+  }
+  window.lcWireAnswer = wireAnswer;
 
   /* THE REQUEST AN AGENT SENDS, built from its settings and the ring — one
      place, read by the chat panel and by the proof runtime (ask). null when
@@ -551,14 +606,9 @@ Auto-included by docs/_layouts/default.html.
   function agentRequest(cfg, userText) {
     var eng = resolveEngine(cfg), tok = getSharedToken(eng.id);
     if (!eng.base || !tok) return null;
-    var body = { model: eng.model, messages: [
-      { role: 'system', content: String(cfg.system || DEFAULTS.system) },
-      { role: 'user', content: String(userText) } ] };
-    if (cfg.temperature != null) body.temperature = parseFloat(cfg.temperature);
-    if (cfg.max_tokens != null) body.max_tokens = parseInt(cfg.max_tokens, 10);
-    if (cfg.reasoning_effort) body.reasoning_effort = String(cfg.reasoning_effort);
-    return { url: eng.base + '/chat/completions', token: tok,
-             pid: eng.id || '', model: eng.model || '', body: JSON.stringify(body) };
+    var w = wireRequest(eng, cfg, userText);
+    return { url: w.url, token: tok, headers: wireHeaders(eng, tok),
+             pid: eng.id || '', model: eng.model || '', body: JSON.stringify(w.body) };
   }
   /* THE WHOLE ASK, as a panel makes it — the ring's key, a busy service
      retried, a retired model healed from the engine's own list, a fallback
@@ -1155,26 +1205,11 @@ Auto-included by docs/_layouts/default.html.
   function askOnce(token, cfg, userText, engOverride) {
     var eng = engOverride || resolveEngine(cfg);
     if (!eng.base) return Promise.resolve({ error: 'No engine configured — set provider: or base_url: on this agent.' });
-    var url = eng.base + '/chat/completions';
-    var body = {
-      model: eng.model,
-      messages: [
-        { role: 'system', content: String(cfg.system) },
-        { role: 'user', content: userText }
-      ]
-    };
-    if (cfg.temperature != null) body.temperature = Number(cfg.temperature);
-    if (cfg.max_tokens != null) body.max_tokens = parseInt(cfg.max_tokens, 10);
-    /* a reasoning model thinks inside max_tokens; a role that wants the
-       answer, not the thinking, says so (gpt-oss on Groq: low/medium/high) */
-    if (cfg.reasoning_effort) body.reasoning_effort = String(cfg.reasoning_effort);
-    return fetch(url, {
+    var w = wireRequest(eng, cfg, userText);
+    return fetch(w.url, {
       method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + token,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(body)
+      headers: wireHeaders(eng, token),
+      body: JSON.stringify(w.body)
     }).then(function(r){
       var quota = window.lcQuota ? window.lcQuota.read(eng.id, r.headers) : null;
       return r.json().then(function(data){ return { status: r.status, data: data, quota: quota }; })
@@ -1270,9 +1305,11 @@ Auto-included by docs/_layouts/default.html.
                     the same call a moment later usually works */
                  retriable: result.status >= 500 };
       }
-      var choice = result.data.choices && result.data.choices[0];
-      if (!choice) return { error: 'Empty response from API.' };
-      var text = (choice.message && choice.message.content) || '';
+      var ans = wireAnswer(result.data);
+      if (!ans) return { error: 'Empty response from API.' };
+      /* Claude may decline (stop_reason refusal): an answer, not weather */
+      if (ans.refused) return { error: '🙅 ' + eng.name + ' declined to answer this one (refusal). Rephrase the request, or let another engine take it.' };
+      var text = ans.text;
       /* ran out of allowance mid-thought: say so rather than pass a
          fragment off as the answer.
          Three fields, because showing a half answer and FILING one are
@@ -1281,18 +1318,18 @@ Auto-included by docs/_layouts/default.html.
          `truncated` lets a caller refuse to persist the fragment. Before
          this the notice was only prose inside text — so the guide's 📌 kept
          a half sentence, and the ⚠️ line with it, into the page (2026-08-07). */
-      var truncated = choice.finish_reason === 'length';
+      var truncated = ans.truncated;
       var clean = text;
       if (truncated) text = (text ? text + '\n\n' : '') + TRUNCATED_NOTE;
       return { text: text, clean: clean, truncated: truncated,
-               usage: result.data.usage || null,
+               usage: ans.usage,
                quota: result.quota || null,
                /* WHO ANSWERED (Michel, 2026-09-19): agents are not
                   deterministic and engines change hands — two verdicts
                   from two engines are not a difference of sheets. The
                   provider's own model name when it says one, else the
                   one we asked for. */
-               engine: { pid: eng.id, name: eng.name, model: (result.data && result.data.model) || eng.model } };
+               engine: { pid: eng.id, name: eng.name, model: ans.model || eng.model } };
     }).catch(function(err){
       /* fetch rejected → no HTTP answer reached the page. Usually the ROAD
          (ad-blocker, VPN, firewall) — but some providers answer errors

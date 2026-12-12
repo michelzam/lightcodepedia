@@ -355,9 +355,37 @@ Feature: The agent's bound= knob — legacy pinned, expressions added
       """
     When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
     And I wait for the page to be interactive
-    Then the desk's ring offers "groq", "openrouter" and "gemini"
+    Then the desk's ring offers "groq", "openrouter", "gemini" and "anthropic"
     When I paste "gsk_test" as the "groq" key on the desk
     Then the desk is connected through "api.groq.com"
+
+  Scenario: A desk that needs judgment asks Claude, in Claude's own dialect
+    Michel, 2026-12-12: "add anthropic api calls if we need high/frontier
+    quality from agents". Claude speaks the Messages API, not OpenAI's chat:
+    its key in x-api-key, the brain as system, effort instead of
+    temperature, the answer in content blocks. Only the wire differs —
+    the desk, the ledger and the signature are the same.
+
+    Given I have a clean browser page
+    And keys for "anthropic" and "groq" are saved on this device, "anthropic" answering first
+    And Claude answers "VERDICT: meet" and records the request
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: You sort family messages.
+      temperature: 0.2
+      reasoning_effort: low
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    And I ask the "desk" agent "Can we visit Biscuit on Saturday?"
+    Then the desk shows "VERDICT: meet"
+    And Claude was asked with its key in x-api-key, the brain as system, effort "low" and no temperature
+    And the question never went to "api.groq.com"
 
   Scenario: The learner's ★ engine outranks the page's provider
     Given I have a clean browser page
