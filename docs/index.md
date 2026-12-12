@@ -10,10 +10,6 @@ meant to build digital skills.
 
 🪢 This _lightnode_ is the **nexus** of the **Lightcode Universe** made of LightNodes.
 
-💡️ _You can **fork** this repo and customize it._
-
-![Forks](https://img.shields.io/github/forks/michelzam/lightcodepedia?style=flat)
-
 ### 👁️ Vision
 
 > **🌍 This is bigger than a website.**
