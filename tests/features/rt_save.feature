@@ -33,7 +33,7 @@ Feature: One page, two repos — the fence seeds, the reader's bench persists
     When I navigate to "/run.html#src=gh:acme/demo-vault/courses/demo/mod/work.md"
     And I wait for the page to be interactive
     Then the pad shows the author's starter
-    And the pad's save button is disabled with a join hint
+    And the pad's save button offers to connect the key
 
   Scenario: A joined learner with no saved copy starts from the seed
     Given a connected bench whose "courses/demo/mod/cv.md" does not exist yet

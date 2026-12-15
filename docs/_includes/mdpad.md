@@ -871,11 +871,15 @@ Auto-included by docs/_layouts/default.html.
         /* THE LESSON'S COPY CAN BE KEPT AS IT IS (Michel, 2026-10-25): 💾 on
            an unchanged starter makes it the learner's — then it is theirs to
            change. "Nothing changed" only applies to a copy already saved. */
+        /* JUST IN TIME (Michel, 2026-12-15): no bench connected is no reason to
+           grey 💾 — pressed, it asks for the key right here (lcBench.join) */
+        var needJoin = !!window.lcBench && !!window.lcBench.join && !t.here && !t.frozen && (!t.pat || !t.repo);
         var why = !window.lcBench ? "Saving needs a newer engine"
+                : needJoin ? ""
                 : !t.pat || !t.repo ? "Join the course (connect your key) to keep your work"
                 : ta.value === bOrigin && bSha ? "Nothing changed since your last save" : "";
         saveBtn.disabled = !!why || !!commentBox;
-        saveBtn.title = why || (!bSha && ta.value === bOrigin && !hereSave ? "Keep the lesson's copy in your space — then it is yours to change"
+        saveBtn.title = needJoin ? "Keep this in your own space — the first time, connect your key (it asks you here)" : why || (!bSha && ta.value === bOrigin && !hereSave ? "Keep the lesson's copy in your space — then it is yours to change"
                               : hereSave ? "Save on the host (" + window.lcBench.resolve(benchPath, wrap) + ") — the old copy is kept in __backup/"
                               : askComment ? "Keep this in your own space — and say in one line what you just did"
                               : "Keep this in your own space (" +
@@ -924,6 +928,28 @@ Auto-included by docs/_layouts/default.html.
       }
       function doSave(message) {
         saveBtn.disabled = true; saveBtn.textContent = "💾 Saving…";
+        /* ✋ first the other hand: someone saved since this copy was opened? */
+        var guardP = hereSave || !window.lcBench.guard ? Promise.resolve({ text: ta.value, sha: bSha })
+                   : window.lcBench.guard(benchPath, wrap, bOrigin, ta.value, bSha);
+        guardP.then(function (g) {
+          if (!g) { saveBtn.textContent = askComment ? "💾 Save…" : "💾 Save"; refreshBench(); return; }
+          if (g.load) {
+            bOrigin = g.text; bSha = g.sha;
+            wrap._lcApply(g.text);
+            wrap.setAttribute("data-lc-mine", "1");
+            window.lcxToast && window.lcxToast("Their version is in the editor — nothing was saved", true);
+            saveBtn.textContent = askComment ? "💾 Save…" : "💾 Save"; refreshBench();
+            return;
+          }
+          bSha = g.sha;
+          if (g.merged) wrap._lcApply(g.text);
+          doWrite(message);
+        }).catch(function (e) {
+          window.lcxToast && window.lcxToast("Save failed: " + (e.message || e), false);
+          saveBtn.textContent = askComment ? "💾 Save…" : "💾 Save"; refreshBench();
+        });
+      }
+      function doWrite(message) {
         /* FIRST save writes the author's starter first, so the learner's
            opening change has something to compare against — otherwise
            version one IS their text and 🕘 shows a single row that differs
@@ -1003,7 +1029,13 @@ Auto-included by docs/_layouts/default.html.
       saveBtn.addEventListener("click", function () {
         refreshBench();
         if (saveBtn.disabled) return;
-        if (askComment) askThenSave(); else doSave("✍️ " + (id || benchPath));
+        var go = function () { if (askComment) askThenSave(); else doSave("✍️ " + (id || benchPath)); };
+        var t = window.lcBench.target(wrap, benchPath);
+        if (!t.here && (!t.pat || !t.repo) && window.lcBench.join) {
+          window.lcBench.join(wrap).then(function (ok) { refreshBench(); if (ok) go(); });
+          return;
+        }
+        go();
       });
       resetBtn.addEventListener("click", function () {
         wrap._lcApply(seed);

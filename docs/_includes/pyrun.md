@@ -162,6 +162,28 @@ Auto-included by docs/_layouts/default.html.
 .lc-pyrun-fold > summary:hover { background: #e8e9eb; }
 .lc-pyrun-fold[open] > summary { border-bottom: 1px solid #d0d0d0; }
 .lc-pyrun-tests { background: #fafbfc; border-top: 1px solid #e0e0e0; }
+.lc-pyrun-uml { display: none; border-top: 1px solid #d0d0d0; background: #fcfcfd; padding: 0.4em 0.9em 0.6em; max-height: 420px; overflow: auto; }
+.lc-pyrun.lc-pyrun-ut-diagram .lc-pyrun-uml { display: block; }
+.lc-pyrun.lc-pyrun-ut-diagram .lc-pyrun-out, .lc-pyrun.lc-pyrun-ut-diagram .lc-pyrun-ut-body { display: none; }
+.lc-pyrun-uml-title { font-size: 0.78em; color: #6b7280; margin-bottom: 0.3em; }
+.lc-pyrun-uml-svg { display: flex; justify-content: center; overflow-x: auto; min-height: 2em; }
+.lc-pyrun-uml-svg svg { max-width: 100%; height: auto; }
+.lc-pyrun-ut-tabs { display: flex; gap: 0.2em; padding: 0.3em 0.6em 0; background: #f3f4f6; border-top: 1px solid #e0e0e0; }
+.lc-pyrun-ut-tab { border: 1px solid transparent; border-bottom: none; background: none; padding: 0.3em 0.8em; border-radius: 6px 6px 0 0; font-size: 0.85em; cursor: pointer; color: #555; }
+.lc-pyrun-ut-tab[aria-selected="true"] { background: #fff; border-color: #d0d0d0; color: #111; font-weight: 600; }
+.lc-pyrun-ut-body { background: #fff; border-top: 1px solid #d0d0d0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; max-height: 340px; overflow-y: auto; }
+.lc-pyrun.lc-pyrun-ut-console .lc-pyrun-ut-body { display: none; }
+.lc-pyrun.lc-pyrun-ut-tests .lc-pyrun-out { display: none; }
+.lc-pyrun-ut-bar { height: 0.9em; margin: 0.7em 0.9em 0.3em; border-radius: 999px; background: #fde2e2; overflow: hidden; }
+.lc-pyrun-ut-fill { height: 100%; background: #2e9d4f; transition: width 0.4s ease; }
+.lc-pyrun-ut-red .lc-pyrun-ut-fill { background: #d64545; }
+.lc-pyrun-ut-sum { padding: 0 0.9em 0.5em; font-weight: 600; }
+.lc-pyrun-ut-green .lc-pyrun-ut-sum { color: #1f7a3a; }
+.lc-pyrun-ut-red .lc-pyrun-ut-sum { color: #b00; }
+.lc-pyrun-ut-row { padding: 0.35em 0.9em; border-top: 1px solid #f0f0f0; }
+.lc-pyrun-ut-row.lc-ut-bad { background: #fff5f5; }
+.lc-pyrun-ut-name { font-weight: 600; }
+.lc-pyrun-ut-why { display: block; margin: 0.2em 0 0 1.7em; color: #b00; white-space: pre-wrap; }
 .lc-pyrun-tests:empty { display: none; }
 .lc-pyrun-tests .lc-pyrun-test-summary { padding: 0.5em 0.9em; font-weight: 600; background: #f3f4f6; border-bottom: 1px solid #d0d0d0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; color: #333; }
 .lc-pyrun-tests .lc-pyrun-test-row { padding: 0.4em 0.9em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; border-bottom: 1px solid #f0f0f0; white-space: pre-wrap; }
@@ -197,6 +219,182 @@ Auto-included by docs/_layouts/default.html.
 .button[kind="outline"]:hover, .button-outline:hover { background: #0066cc; color: white !important; }
 </style>
 
+<script>
+/* 🗺 THE CODE'S CLASS DIAGRAM (Michel, 2026-12-14: "replace BlueJ with our
+   components (py editor and Diagram plugin)… activate the diag plugin for the
+   code"): a runner with diagram="true" draws the classes of ITS program —
+   read from the text, nothing runs — as the component model's diagram looks:
+   records (name | attributes | methods), inheritance as a hollow triangle, and
+   an association wherever an attribute's type hint names a class of the
+   program (Person | None → 0..1, list[Person] → *). No hint, no arrow: the
+   hints mypy asks for are what draw the lines. */
+window.lcPyUml = (function () {
+  function esc(t) { return String(t).replace(/([{}|<>"\\])/g, "\\$1"); }
+  function read(src) {
+    var lines = String(src || "").split("\n"), classes = [], cur = null, meth = null, params = {};
+    lines.forEach(function (raw) {
+      var line = raw.replace(/#.*$/, ""), ind = /^\s*/.exec(line)[0].length, m;
+      if (!line.trim()) return;
+      if ((m = /^class\s+(\w+)\s*(?:\(([^)]*)\))?\s*:/.exec(line))) {
+        cur = { name: m[1], bases: (m[2] || "").split(",").map(function (b) { return b.trim(); }).filter(function (b) { return b && b !== "object"; }), attrs: [], methods: [], ind: 0 };
+        classes.push(cur); meth = null; return;
+      }
+      if (cur && ind === 0) { cur = null; meth = null; return; }
+      if (!cur) return;
+      if ((m = /^\s+def\s+(\w+)\s*\(([^)]*)\)\s*(?:->\s*([^:]+))?:/.exec(line))) {
+        params = {};
+        var ps = m[2].split(",").map(function (p) { return p.trim(); }).filter(function (p) { return p && p !== "self" && p !== "cls"; });
+        ps.forEach(function (p) { var q = /^\*{0,2}(\w+)\s*(?::\s*([^=]+))?/.exec(p); if (q && q[2]) params[q[1]] = q[2].trim(); });
+        meth = m[1];
+        if (meth !== "__init__") cur.methods.push(m[1] + "(" + ps.map(function (p) { return p.split(/[:=]/)[0].trim(); }).join(", ") + ")" + (m[3] ? " : " + m[3].trim() : ""));
+        return;
+      }
+      var re = /self\.(\w+)\s*(?::\s*([^=]+?))?\s*=(?!=)\s*(\w+)?/g;
+      while ((m = re.exec(line))) {
+        var type = m[2] ? m[2].trim() : (m[3] && params[m[3]] ? params[m[3]] : "");
+        var had = cur.attrs.filter(function (a) { return a.name === m[1]; })[0];
+        if (!had) cur.attrs.push({ name: m[1], type: type });
+        else if (!had.type && type) had.type = type;
+      }
+    });
+    return classes;
+  }
+  function dot(src) {
+    var cs = read(src), names = cs.map(function (c) { return c.name; });
+    var L = ["digraph code {", "  rankdir=BT; nodesep=0.5; ranksep=0.6;",
+      '  graph [fontname="Source Sans Pro, sans-serif", fontsize=10];',
+      '  node [fontname="Source Sans Pro, sans-serif", penwidth=0.6, shape=record, style=filled, color="gray60", fillcolor="#fffbea", fontsize=11];',
+      '  edge [fontname="Source Sans Pro, sans-serif", fontsize=10, penwidth=0.6, arrowhead=vee, arrowsize=0.8];'];
+    var edges = [];
+    cs.forEach(function (c) {
+      var attrs = c.attrs.map(function (a) { return esc(a.name + (a.type ? " : " + a.type.replace(/^["']|["']$/g, "") : "")) + "\\l"; }).join("");
+      var meths = c.methods.map(function (x) { return esc(x) + "\\l"; }).join("");
+      L.push("  " + c.name + ' [label="{' + esc(c.name) + "|" + attrs + "|" + meths + '}"];');
+      c.bases.forEach(function (b) { if (names.indexOf(b) >= 0) edges.push("  " + c.name + " -> " + b + " [arrowhead=empty];"); });
+      c.attrs.forEach(function (a) {
+        if (!a.type) return;
+        var t = a.type.replace(/["']/g, "");
+        names.forEach(function (n) {
+          if (!new RegExp("\\b" + n + "\\b").test(t)) return;
+          var many = /\b(list|List|set|Set|tuple|dict|Sequence|Iterable)\b/.test(t), opt = /None|Optional/.test(t);
+          edges.push("  " + c.name + " -> " + n + ' [label=" ' + esc(a.name) + "  " + (many ? "*" : opt ? "0..1" : "1") + ' "' + (n === c.name ? ", dir=forward" : "") + "];");
+        });
+      });
+    });
+    return { classes: names, dot: L.concat(edges, ["}"]).join("\n") };
+  }
+  var vizP = null;
+  function viz() {
+    return vizP || (vizP = window._lcVizReady || (window._lcVizReady = new Promise(function (res, rej) {
+      if (window.Viz) { window.Viz.instance().then(res).catch(rej); return; }
+      var s = document.createElement("script");
+      s.src = "{{ "/assets/js/viz-global.js" | relative_url }}";
+      s.onload = function () { window.Viz.instance().then(res).catch(rej); };
+      s.onerror = function () { rej(new Error("no Graphviz")); };
+      document.head.appendChild(s);
+    })));
+  }
+  return { read: read, dot: dot, viz: viz };
+})();
+</script>
+<script>
+/* ♻️ REFACTORING, IN THE PAD (Michel, 2026-12-14: "is there a way to bring here
+   the 2 refactoring techniques? extract method and rename?"). Two pure text
+   transformations a runner with refactor="true" offers as ✏️ and ✂️; read
+   from the program's text, nothing runs. */
+window.lcRefactor = (function () {
+  var KW = ("False None True and as assert async await break class continue def del elif else except finally for from " +
+    "global if import in is lambda nonlocal not or pass raise return try while with yield print len range str int float " +
+    "list dict set tuple bool super isinstance object type self cls").split(" ");
+  /* the code with strings and comments blanked (same length): what a rename may touch */
+  function bare(src) {
+    var out = "", i = 0, n = src.length;
+    while (i < n) {
+      var c = src[i];
+      if (c === "#") { while (i < n && src[i] !== "\n") { out += " "; i++; } continue; }
+      if (c === "'" || c === '"') {
+        var q = src.substr(i, 3) === c + c + c ? c + c + c : c, j = i + q.length;
+        while (j < n && src.substr(j, q.length) !== q) { if (src[j] === "\\") j++; if (q.length === 1 && src[j] === "\n") break; j++; }
+        j = Math.min(n, j + q.length);
+        out += src.slice(i, j).replace(/[^\n]/g, " "); i = j; continue;
+      }
+      out += c; i++;
+    }
+    return out;
+  }
+  function wordAt(src, s, e) {
+    if (e > s && /\W/.test(src.slice(s, e).trim())) return src.slice(s, e).trim();
+    var a = s, b = Math.max(s, e);
+    while (a > 0 && /\w/.test(src[a - 1])) a--;
+    while (b < src.length && /\w/.test(src[b])) b++;
+    return src.slice(a, b);
+  }
+  /* ✏️ every whole-word use of a name, outside strings and comments */
+  function rename(src, from, to) {
+    if (!/^[A-Za-z_]\w*$/.test(from) || !/^[A-Za-z_]\w*$/.test(to)) return { src: src, count: 0 };
+    var b = bare(src), re = new RegExp("\\b" + from + "\\b", "g"), m, out = "", last = 0, count = 0;
+    while ((m = re.exec(b))) { out += src.slice(last, m.index) + to; last = m.index + from.length; count++; }
+    return { src: out + src.slice(last), count: count };
+  }
+  function indentOf(l) { return /^\s*/.exec(l)[0].length; }
+  function names(text) {
+    var seen = [], re = /(^|[^.\w])([A-Za-z_]\w*)/g, m, b = bare(text);
+    while ((m = re.exec(b))) if (KW.indexOf(m[2]) < 0 && seen.indexOf(m[2]) < 0 && b[m.index + m[0].length] !== "(" ) seen.push(m[2]);
+    return seen;
+  }
+  function assigned(lines) {
+    var got = [];
+    lines.forEach(function (l) {
+      var b = bare(l), m = /^\s*([A-Za-z_][\w, ]*?)\s*(?:\+|-|\*|\/)?=(?!=)/.exec(b) || /^\s*for\s+([\w, ]+?)\s+in\b/.exec(b) || /\bas\s+(\w+)\s*:/.exec(b);
+      if (m) m[1].split(",").forEach(function (x) { x = x.trim(); if (/^[A-Za-z_]\w*$/.test(x) && got.indexOf(x) < 0) got.push(x); });
+    });
+    return got;
+  }
+  /* ✂️ the selected lines become a method (or a function) of their own:
+     what they read from before becomes its parameters, what is read after
+     them comes back from it; the lines are replaced by the call */
+  function extract(src, s, e, name) {
+    if (!/^[A-Za-z_]\w*$/.test(name || "")) return { ok: false, why: "a name is letters, digits and _" };
+    var lines = src.split("\n"), at = function (pos) { return src.slice(0, pos).split("\n").length - 1; };
+    var a = at(s), z = at(e > s && src[e - 1] === "\n" ? e - 1 : e);
+    var sel = lines.slice(a, z + 1);
+    if (!sel.some(function (l) { return l.trim(); })) return { ok: false, why: "select the lines to extract" };
+    var ind = Math.min.apply(null, sel.filter(function (l) { return l.trim(); }).map(indentOf));
+    var d = -1, dm = null;
+    for (var i = a - 1; i >= 0; i--) {
+      var m = /^(\s*)def\s+(\w+)\s*\(([^)]*)\)/.exec(lines[i]);
+      if (m && m[1].length < ind) { d = i; dm = m; break; }
+      if (lines[i].trim() && indentOf(lines[i]) < ind && !m) { if (indentOf(lines[i]) === 0) break; }
+    }
+    if (d < 0) return { ok: false, why: "select whole lines inside a function or a method" };
+    var defInd = dm[1], params = dm[3].split(",").map(function (p) { return p.split(/[:=]/)[0].replace(/\*/g, "").trim(); }).filter(Boolean);
+    var isMethod = params[0] === "self";
+    var step = (function () { for (var k = d + 1; k < lines.length; k++) if (lines[k].trim()) return Math.max(1, indentOf(lines[k]) - defInd.length); return 4; })();
+    var end = z + 1;
+    while (end < lines.length && (!lines[end].trim() || indentOf(lines[end]) > defInd.length)) end++;
+    while (end > z + 1 && !lines[end - 1].trim()) end--;
+    var before = lines.slice(d + 1, a), after = lines.slice(z + 1, end);
+    var known = params.filter(function (p) { return p !== "self" && p !== "cls"; }).concat(assigned(before));
+    var args = names(sel.join("\n")).filter(function (x) { return known.indexOf(x) >= 0; });
+    var usedAfter = names(after.join("\n"));
+    var rets = assigned(sel).filter(function (x) { return usedAfter.indexOf(x) >= 0; });
+    var pad = function (k) { return new Array(k + 1).join(" "); };
+    var body = sel.map(function (l) { return l.trim() ? pad(defInd.length + step) + l.slice(ind) : ""; });
+    if (rets.length) body.push(pad(defInd.length + step) + "return " + rets.join(", "));
+    /* TYPED CODE STAYS TYPED (Michel, 2026-12-14: "the code should pass
+       mypy"): where the enclosing def is hinted, the new one carries its
+       parameters' hints, and -> None when it gives nothing back */
+    var typed = /\)\s*->/.test(lines[d]), ptype = {};
+    dm[3].split(",").forEach(function (p) { var t = /^\s*\**(\w+)\s*:\s*([^=]+?)\s*(?:=.*)?$/.exec(p); if (t) ptype[t[1]] = t[2]; });
+    var sig = args.map(function (x) { return typed && ptype[x] ? x + ": " + ptype[x] : x; });
+    var header = defInd + "def " + name + "(" + (isMethod ? ["self"] : []).concat(sig).join(", ") + ")" + (typed && !rets.length ? " -> None" : "") + ":";
+    var call = pad(ind) + (rets.length ? rets.join(", ") + " = " : "") + (isMethod ? "self." : "") + name + "(" + args.join(", ") + ")";
+    var out = lines.slice(0, a).concat([call], after, ["", header], body, lines.slice(end));
+    return { ok: true, src: out.join("\n"), call: call.trim(), header: header.trim() };
+  }
+  return { rename: rename, extract: extract, wordAt: wordAt, bare: bare };
+})();
+</script>
 <script>
 (function () {
   if (window._lcPyrunReady) return;
@@ -632,7 +830,7 @@ Auto-included by docs/_layouts/default.html.
     var srcOverride = null;   /* 🧩 📞 Call runs the definitions and one call, not the program */
     function runSrc() { return srcOverride != null ? srcOverride : codeEl.value; }
 
-    function setOut(text, isErr) {
+    function setOut(text, isErr, check) {
       out.classList.remove("lc-empty");
       out.textContent = "";
       if (isErr) {
@@ -644,6 +842,81 @@ Auto-included by docs/_layouts/default.html.
         out.textContent = text;
       }
       linkLines(out, false);
+      /* a 🩺 / 🛁 report is not a run: the 🧪 tally stays, the console shows it */
+      if (check) { if (utBox && !utBox.hidden) utShow("console"); }
+      else utView(text);
+    }
+
+    /* 🧪 a unittest report, read from the console: one row per test, the
+       failure's last line and the line of the test that raised it; the
+       tally lands on the block (data-lc-unittest), as the doctests' does */
+    var utBox = root.querySelector(".lc-pyrun-ut"), utBody = utBox && utBox.querySelector(".lc-pyrun-ut-body");
+    function utTab(which) { return utBox && utBox.querySelector('.lc-pyrun-ut-tab[data-ut="' + which + '"]'); }
+    function utSync() {   /* the tab strip shows once a second view exists beside the console */
+      if (!utBox) return;
+      var more = ["tests", "diagram"].some(function (w) { var t = utTab(w); return t && !t.hidden; });
+      utBox.hidden = !more;
+      if (!more) root.classList.remove("lc-pyrun-ut-tests", "lc-pyrun-ut-console", "lc-pyrun-ut-diagram");
+    }
+    function utShow(which) {
+      root.classList.toggle("lc-pyrun-ut-tests", which === "tests");
+      root.classList.toggle("lc-pyrun-ut-console", which === "console");
+      root.classList.toggle("lc-pyrun-ut-diagram", which === "diagram");
+      if (which === "diagram" && typeof umlDraw === "function") umlDraw(true);
+      [].forEach.call(utBox.querySelectorAll(".lc-pyrun-ut-tab"), function (t) {
+        t.setAttribute("aria-selected", t.getAttribute("data-ut") === which ? "true" : "false"); });
+    }
+    if (utBox) [].forEach.call(utBox.querySelectorAll(".lc-pyrun-ut-tab"), function (t) {
+      t.addEventListener("click", function () { utShow(t.getAttribute("data-ut")); }); });
+    function escapeHtml(x) { return String(x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+    function utParse(text) {
+      var ran = /^Ran (\d+) tests?\b/m.exec(text || "");
+      if (!ran) return null;
+      var tests = [], byName = {};
+      String(text).split("\n").forEach(function (l) {
+        var m = /^(\w+) \(([\w.]+)\) \.\.\. (ok|FAIL|ERROR|skipped.*)$/.exec(l.trim());
+        if (m) { var t = { name: m[1], verdict: m[3].indexOf("skipped") === 0 ? "skip" : m[3].toLowerCase(), why: "", line: 0 }; tests.push(t); byName[t.name] = t; }
+      });
+      String(text).split(/^=+$/m).slice(1).forEach(function (block) {
+        var head = /^\s*(FAIL|ERROR): (\w+)/.exec(block);
+        if (!head || !byName[head[2]]) return;
+        var body = block.split(/^-+$/m), tb = (body[1] || body[0] || "").split("\n").map(function (l) { return l.replace(/\s+$/, ""); }).filter(Boolean);
+        var t = byName[head[2]], at = null, re = /File "<stdin>", line (\d+)/g, m;
+        while ((m = re.exec(block))) at = m[1];
+        t.why = tb.length ? tb[tb.length - 1].trim() : "";
+        t.line = at ? +at : 0;
+      });
+      return { ran: +ran[1], tests: tests };
+    }
+    function utView(text) {
+      if (!utBox) return;
+      var r = utParse(text);
+      if (!r || !r.tests.length) {
+        utTab("tests").hidden = true;
+        if (root.classList.contains("lc-pyrun-ut-tests")) utShow("console");
+        utSync();
+        if (r === null) root.removeAttribute("data-lc-unittest");
+        return;
+      }
+      var passed = r.tests.filter(function (t) { return t.verdict === "ok" || t.verdict === "skip"; }).length, total = r.tests.length, green = passed === total;
+      var human = function (n) { return n.replace(/^test_?/, "").replace(/_/g, " "); };
+      var html = '<div class="' + (green ? "lc-pyrun-ut-green" : "lc-pyrun-ut-red") + '">' +
+        '<div class="lc-pyrun-ut-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + passed + '"><div class="lc-pyrun-ut-fill" style="width:' + (100 * passed / total) + '%"></div></div>' +
+        '<div class="lc-pyrun-ut-sum">' + (green ? "✅ " + total + " of " + total + " passed" : "❌ " + (total - passed) + " of " + total + " failing — " + passed + " passed") + '</div></div>';
+      r.tests.forEach(function (t) {
+        var icon = t.verdict === "ok" ? "✅" : t.verdict === "skip" ? "⏭" : t.verdict === "error" ? "💥" : "❌";
+        var why = t.verdict === "ok" || t.verdict === "skip" ? "" :
+          (t.verdict === "error" ? "error: " : "") + (t.why || t.verdict) + (t.line ? " (line " + t.line + ")" : "");
+        html += '<div class="lc-pyrun-ut-row' + (why ? " lc-ut-bad" : "") + '" data-verdict="' + t.verdict + '">' + icon +
+          ' <span class="lc-pyrun-ut-name" title="' + escapeHtml(t.name) + '">' + escapeHtml(human(t.name)) + '</span>' +
+          (why ? '<span class="lc-pyrun-ut-why">' + escapeHtml(why) + '</span>' : '') + '</div>';
+      });
+      utBody.innerHTML = html;
+      linkLines(utBody, true);
+      root.setAttribute("data-lc-unittest", passed + "/" + total);
+      utTab("tests").hidden = false;
+      utSync();
+      if (!root.classList.contains("lc-pyrun-ut-console") && !root.classList.contains("lc-pyrun-ut-diagram")) utShow("tests");
     }
 
     /* THE PANE POINTS AT THE CODE (Michel, 2026-11-02: "the doctest response
@@ -1196,6 +1469,11 @@ Auto-included by docs/_layouts/default.html.
       return once();
     }
 
+    var FORGET_TESTS = "import sys as _lc_sys\n" +
+      "_lc_ut = _lc_sys.modules.get('unittest')\n" +
+      "if _lc_ut:\n" +
+      "    for _lc_k in [k for k, v in globals().items() if isinstance(v, type) and v is not _lc_ut.TestCase and issubclass(v, _lc_ut.TestCase)]:\n" +
+      "        del globals()[_lc_k]\n";
     function runUserCode(m) {
       buf = "";
       view.innerHTML = "";
@@ -1213,6 +1491,12 @@ Auto-included by docs/_layouts/default.html.
          its demo quiet) and sys.modules holds it. The bootstrap's _lc_module
          reads the source through lcRunSource; imports chain. */
       try { m.runPython("_lc_imports(" + JSON.stringify(runSrc()) + ")"); } catch (e) { if (window.console) console.warn("[lc import]", e.message || e); }
+      /* ONE EDITOR'S TESTS ARE ITS OWN (found by Agility module 02, 2026-12-14):
+         the interpreter is shared, so a test class from an earlier run — the
+         class renamed since, or another editor's tests — stayed in the globals
+         and unittest.main() ran it too ("2 of 2" for one test). Each run starts
+         with no TestCase but the ones it defines. */
+      try { m.runPython(FORGET_TESTS); } catch (e) { }
       try {
         /* the deck's files run as written: doctest, __doc__, help(),
            mypy.api — read from the program's text (pycheck.md) */
@@ -1376,6 +1660,140 @@ Auto-included by docs/_layouts/default.html.
       oiShow("ui");
     }
 
+    /* ♻️ the two refactorings: undoable edits, as if typed (Ctrl+Z takes
+       them back); a rename crosses every runner of the page, as an IDE's
+       crosses the project — `from person import Person` follows its class */
+    function typeAll(ta, text) {
+      if (ta.value === text) return;
+      try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); }
+      ta.select();
+      var done = false;
+      try { done = document.execCommand && document.execCommand("insertText", false, text); } catch (e) { }
+      if (!done || ta.value !== text) ta.value = text;
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    var umlBox = root.querySelector(".lc-pyrun-uml-svg"), umlT = null, umlLast = null;
+    function umlDraw() {
+      if (!umlBox || !window.lcPyUml) return;
+      var d = window.lcPyUml.dot(codeEl.value);
+      root.setAttribute("data-lc-uml", d.classes.join(","));
+      if (!root.classList.contains("lc-pyrun-ut-diagram") || d.dot === umlLast) return;   /* drawn when its tab is open */
+      umlLast = d.dot;
+      if (!d.classes.length) { umlBox.textContent = "no class yet"; return; }
+      window.lcPyUml.viz().then(function (v) {
+        if (umlLast !== d.dot) return;
+        umlBox.innerHTML = "";
+        umlBox.appendChild(v.renderSVGElement(d.dot));
+      }).catch(function (e) { umlBox.textContent = "🗺 " + (e.message || e); });
+    }
+    if (umlBox) {
+      codeEl.addEventListener("input", function () { clearTimeout(umlT); umlT = setTimeout(umlDraw, 400); });
+      umlDraw();
+      var umlBtn = root.querySelector(".lc-pyrun-uml-btn");
+      if (umlBtn) umlBtn.addEventListener("click", function () {
+        if (root.classList.contains("lc-pyrun-ut-diagram")) { utShow(utTab("tests").hidden ? "console" : "tests"); return; }
+        utTab("diagram").hidden = false; utSync(); utShow("diagram");
+      });
+    }
+    /* 💾 A RUNNER IS A FILE OF THE LEARNER'S (Michel, 2026-12-15: "it should be
+       saved in the repo" — a refactoring done in the editor must survive):
+       save="x.py" reads the learner's copy from their bench, and 💾 keeps the
+       editor there, the pad's way (lcBench: same place, same frame, same rules) */
+    var saveBtn = root.querySelector(".lc-pyrun-save");
+    if (saveBtn && window.lcBench) (function () {
+      var path = opts.save, seed = codeEl.value, bOrigin = seed, bSha = null;
+      var frame = window.lcBenchFrame ? window.lcBenchFrame(root, { path: path, id: ID, mine: false }) : null;
+      function refresh() {
+        var t = window.lcBench.target(root, path);
+        if (t.readonly || t.frozen) { saveBtn.hidden = true; return; }
+        var needJoin = !t.here && (!t.pat || !t.repo);
+        var why = needJoin ? "" : codeEl.value === bOrigin && bSha ? "Nothing changed since your last save" : "";
+        saveBtn.disabled = !!why;
+        saveBtn.title = needJoin ? "Keep this file in your own space — the first time, connect your key (it asks you here)"
+                      : why || "Keep this file in your own space (" + window.lcBench.resolve(path, root) + ")";
+        if (codeEl.value !== bOrigin) root.setAttribute("data-lc-dirty", "1"); else root.removeAttribute("data-lc-dirty");
+      }
+      codeEl.addEventListener("input", refresh);
+      refresh();
+      window.lcBench.read(path, root).then(function (f) {
+        if (!f) return;
+        bOrigin = f.text; bSha = f.sha;
+        codeEl.value = f.text;                     /* no focus taken: the page is still opening */
+        codeEl.dispatchEvent(new Event("input", { bubbles: true }));
+        root.setAttribute("data-lc-mine", "1");
+        if (frame) frame.setMine(true);
+        refresh();
+      }).catch(function () {});
+      function put(text) {
+        codeEl.value = text;
+        codeEl.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      function save() {
+        saveBtn.disabled = true; saveBtn.textContent = "💾 Saving…";
+        var done = function () { saveBtn.textContent = "💾 Save"; refresh(); };
+        /* ✋ first the other hand: someone saved since this copy was opened? */
+        window.lcBench.guard(path, root, bOrigin, codeEl.value, bSha).then(function (g) {
+          if (!g) return done();
+          if (g.load) {
+            bOrigin = g.text; bSha = g.sha; put(g.text);
+            root.setAttribute("data-lc-mine", "1");
+            if (window.lcxToast) window.lcxToast("Their version is in the editor — nothing was saved", true);
+            return done();
+          }
+          bSha = g.sha;
+          if (g.merged) put(g.text);
+          return write(codeEl.value).then(done);
+        }).catch(function (e) {
+          if (window.lcxToast) window.lcxToast("Save failed: " + (e.message || e), false);
+          done();
+        });
+      }
+      saveBtn.addEventListener("click", function () {
+        var t = window.lcBench.target(root, path);
+        if (!t.here && (!t.pat || !t.repo)) { window.lcBench.join(root).then(function (ok) { refresh(); if (ok) save(); }); return; }
+        save();
+      });
+      function write(text) {
+        return window.lcBench.write(path, text, "✍️ " + path, bSha, root).then(function (sha) {
+          bOrigin = text; bSha = sha || bSha;
+          root.setAttribute("data-lc-mine", "1");
+          if (frame) frame.setMine(true);
+          try { document.dispatchEvent(new CustomEvent("lc-saved", { detail: { id: ID } })); } catch (e) { }
+          if (window.lcxToast) window.lcxToast("Saved to your space ✓", true);
+        }).catch(function (e) {
+          if (window.lcxToast) window.lcxToast("Save failed: " + (e.message || e), false);
+        });
+      }
+    })();
+    var renameBtn = root.querySelector(".lc-pyrun-rename"), extractBtn = root.querySelector(".lc-pyrun-extract");
+    if (renameBtn) renameBtn.addEventListener("click", function () {
+      var from = window.lcRefactor.wordAt(codeEl.value, codeEl.selectionStart, codeEl.selectionEnd);
+      if (!/^[A-Za-z_]\w*$/.test(from)) { status.textContent = "✏️ select a name first"; return; }
+      var to = window.prompt("✏️ Rename " + from + " to:", from);
+      if (!to || to === from) return;
+      if (!/^[A-Za-z_]\w*$/.test(to)) { status.textContent = "✏️ " + to + " is not a Python name"; return; }
+      var total = 0, files = 0;
+      [].forEach.call(document.querySelectorAll(".lc-pyrun-code"), function (ta) {
+        if (ta.readOnly) return;
+        var r = window.lcRefactor.rename(ta.value, from, to);
+        if (r.count) { total += r.count; files++; typeAll(ta, r.src); }
+      });
+      try { codeEl.focus({ preventScroll: true }); } catch (e) { }
+      root.setAttribute("data-lc-refactored", "rename");
+      status.textContent = "✏️ " + from + " → " + to + ": " + total + " place" + (total === 1 ? "" : "s") + (files > 1 ? " in " + files + " editors" : "");
+    });
+    if (extractBtn) extractBtn.addEventListener("click", function () {
+      var s0 = codeEl.selectionStart, e0 = codeEl.selectionEnd;
+      if (e0 <= s0) { status.textContent = "✂️ select the lines to extract first"; return; }
+      var name = window.prompt("✂️ Name of the new method:", "");
+      if (!name) return;
+      var r = window.lcRefactor.extract(codeEl.value, s0, e0, name.trim());
+      if (!r.ok) { status.textContent = "✂️ " + r.why; return; }
+      typeAll(codeEl, r.src);
+      root.setAttribute("data-lc-refactored", "extract");
+      status.textContent = "✂️ " + r.header + " — called as " + r.call;
+    });
+
     if (testBtn) {
       testBtn.addEventListener("click", function(){
         loadMp().then(function(m){
@@ -1456,12 +1874,15 @@ Auto-included by docs/_layouts/default.html.
 
     /* 🩺 Dr. mypy (lite) — the hints read from the text, mypy's words
        (pycheck.md); nothing runs, so it answers before the runtime loads */
+    /* a check speaks for the code it read: an edit makes it stale, and a
+       proof asks for 🩺 / 🛁 again (.type_check / .style_check) */
+    codeEl.addEventListener("input", function () { root.removeAttribute("data-lc-mypy"); root.removeAttribute("data-lc-pep8"); });
     var mypyBtn = root.querySelector(".lc-pyrun-mypy");
     if (mypyBtn && window.lcDrMypy) {
       mypyBtn.addEventListener("click", function () {
         clearTests();
         var r = window.lcDrMypy(codeEl.value, { file: ID + ".py", strict: opts.mypy !== "loose", pretty: true });
-        setOut(r.status === 0 ? "✅ Dr. mypy (lite): no type errors" : "❌ Dr. mypy (lite):\n" + r.out.replace(/\n$/, ""), r.status !== 0);
+        setOut(r.status === 0 ? "✅ Dr. mypy (lite): no type errors" : "❌ Dr. mypy (lite):\n" + r.out.replace(/\n$/, ""), r.status !== 0, true);
         root.setAttribute("data-lc-mypy", r.status === 0 ? "clean" : String(r.problems.filter(function (p) { return p.severity === "error"; }).length));
         status.textContent = r.status === 0 ? "types clean" : "type errors";
       });
@@ -1476,7 +1897,7 @@ Auto-included by docs/_layouts/default.html.
         clearTests();
         var r = window.lcPep8Report(codeEl.value, { file: ID + ".py" });
         setOut(r.total === 0 ? "✅ PEP 8 (lite): all clean"
-                             : "❌ PEP 8 (lite): " + r.total + " issue" + (r.total > 1 ? "s" : "") + "\n" + r.lines.join("\n"), r.total !== 0);
+                             : "❌ PEP 8 (lite): " + r.total + " issue" + (r.total > 1 ? "s" : "") + "\n" + r.lines.join("\n"), r.total !== 0, true);
         root.setAttribute("data-lc-pep8", r.total === 0 ? "clean" : String(r.total));
         status.textContent = r.total === 0 ? "style clean" : "style issues";
       });
@@ -1549,11 +1970,23 @@ Auto-included by docs/_layouts/default.html.
       '<button class="lc-pyrun-test lc-pyrun-icon" title="Test — run the >>> examples in the docstrings" aria-label="Test">🧪</button>' +
       (opts.mypy && opts.mypy !== "false" ? '<button class="lc-pyrun-mypy lc-pyrun-icon" title="Dr. mypy (lite) — check the type hints" aria-label="Dr. mypy">🩺</button>' : '') +
       (opts.pep8 && opts.pep8 !== "false" ? '<button class="lc-pyrun-pep8 lc-pyrun-icon" title="PEP 8 (lite) — check the style, pycodestyle\'s way" aria-label="PEP 8">🛁</button>' : '') +
+      (opts.diagram && opts.diagram !== "false" ? '<button class="lc-pyrun-uml-btn lc-pyrun-icon" title="Class diagram — drawn from the code, beside the console" aria-label="Class diagram">🗺</button>' : '') +
+      (opts.refactor && opts.refactor !== "false" ? '<button class="lc-pyrun-rename lc-pyrun-icon" title="Rename — the selected name, everywhere on the page, strings and comments left alone" aria-label="Rename">✏️</button><button class="lc-pyrun-extract lc-pyrun-icon" title="Extract method — the selected lines become a method, and are replaced by its call" aria-label="Extract method">✂️</button>' : '') +
+      (opts.save ? '<button class="lc-pyrun-save" title="Keep this file in your own space">💾 Save</button>' : '') +
       '<button class="lc-pyrun-clear" title="Clear the output">Clear</button>' +
       '<button class="lc-pyrun-subs-btn lc-pyrun-switch" role="switch" aria-checked="false" title="Subtitles — what each part of the program is" aria-label="Subtitles"><span class="lc-pyrun-track"><span class="lc-pyrun-knob"></span></span>💬</button>' +
       '<button class="lc-pyrun-sound lc-pyrun-icon" hidden title="Sound check — the notes this run queued, and the audio state; tap to hear one note at once" aria-label="Sound check"></button>' +
       '<span class="lc-pyrun-status"></span></div>';
     html += '<div class="lc-pyrun-subline" hidden></div>';
+    /* 🧪 THE TESTS VIEW (Michel, 2026-12-14: "a progression bar and something
+       more visual for the tests? similar to a plugin in vscode or pycharm, as
+       an alternative tab to the console"): it stays hidden until a run prints
+       a unittest report, then offers itself beside the console. */
+    html += '<div class="lc-pyrun-ut" hidden><div class="lc-pyrun-ut-tabs" role="tablist" aria-label="Output"><button class="lc-pyrun-ut-tab" role="tab" data-ut="tests" aria-selected="true" hidden>🧪 Tests</button><button class="lc-pyrun-ut-tab" role="tab" data-ut="diagram" aria-selected="false" hidden>🗺 Diagram</button><button class="lc-pyrun-ut-tab" role="tab" data-ut="console" aria-selected="false">🖥 Console</button></div><div class="lc-pyrun-ut-body" role="tabpanel"></div>' +
+      /* 🗺 THE DIAGRAM IS A TAB TOO (Michel, 2026-12-14: "class diagram should
+         be an alternate tab to the console, and activated when a button is
+         pushed in that box"): 🗺 on the bar opens it; it redraws as you type */
+      (opts.diagram && opts.diagram !== "false" ? '<div class="lc-pyrun-uml" role="tabpanel" aria-label="Class diagram of this code"><div class="lc-pyrun-uml-title">🗺 Class diagram — drawn from the code, as you type</div><div class="lc-pyrun-uml-svg"></div></div>' : '') + '</div>';
     html += '<pre class="lc-pyrun-out lc-empty">' + (opts.apply ? "" : "click ▶ Run to execute") + '</pre>';
     html += '<div class="lc-pyrun-view" id="lc-pyrun-' + id + '-view"></div>';
     html += '<div class="lc-pyrun-tests" id="lc-pyrun-' + id + '-tests"></div>';
@@ -1762,7 +2195,10 @@ Auto-included by docs/_layouts/default.html.
       folded: el.hasAttribute("folded") && el.getAttribute("folded") !== "false",
       expected: el.getAttribute("expected") || "",
       mypy: el.getAttribute("mypy") || "",    /* "true": a 🩺 Dr. mypy (lite) button, strict as the deck runs it */
-      pep8: el.getAttribute("pep8") || "",    /* "true": a 🛁 PEP 8 (lite) button, pycodestyle's codes */
+      pep8: el.getAttribute("pep8") || "",
+      save: el.getAttribute("save") || "",          /* "test_hero.py": the learner's file, read from their bench and 💾 kept there */
+      refactor: el.getAttribute("refactor") || "",
+      diagram: el.getAttribute("diagram") || "",     /* "true": 🗺 the program's class diagram, live, under the editor */   /* "true": ✏️ Rename and ✂️ Extract method on the bar */    /* "true": a 🛁 PEP 8 (lite) button, pycodestyle's codes */
       outside_in: el.getAttribute("outside_in") || "",   /* "true": a 🧩 UI tab, open first, beside 🐍 Code */
       subtitles: el.getAttribute("subtitles") || "",  /* "on": the 💬 subtitles start shown */
       readonly: el.getAttribute("readonly") || ""      /* "true": a program to read and run, not to edit (the sounds module) */

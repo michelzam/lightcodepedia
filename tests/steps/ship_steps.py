@@ -365,4 +365,10 @@ def step_repo_search(context, name, repos):
 
 @then('the page shows "{text}"')
 def step_page_shows(context, text):
+    # 'the page shows "X" in "id"' is module08's narrower step: this one, a
+    # then-step, is matched first and would read the whole tail as text.
+    if '" in "' in text:
+        text, cid = text.split('" in "', 1)
+        expect(context.page.locator('[data-lc-id="%s"]' % cid).first).to_contain_text(text, timeout=20_000)
+        return
     expect(context.page.locator("body")).to_contain_text(text, timeout=20_000)

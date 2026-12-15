@@ -120,13 +120,14 @@ def step_pad_shows(context, text):
     assert got == text.strip(), "pad holds %r, expected %r" % (got, text)
 
 
-@then("the pad's save button is disabled with a join hint")
-def step_pad_save_disabled(context):
+@then("the pad's save button offers to connect the key")
+def step_pad_save_offers_key(context):
+    # Just in time (Michel 2026-12-15): 💾 stays live and asks the key on click.
     btn = context.page.locator(".lc-mdpad-save").first
     expect(btn).to_be_visible(timeout=10_000)
-    expect(btn).to_be_disabled()
-    assert "join" in (btn.get_attribute("title") or "").lower(), \
-        "disabled without saying why: %r" % btn.get_attribute("title")
+    expect(btn).to_be_enabled()
+    assert "key" in (btn.get_attribute("title") or "").lower(), \
+        "live without saying it asks a key: %r" % btn.get_attribute("title")
 
 
 @then("the pad is marked as the reader's own")

@@ -62,6 +62,17 @@ body.lc-slides-active .lc-slide p, body.lc-slides-active .lc-slide li { font-siz
 body.lc-slides-active .lc-slide ul, body.lc-slides-active .lc-slide ol { padding-left: 1.4em; }
 body.lc-slides-active .lc-slide-fragment { opacity: 0.18; transition: opacity 0.28s ease; pointer-events: none; }
 body.lc-slides-active .lc-slide-fragment[data-revealed="true"] { opacity: 1; pointer-events: auto; }
+/* 💬 A CHAT (Michel, 2026-12-14: "I would like to see a chat between those 2
+   and presentation view should allow me to animate the presentation"): a list
+   tagged {: .chat } reads as a conversation — the odd lines on the left, the
+   even on the right — and in slides each line is a bullet, so a fragment: it
+   pops in on its click instead of waiting greyed out. */
+ul.chat, ol.chat { list-style: none; padding: 0; margin: 1em 0; display: flex; flex-direction: column; gap: 0.55em; }
+ul.chat > li, ol.chat > li { max-width: 78%; padding: 0.55em 0.9em; border-radius: 16px 16px 16px 4px; background: #f1f3f5; color: #1f2328; line-height: 1.45; align-self: flex-start; box-shadow: 0 1px 1px rgba(0,0,0,0.06); }
+ul.chat > li:nth-child(even), ol.chat > li:nth-child(even) { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: #dcf3e4; }
+ul.chat > li > p, ol.chat > li > p { margin: 0; }
+body.lc-slides-active .chat > .lc-slide-fragment:not([data-revealed="true"]) { opacity: 0; transform: translateY(6px); }
+body.lc-slides-active .chat > .lc-slide-fragment[data-revealed="true"] { transform: none; transition: opacity 0.28s ease, transform 0.28s ease; }
 /* The multi-quiz Check bar is a sibling of the quiz UL — keep it in sync */
 .lc-quiz-bar { transition: opacity 0.28s ease; }
 body.lc-slides-active .lc-slide-fragment:not([data-revealed="true"]) + .lc-quiz-bar { opacity: 0.18; pointer-events: none; }

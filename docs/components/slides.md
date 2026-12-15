@@ -99,6 +99,18 @@ Bullets are the natural unit of "click to reveal more."
 
 You don't write anything special — every `<li>` in a list auto-fragments when presented.
 
+## 💬 A chat that plays line by line
+
+Tag a list `{: .chat }` and it reads as a conversation: the odd lines on
+the left, the even ones on the right. In slides, each line is a bullet — so
+a fragment: it pops in on its click, and the dialogue plays at your pace.
+
+- 🤨 **Skeptic** — So I write the code twice?
+- 😎 **Convinced** — No: I always tested my code. Now the test stays.
+- 🤨 **Skeptic** — And if the coverage can't be complete?
+- 😎 **Convinced** — That's no excuse not to test most cases.
+{: .chat #chat_demo }
+
 ## 📜 Fragmenting prose
 
 When you want a paragraph to fragment on its own, use the kramdown IAL `{: .fragment }`. It's pure markdown, still no HTML:

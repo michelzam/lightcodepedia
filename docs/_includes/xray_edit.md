@@ -1282,6 +1282,153 @@ body.lc-xray-deco .lc-noted::after { content: "👁️‍🗨️"; position: abs
     }
   };
 
+  /* ── ✋ BEFORE A SAVE, THE OTHER HAND (Michel, 2026-12-15: two partners on one
+     file — "when they try to save, it should first signal if conflicts …
+     BEFORE save or merge"). A save first reads the live file: when someone
+     saved since this copy was opened, nothing is written until the learner
+     chooses — merge (only when the two sets of changes touch different
+     lines), take theirs, keep mine, or cancel. lcMerge3 is git's three-way
+     merge, by lines: base = the copy opened, mine = the editor, theirs = live. */
+  function lcHunks(a, b) {
+    var n = a.length, m = b.length, i, j, L = [];
+    for (i = 0; i <= n; i++) { L.push(new Array(m + 1).fill(0)); }
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--)
+      L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    var out = [], h = null; i = 0; j = 0;
+    function open() { if (!h) h = { start: i, end: i, lines: [] }; }
+    function close() { if (h) { out.push(h); h = null; } }
+    while (i < n || j < m) {
+      if (i < n && j < m && a[i] === b[j]) { close(); i++; j++; }
+      else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) { open(); h.lines.push(b[j]); j++; }
+      else { open(); i++; h.end = i; }
+    }
+    close();
+    return out;
+  }
+  window.lcMerge3 = function (base, mine, theirs) {
+    var B = String(base).split("\n"), M = lcHunks(B, String(mine).split("\n")), T = lcHunks(B, String(theirs).split("\n"));
+    var all = M.map(function (h) { return { h: h, who: "m" }; }).concat(T.map(function (h) { return { h: h, who: "t" }; }))
+      .sort(function (x, y) { return x.h.start - y.h.start || x.h.end - y.h.end; });
+    var touch = function (x, y) { return x.start === y.start || (x.start < y.end && y.start < x.end); };
+    var conflicts = [], take = [];
+    all.forEach(function (e) {
+      var prev = take.length ? take[take.length - 1] : null;
+      if (prev && prev.who !== e.who && touch(prev.h, e.h)) {
+        if (prev.h.start === e.h.start && prev.h.end === e.h.end && prev.h.lines.join("\n") === e.h.lines.join("\n")) return;   /* the same change, twice */
+        conflicts.push(Math.min(prev.h.start, e.h.start) + 1);
+        return;
+      }
+      take.push(e);
+    });
+    var res = [], at = 0;
+    take.forEach(function (e) { res = res.concat(B.slice(at, e.h.start), e.h.lines); at = Math.max(at, e.h.end); });
+    res = res.concat(B.slice(at));
+    return { clean: !conflicts.length, text: res.join("\n"), conflicts: conflicts };
+  };
+  function lcAskBox(el, html, buttons) {
+    return new Promise(function (done) {
+      var host = (el.closest && el.closest(".lc-bench-slot")) || el;
+      var old = host.parentNode && host.parentNode.querySelector(":scope > .lc-bench-ask");
+      if (old) old.remove();
+      var box = document.createElement("div");
+      box.className = "lc-bench-ask";
+      box.setAttribute("role", "alertdialog");
+      box.style.cssText = "border:1px solid #f0b429;background:#fffbea;border-radius:8px;padding:0.6em 0.9em;margin:0.4em 0;font-size:0.92em";
+      box.innerHTML = '<div class="lc-bench-ask-msg">' + html + '</div><div class="lc-bench-ask-btns" style="display:flex;gap:0.4em;flex-wrap:wrap;margin-top:0.5em"></div>';
+      buttons.forEach(function (b) {
+        var x = document.createElement("button");
+        x.type = "button"; x.textContent = b[1]; x.setAttribute("data-choice", b[0]);
+        x.style.cssText = "padding:0.3em 0.8em;border-radius:6px;border:1px solid #d0d7de;background:#fff;cursor:pointer";
+        x.addEventListener("click", function () { if (b[0] !== "keep-open") { box.remove(); done(b[0]); } });
+        box.querySelector(".lc-bench-ask-btns").appendChild(x);
+      });
+      host.parentNode.insertBefore(box, host.nextSibling);
+      box._lcDone = done;
+      try { box.scrollIntoView({ block: "nearest" }); } catch (e) { }
+    });
+  }
+  window.lcAskBox = lcAskBox;
+  /* → {text, sha} to write · {load, text, sha} to take theirs · null: cancelled */
+  window.lcBench.guard = function (path, fromEl, base, mine, sha) {
+    var self = this;
+    return self.read(path, fromEl).then(function (f) {
+      if (!f || f.sha === null) return { text: mine, sha: sha || null };
+      if (sha && f.sha === sha) return { text: mine, sha: sha };
+      if (!sha && f.text === base) return { text: mine, sha: f.sha };
+      if (f.text === mine) return { load: true, text: f.text, sha: f.sha };
+      var m = window.lcMerge3(base, mine, f.text);
+      var said = "✋ <b>Someone saved this file since you opened it</b> — your partner, or you on another device. ";
+      var ask = m.clean
+        ? lcAskBox(fromEl, said + "Your changes and theirs touch different lines: they can be merged.",
+            [["merge", "🔀 Merge both, then save"], ["theirs", "📥 Take theirs"], ["cancel", "✖ Cancel"]])
+        : lcAskBox(fromEl, said + "You both changed line" + (m.conflicts.length > 1 ? "s " : " ") + m.conflicts.join(", ") + ".",
+            [["theirs", "📥 Take theirs"], ["mine", "💪 Keep mine (theirs is lost)"], ["cancel", "✖ Cancel"]]);
+      return ask.then(function (c) {
+        if (c === "merge") return { text: m.text, sha: f.sha, merged: true };
+        if (c === "mine") return { text: mine, sha: f.sha };
+        if (c === "theirs") return { load: true, text: f.text, sha: f.sha };
+        return null;
+      });
+    });
+  };
+  /* ── 🔑 JOIN HERE, JUST IN TIME (Michel, 2026-12-15: "the onboarding should
+     be made on the fly … a bit like for the agents"). No join page first: the
+     first 💾 of a learner with no bench connected asks for their key right
+     there, finds their bench — <hub>-<login> in the org the course is read
+     from, the hub being the template repo their key can see — pairs it, and
+     the save goes on. → true when connected. */
+  window.lcBench.join = function (fromEl) {
+    var self = this;
+    var t0 = self.target(fromEl);
+    if (t0.repo && t0.pat) return Promise.resolve(true);
+    var src = "";
+    var root = (fromEl && fromEl.closest && fromEl.closest(".lc-run[data-lc-src]")) || document.querySelector(".lc-run[data-lc-src]");
+    src = root ? root.getAttribute("data-lc-src") || "" : "";
+    if (!src) try { (location.hash.replace(/^#/, "")).split("&").forEach(function (kv) { var p = kv.split("="); if (p[0] === "src") src = decodeURIComponent(p[1] || ""); }); } catch (e) { }
+    var om = /^gh:([^\/]+)\//.exec(src);
+    var org = om ? om[1] : "";
+    var keyUrl = "https://github.com/settings/tokens/new?scopes=repo&description=" + encodeURIComponent("Lightcode course key — " + (org || "my bench"));
+    return new Promise(function (done) {
+      lcAskBox(fromEl,
+        "🔑 <b>Connect once to keep your work</b> in your own space on GitHub. " +
+        "<a href=\"" + keyUrl + "\" target=\"_blank\" rel=\"noopener\">Create your key</a> (tick <b>repo</b>, expiration: 4 months), then paste it:" +
+        "<form class=\"lc-join-here\" style=\"display:flex;gap:0.4em;flex-wrap:wrap;margin-top:0.4em\">" +
+        "<input type=\"password\" class=\"lc-join-key\" placeholder=\"ghp_… or github_pat_…\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Your key\" style=\"flex:1;min-width:12em;padding:0.3em 0.6em;border:1px solid #d0d7de;border-radius:6px\">" +
+        "<button type=\"submit\" style=\"padding:0.3em 0.9em;border-radius:6px;border:1px solid #0066cc;background:#0066cc;color:#fff;font-weight:600\">Connect</button></form>" +
+        "<div class=\"lc-join-msg\" style=\"margin-top:0.3em\"></div>",
+        [["cancel", "✖ Not now"]]).then(function () { done(false); });
+      var box = document.querySelector(".lc-bench-ask .lc-join-here").closest(".lc-bench-ask");
+      var form = box.querySelector("form"), msg = box.querySelector(".lc-join-msg");
+      var gh = function (pat, p) { return fetch("https://api.github.com" + p, { headers: { Authorization: "Bearer " + pat, Accept: "application/vnd.github+json" }, cache: "no-store" }); };
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var pat = (box.querySelector(".lc-join-key").value || "").trim();
+        if (!pat) return;
+        msg.textContent = "Checking…";
+        var login = "";
+        gh(pat, "/user").then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {
+          if (!u || !u.login) throw new Error("GitHub does not recognise this key — expired, revoked, or mistyped.");
+          login = u.login;
+          try { localStorage.setItem("lc_ed_pat", pat); localStorage.setItem("lc_gh_user", JSON.stringify(u)); localStorage.setItem("lc_gh_user_for", pat); } catch (e2) { }
+          if (!org) throw new Error("this page does not say which class it belongs to.");
+          return gh(pat, "/orgs/" + org + "/repos?per_page=100").then(function (r) { return r.ok ? r.json() : []; });
+        }).then(function (repos) {
+          var hubs = (repos || []).filter(function (x) { return x.is_template && !x.fork; })
+            .sort(function (a, b) { return new Date(b.updated_at || 0) - new Date(a.updated_at || 0); });
+          if (!hubs.length) throw new Error("@" + login + " sees no class in " + org + " yet — accept your invitation, or ask your teacher.");
+          var bench = hubs[0].name + "-" + login;
+          return gh(pat, "/repos/" + org + "/" + bench).then(function (r) {
+            if (!r.ok) throw new Error("no bench yet for @" + login + " (" + org + "/" + bench + ") — your teacher builds it; try again after.");
+            try { localStorage.setItem("lc_ed_repo", org + "/" + bench); localStorage.setItem("lc_ed_session", hubs[0].name); } catch (e3) { }
+            msg.textContent = "✅ Connected, @" + login + " — your space: " + org + "/" + bench;
+            if (window.lcUserPillRefresh) window.lcUserPillRefresh();
+            setTimeout(function () { box.remove(); done(true); }, 700);
+          });
+        }).catch(function (err) { msg.textContent = "❌ " + (err.message || err); });
+      });
+    });
+  };
+
   /* ── 🕘 versions panel — ONE implementation, attached by a component in
      a single call. Deliberately isolated and deliberately dull to remove:
      deleting the lcVersions.attach(...) line takes the feature out of a

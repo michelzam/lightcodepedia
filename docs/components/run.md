@@ -164,6 +164,7 @@ That's the whole syntax. The page upgrades the static code block into a live edi
 | `expected="…"` | After ▶ Run, compare printed output to this string. ✓ if it matches; counts toward the 🏆 score |
 | `mypy="true"` | A 🩺 Dr. mypy (lite) button: the type hints checked, strict, in mypy's words — `"loose"` forgives missing hints |
 | `pep8="true"` | A 🛁 PEP 8 (lite) button: the style checked, in pycodestyle's codes and `file:line:col` format |
+| `save="x.py"` | A 💾 Save button: the program is kept as `x.py` in the learner's bench, and comes back from it next visit — see 💾 below |
 | `readonly="true"` | A program to read, run and import, not to edit — a module the page documents (its title says so) |
 | `subtitles="on"` | The 💬 Subtitles start shown: every part of the program says what it is (a parameter, a default value, a type hint, a loop variable, a call, a named argument…) on hover or tap. The button is on every runner; the knob only opens it first |
 
@@ -690,6 +691,144 @@ a light grey, operators brown, punctuation grey; a name wears the same
 colour where it is defined and where it is called (`Note` the class,
 `Note(...)` the call).
 
+## 🧪 Unit tests, seen as tests
+
+A runner that runs `unittest` keeps its console, and gains a **🧪 Tests**
+tab beside it: a bar that turns green when every test passes, and one line
+per test — ✅ passed, ❌ failed, 💥 raised — with the failure's last words
+and the line of the test (a link: click it, the editor goes there). The
+🖥 Console tab keeps the full report. `import` names another runner of the
+page, so the code and its tests live in two editors.
+
+```python
+class Counter:
+    def __init__(self):
+        self.count = 0
+
+    def add(self, n=1):
+        self.count += n
+```
+{: .run #counter rows="7" }
+
+```python
+import unittest
+from counter import Counter
+
+
+class TestCounter(unittest.TestCase):
+
+    def test_starts_at_zero(self):
+        self.assertEqual(Counter().count, 0)
+
+    def test_adds_one(self):
+        c = Counter()
+        c.add()
+        self.assertEqual(c.count, 1)
+
+    def test_adds_many(self):
+        c = Counter()
+        c.add(3)
+        c.add(2)
+        self.assertEqual(c.count, 5)
+
+
+unittest.main()
+```
+{: .run #counter_test rows="22" }
+
+A proof reads the tally, never the console: `self.page.counter_test.unittests`
+says `passed`, `failed`, `total` and `green`.
+
+## ♻️ Refactor in the editor — ✏️ Rename, ✂️ Extract method
+
+`refactor="true"` adds two buttons to the bar, the two refactorings every
+IDE offers first:
+
+- ✏️ **Rename** — select a name (or put the cursor in it), press ✏️, type
+  the new one: every use of it changes, in every editor of the page —
+  strings and comments left alone, as an IDE leaves them.
+- ✂️ **Extract method** — select whole lines inside a function, press ✂️,
+  name the new method: the lines move into it, and are replaced by its
+  call. What they read from before becomes its parameters; what is read
+  after them comes back with `return`.
+
+Both are ordinary edits: Ctrl+Z takes them back. Run the tests before and
+after — a refactoring changes the design, never the behavior.
+
+```python
+def receipt(items):
+    total = 0
+    for name, price in items:
+        total += price
+    print("Total:", total)
+    return total
+
+
+receipt([("tea", 3), ("cake", 4)])
+```
+{: .run #receipt refactor="true" rows="10" }
+
+Select the three lines from `total = 0` to `total += price`, press ✂️, and
+name it `sum_prices`: `total = sum_prices(items)` takes their place.
+
+## 🗺 The code's class diagram
+
+`diagram="true"` puts 🗺 on the bar: it opens a 🗺 Diagram tab beside the
+console, with the classes of the program, redrawn as you type: name, attributes, methods, inheritance. An attribute
+whose type hint names a class of the program draws an association —
+`Person | None` is 0..1, `list[Course]` is many. No hint, no arrow: the
+hints 🩺 mypy asks for are the ones that draw the lines.
+
+```python
+class Person:
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.spouse: Person | None = None
+
+    def marry(self, other: "Person") -> None:
+        self.spouse = other
+
+
+class Student(Person):
+    def __init__(self, name: str) -> None:
+        super().__init__(name)
+        self.courses: list[Course] = []
+
+
+class Course:
+    def __init__(self, title: str) -> None:
+        self.title = title
+```
+{: .run #school diagram="true" mypy="true" rows="18" }
+
+A proof reads what it drew: `self.page.school.classes` is
+`["Person", "Student", "Course"]`.
+
+## 💾 Kept in the bench — `save="x.py"`
+
+`save="module_01.py"` puts 💾 on the bar. The program is a file of the
+learner's bench (their fork of the class hub), beside the page's folder:
+it comes back from there on the next visit, on any device.
+
+- **🔑 The first time**, 💾 asks for the key right there, in the page — a
+  GitHub key, pasted once. The page finds the class and the learner's
+  bench from it; nothing to set up before.
+- **✋ Before anything is written**, 💾 reads the bench again. If someone
+  saved the file since it was opened — the partner, or the same learner
+  on another device — it says so first: different lines → 🔀 merge both,
+  or 📥 take theirs; the same line → 📥 take theirs or 💪 keep mine. Never
+  a silent overwrite.
+
+The [✍️ pad](/components/mdpad) does the same with its own `save="story_01.md"`.
+
+```python
+class Dragon:
+    """Guards the cave."""
+```
+{: .run #kept_demo save="kept_demo.py" diagram="true" }
+
+`self.page.kept_demo.kept_in` names the file.
+
 ## 🧪 From a proof — `self.page.<id>`
 
 A page's feature reaches a runner by its id, as every component: no
@@ -700,6 +839,12 @@ selector. What the block records is what a step reads.
 | `.output` | The output pane's text |
 | `.played` · `.last_note` | What `play()` queued since the page opened |
 | `.doctests.green` · `.passed` · `.total` | The last 🧪 Test's tally — the doctests verify the functions, the proof verifies the doctests are green |
+| `.unittests.green` · `.passed` · `.total` | The last ▶ Run's unittest report, as the 🧪 Tests tab shows it |
+| `.code` | The program in the editor, as the learner left it |
+| `.kept_in` | The bench file it is kept in (`save="x.py"`) |
+| `.classes` | The classes its 🗺 diagram draws (`diagram="true"`) |
+| `.type_check.clean` · `.checked` · `.errors` | The last 🩺 Dr. mypy on the code as it stands — an edit since makes it unchecked |
+| `.style_check.clean` · `.checked` · `.errors` | The last 🛁 PEP 8, the same way |
 | `.run()` · `.test()` | Press ▶ Run or 🧪 Test, as a person would |
 
 ## 🧰 Built-in helpers (always available)
