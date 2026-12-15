@@ -91,16 +91,37 @@ def step_pad_extract(context, rid, start, end, name):
     _root(context, rid).locator(".lc-pyrun-extract").click()
 
 
+def _rename(context, rid, old, new, ticks=()):
+    """✏️ asks in the page: the new name, two boxes, ✏️ Rename"""
+    _select(context, rid, old)
+    _root(context, rid).locator(".lc-pyrun-rename").click()
+    box = context.page.locator(".lc-bench-ask").filter(has=context.page.locator(".lc-rename-to"))
+    expect(box).to_be_visible(timeout=5_000)
+    box.locator(".lc-rename-to").fill(new)
+    for t in ticks:
+        box.locator(".lc-rename-" + t).check()
+    box.locator("[data-choice=rename]").click()
+    expect(box).to_have_count(0)
+
+
 @when('in the runner "{rid}" I rename "{old}" to "{new}"')
 def step_pad_rename(context, rid, old, new):
-    _select(context, rid, old)
-    context.page.once("dialog", lambda d: d.accept(new))
-    _root(context, rid).locator(".lc-pyrun-rename").click()
+    _rename(context, rid, old, new)
+
+
+@when('in the runner "{rid}" I rename "{old}" to "{new}", also in strings, comments and related names')
+def step_pad_rename_wide(context, rid, old, new):
+    _rename(context, rid, old, new, ("text", "related"))
+
+
+@then('the runner "{rid}" says "{text}"')
+def step_pad_runner_says(context, rid, text):
+    expect(_root(context, rid).locator(".lc-pyrun-status")).to_contain_text(text, timeout=5_000)
 
 
 @then('the code of "{rid}" has "{text}"')
 def step_pad_code_has(context, rid, text):
-    expect(_root(context, rid).locator(".lc-pyrun-code")).to_have_value(re.compile(re.escape(text.replace("\\n", "\n"))))
+    expect(_root(context, rid).locator(".lc-pyrun-code")).to_have_value(re.compile(re.escape(text.replace("\\n", "\n").replace('\\"', '"'))))
 
 
 @then('the code of "{rid}" has no "{text}"')

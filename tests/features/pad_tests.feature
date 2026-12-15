@@ -85,3 +85,20 @@ Feature: The pad shows unit tests as tests, refactors, and a chat plays line by 
     Then the diagram of "school" draws "Person,Student,Lesson,Course"
     When I open the console tab of "school"
     Then the runner "school" hides its diagram
+
+  Scenario: ✏️ Rename asks in the page — a plain rename leaves strings and comments, the wide one takes them and the related names
+    Michel, 2026-12-15: "an option to apply the rename also in strings,
+    comments and other names".
+    When I navigate to "/components/run"
+    And I wait for the page to be interactive
+    When in the runner "zoo" I rename "Dragon" to "Wyvern"
+    Then the code of "zoo" has "class Wyvern:\n    \"\"\"A Dragon guards gold.\"\"\"  # Dragon"
+    And the code of "zoo" has "class TestDragon:"
+    And the runner "zoo" says "2 names"
+    When in the runner "zoo" I rename "Wyvern" to "Basilisk", also in strings, comments and related names
+    Then the code of "zoo" has "class Basilisk:"
+    And the code of "zoo" has "class TestDragon:"
+    When in the runner "zoo" I rename "Dragon" to "Basilisk", also in strings, comments and related names
+    Then the code of "zoo" has "\"\"\"A Basilisk guards gold.\"\"\"  # Basilisk"
+    And the code of "zoo" has "class TestBasilisk:\n    def test_basilisk(self) -> None:\n        basilisk = Basilisk()"
+    And the runner "zoo" says "2 in strings and comments · 3 related"

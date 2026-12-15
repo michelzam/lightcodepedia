@@ -745,8 +745,12 @@ says `passed`, `failed`, `total` and `green`.
 IDE offers first:
 
 - ✏️ **Rename** — select a name (or put the cursor in it), press ✏️, type
-  the new one: every use of it changes, in every editor of the page —
-  strings and comments left alone, as an IDE leaves them.
+  the new one in the box that opens: every use of it changes, in every
+  editor of the page. Two boxes to tick, both off by default:
+  **also in strings and comments** (and the page's story pads), and
+  **also in related names** — the same words in their other spellings
+  (`Dragon` → `Wyvern` makes `TestDragon` `TestWyvern`, `dragon` `wyvern`,
+  `test_dragon` `test_wyvern`).
 - ✂️ **Extract method** — select whole lines inside a function, press ✂️,
   name the new method: the lines move into it, and are replaced by its
   call. What they read from before becomes its parameters; what is read
@@ -770,6 +774,21 @@ receipt([("tea", 3), ("cake", 4)])
 
 Select the three lines from `total = 0` to `total += price`, press ✂️, and
 name it `sum_prices`: `total = sum_prices(items)` takes their place.
+
+```python
+class Dragon:
+    """A Dragon guards gold."""  # Dragon
+
+
+class TestDragon:
+    def test_dragon(self) -> None:
+        dragon = Dragon()
+```
+{: .run #zoo refactor="true" rows="8" }
+
+Put the cursor in `Dragon`, press ✏️, type `Wyvern`: the class and its call
+change, the docstring and the test's names do not. Do it again with both
+boxes ticked: all of them follow.
 
 ## 🗺 The code's class diagram
 
@@ -822,8 +841,8 @@ it comes back from there on the next visit, on any device.
 The [✍️ pad](/components/mdpad) does the same with its own `save="story_01.md"`.
 
 ```python
-class Dragon:
-    """Guards the cave."""
+class Cave:
+    """Where the treasure sleeps."""
 ```
 {: .run #kept_demo save="kept_demo.py" diagram="true" }
 

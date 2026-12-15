@@ -21,14 +21,16 @@ Feature: Dauphine Agility, module 02 — the pair's three files, saved just in t
     When I answer every quiz right
     And I run the feature "brief_proof"
     Then the feature "brief_proof" is red and names "rename YOUR_CLASS"
-    When in the runner "module_01" I rename "YOUR_CLASS" to "Dragon"
-    Then the code of "test_module_01" has "from module_01 import Dragon"
+    When in the runner "module_01" I rename "YOUR_CLASS" to "Dragon", also in strings, comments and related names
+    Then the runner "module_01" says "3 names · 1 in strings and comments · 1 related — 3 editors"
+    And the code of "test_module_01" has "from module_01 import Dragon"
+    And the code of "test_module_01" has "class TestDragon(unittest.TestCase):"
+    And the pad "story" took the text "# Dragon — a tutorial"
     When I run the runner "test_module_01"
     Then the runner "test_module_01" shows its tests tab saying "1 of 1 passed"
     When I run the feature "brief_proof"
-    Then the feature "brief_proof" is red and names "your class's name in the story"
-    When in the pad "story" I replace "YOUR_CLASS" with "Dragon"
-    And in the pad "story" I replace "*By … and …*" with "*By Ana and Léo*"
+    Then the feature "brief_proof" is red and names "fill in every …"
+    When in the pad "story" I replace "*By … and …*" with "*By Ana and Léo*"
     And in the pad "story" I replace "## 🌅 Once upon a time\n\n…" with "## 🌅 Once upon a time\n\nA dragon guards its gold."
     And I run the feature "brief_proof"
     Then the feature "brief_proof" is green

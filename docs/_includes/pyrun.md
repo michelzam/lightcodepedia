@@ -336,6 +336,50 @@ window.lcRefactor = (function () {
     while ((m = re.exec(b))) { out += src.slice(last, m.index) + to; last = m.index + from.length; count++; }
     return { src: out + src.slice(last), count: count };
   }
+  /* ✏️ wider (Michel, 2026-12-15: "an option to apply the rename also in
+     strings, comments and other names"). opts.text: also inside strings and
+     comments (allText: the whole source is prose — a story pad); opts.related:
+     the same words in their other spellings, inside other names —
+     YOUR_CLASS → Dragon also makes TestYourClass TestDragon, your_class
+     dragon, YOUR_CLASS_COUNT DRAGON_COUNT. → {src, count, text, related} */
+  function words(n) { return n.replace(/([a-z0-9])([A-Z])/g, "$1_$2").split("_").filter(Boolean).map(function (w) { return w.toLowerCase(); }); }
+  function cap(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
+  function spellings(ws) {
+    return { snake: ws.join("_"), upper: ws.join("_").toUpperCase(), camel: ws.map(cap).join(""),
+             lower: ws[0] + ws.slice(1).map(cap).join("") };
+  }
+  function esc(t) { return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function renameWide(src, from, to, opts, allText) {
+    opts = opts || {};
+    if (!/^[A-Za-z_]\w*$/.test(from) || !/^[A-Za-z_]\w*$/.test(to)) return { src: src, count: 0, text: 0, related: 0 };
+    var b = allText ? src.replace(/[^\n]/g, " ") : bare(src), hits = [];
+    function scan(re, repl, kind) {
+      var m; re.lastIndex = 0;
+      while ((m = re.exec(src))) hits.push({ at: m.index, len: m[0].length, to: repl, kind: kind });
+    }
+    scan(new RegExp("(?<![\\w])" + esc(from) + "(?![\\w])", "g"), to, "name");
+    if (opts.related) {
+      var f = spellings(words(from)), t = spellings(words(to));
+      var seen = {};
+      [["snake", "(?<![A-Za-z0-9])", "(?![a-z0-9])"], ["upper", "(?<![A-Za-z0-9])", "(?![A-Z0-9])"],
+       ["camel", "(?<![A-Z])", "(?![a-z0-9])"], ["lower", "(?<![A-Za-z0-9])", "(?![a-z0-9])"]].forEach(function (k) {
+        var w = f[k[0]]; if (!w || seen[w]) return; seen[w] = 1;
+        scan(new RegExp(k[1] + esc(w) + k[2], "g"), t[k[0]], "related");
+      });
+    }
+    hits.sort(function (x, y) { return x.at - y.at || y.len - x.len || (x.kind === "name" ? -1 : 1); });
+    var out = "", last = 0, n = { name: 0, text: 0, related: 0 };
+    hits.forEach(function (h) {
+      if (h.at < last) return;
+      var inText = b.substr(h.at, h.len) !== src.substr(h.at, h.len);
+      if (inText && !opts.text) return;
+      var whole = !/\w/.test(src[h.at - 1] || "") && !/\w/.test(src[h.at + h.len] || "");
+      var kind = inText ? "text" : (h.kind === "name" && whole ? "name" : "related");
+      if (kind === "related" && !opts.related) return;
+      out += src.slice(last, h.at) + h.to; last = h.at + h.len; n[kind]++;
+    });
+    return { src: out + src.slice(last), count: n.name, text: n.text, related: n.related };
+  }
   function indentOf(l) { return /^\s*/.exec(l)[0].length; }
   function names(text) {
     var seen = [], re = /(^|[^.\w])([A-Za-z_]\w*)/g, m, b = bare(text);
@@ -392,7 +436,7 @@ window.lcRefactor = (function () {
     var out = lines.slice(0, a).concat([call], after, ["", header], body, lines.slice(end));
     return { ok: true, src: out.join("\n"), call: call.trim(), header: header.trim() };
   }
-  return { rename: rename, extract: extract, wordAt: wordAt, bare: bare };
+  return { rename: rename, renameWide: renameWide, extract: extract, wordAt: wordAt, bare: bare };
 })();
 </script>
 <script>
@@ -1769,18 +1813,53 @@ window.lcRefactor = (function () {
     if (renameBtn) renameBtn.addEventListener("click", function () {
       var from = window.lcRefactor.wordAt(codeEl.value, codeEl.selectionStart, codeEl.selectionEnd);
       if (!/^[A-Za-z_]\w*$/.test(from)) { status.textContent = "✏️ select a name first"; return; }
-      var to = window.prompt("✏️ Rename " + from + " to:", from);
-      if (!to || to === from) return;
-      if (!/^[A-Za-z_]\w*$/.test(to)) { status.textContent = "✏️ " + to + " is not a Python name"; return; }
-      var total = 0, files = 0;
-      [].forEach.call(document.querySelectorAll(".lc-pyrun-code"), function (ta) {
-        if (ta.readOnly) return;
-        var r = window.lcRefactor.rename(ta.value, from, to);
-        if (r.count) { total += r.count; files++; typeAll(ta, r.src); }
+      /* the rename's question asks in the page (the 💾 questions' box), not a
+         browser prompt: the new name and two widenings, both off by default */
+      function apply(to, opts) {
+        if (!to || to === from) return;
+        if (!/^[A-Za-z_]\w*$/.test(to)) { status.textContent = "✏️ " + to + " is not a Python name"; return; }
+        var n = { name: 0, text: 0, related: 0 }, files = 0;
+        function add(r) { n.name += r.count; n.text += r.text; n.related += r.related; return r.count + r.text + r.related; }
+        [].forEach.call(document.querySelectorAll(".lc-pyrun-code"), function (ta) {
+          if (ta.readOnly) return;
+          var r = window.lcRefactor.renameWide(ta.value, from, to, opts);
+          if (add(r)) { files++; typeAll(ta, r.src); }
+        });
+        /* the story pads of the page (Michel: "yes for the story pad too"):
+           prose throughout, so only when strings and comments are asked */
+        if (opts.text) [].forEach.call(document.querySelectorAll(".lc-mdpad"), function (w) {
+          var ta = w.querySelector("textarea");
+          if (!ta || ta.readOnly || !w._lcApply) return;
+          var r = window.lcRefactor.renameWide(ta.value, from, to, opts, true);
+          if (add(r)) { files++; w._lcApply(r.src); }
+        });
+        try { codeEl.focus({ preventScroll: true }); } catch (e) { }
+        root.setAttribute("data-lc-refactored", "rename");
+        var bits = [n.name + " name" + (n.name === 1 ? "" : "s")];
+        if (n.text) bits.push(n.text + " in strings and comments");
+        if (n.related) bits.push(n.related + " related");
+        status.textContent = "✏️ " + from + " → " + to + ": " + bits.join(" · ") + (files > 1 ? " — " + files + " editors" : "");
+      }
+      if (!window.lcAskBox) { apply(window.prompt("✏️ Rename " + from + " to:", from), {}); return; }
+      var ask = window.lcAskBox(root, '✏️ <b>Rename ' + from + '</b> to ' +
+        '<input class="lc-rename-to" value="' + from + '" style="font-family:monospace;padding:0.15em 0.4em;width:14em">' +
+        '<div style="margin-top:0.4em"><label><input type="checkbox" class="lc-rename-text"> also in strings and comments (and the story)</label></div>' +
+        '<div><label><input type="checkbox" class="lc-rename-related"> also in related names (Test' + from + ', ' + from.toLowerCase() + '_…)</label></div>',
+        [["rename", "✏️ Rename"], ["cancel", "✖ Cancel"]]);
+      var hit = document.querySelector(".lc-bench-ask .lc-rename-to"), box = hit && hit.closest(".lc-bench-ask");   /* beside the runner, or beside its bench frame */
+      var input = box && box.querySelector(".lc-rename-to");
+      if (input) {
+        try { input.focus(); input.select(); } catch (e) { }
+        input.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") { ev.preventDefault(); box.querySelector("[data-choice=rename]").click(); }
+          if (ev.key === "Escape") { ev.preventDefault(); box.querySelector("[data-choice=cancel]").click(); }
+        });
+      }
+      ask.then(function (c) {
+        if (c !== "rename" || !box) return;
+        apply(input.value.trim(), { text: box.querySelector(".lc-rename-text").checked,
+                                    related: box.querySelector(".lc-rename-related").checked });
       });
-      try { codeEl.focus({ preventScroll: true }); } catch (e) { }
-      root.setAttribute("data-lc-refactored", "rename");
-      status.textContent = "✏️ " + from + " → " + to + ": " + total + " place" + (total === 1 ? "" : "s") + (files > 1 ? " in " + files + " editors" : "");
     });
     if (extractBtn) extractBtn.addEventListener("click", function () {
       var s0 = codeEl.selectionStart, e0 = codeEl.selectionEnd;
@@ -1971,7 +2050,7 @@ window.lcRefactor = (function () {
       (opts.mypy && opts.mypy !== "false" ? '<button class="lc-pyrun-mypy lc-pyrun-icon" title="Dr. mypy (lite) — check the type hints" aria-label="Dr. mypy">🩺</button>' : '') +
       (opts.pep8 && opts.pep8 !== "false" ? '<button class="lc-pyrun-pep8 lc-pyrun-icon" title="PEP 8 (lite) — check the style, pycodestyle\'s way" aria-label="PEP 8">🛁</button>' : '') +
       (opts.diagram && opts.diagram !== "false" ? '<button class="lc-pyrun-uml-btn lc-pyrun-icon" title="Class diagram — drawn from the code, beside the console" aria-label="Class diagram">🗺</button>' : '') +
-      (opts.refactor && opts.refactor !== "false" ? '<button class="lc-pyrun-rename lc-pyrun-icon" title="Rename — the selected name, everywhere on the page, strings and comments left alone" aria-label="Rename">✏️</button><button class="lc-pyrun-extract lc-pyrun-icon" title="Extract method — the selected lines become a method, and are replaced by its call" aria-label="Extract method">✂️</button>' : '') +
+      (opts.refactor && opts.refactor !== "false" ? '<button class="lc-pyrun-rename lc-pyrun-icon" title="Rename — the selected name, everywhere on the page; strings, comments and related names if you tick them" aria-label="Rename">✏️</button><button class="lc-pyrun-extract lc-pyrun-icon" title="Extract method — the selected lines become a method, and are replaced by its call" aria-label="Extract method">✂️</button>' : '') +
       (opts.save ? '<button class="lc-pyrun-save" title="Keep this file in your own space">💾 Save</button>' : '') +
       '<button class="lc-pyrun-clear" title="Clear the output">Clear</button>' +
       '<button class="lc-pyrun-subs-btn lc-pyrun-switch" role="switch" aria-checked="false" title="Subtitles — what each part of the program is" aria-label="Subtitles"><span class="lc-pyrun-track"><span class="lc-pyrun-knob"></span></span>💬</button>' +
