@@ -257,6 +257,13 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
     catch (e) { ref = (location.hash || "").replace(/^#/, ""); }
     var m = /^src=(.+)$/.exec(ref);
     if (m) return m[1];
+    /* THE SHORT FORM (Michel, 2026-12-17): run.html#demo is /demo.md, and
+       run.html#a/b is /a/b.md — a site file by its name. Only a plain name,
+       and never one the page already holds as an anchor (#quiz stays a
+       jump inside the rendered page, and a host page's #anchor stays its own). */
+    var named0 = document.querySelector('meta[name="lc-src"]');
+    if (!named0 && /^[\w-]+(\/[\w.-]+)*$/.test(ref) && !document.getElementById(ref))
+      return "/" + (/\.md$/.test(ref) ? ref : ref + ".md");
     /* A PAGE A HOST SERVES (Michel, 2026-10-22: "why the url is so long and
        redundant?"): the host names its file here instead of in the address,
        so /site stays /site — no #src= repeating the host's own origin */
@@ -1161,6 +1168,15 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
              page — Demo read "My first feature", then "Welcome to my app"
              (Michel's Canvas screenshots, 2026-11-20). Page-level only. */
           if (bar && window.lcSetCrumb) crumbFrom(src, root);
+          /* THE TAB NAMES THE PAGE ON SCREEN, not "🔬 Runner" (Michel,
+             2026-12-17, his tab bar): the rendered file's own # title, else
+             its file name. Page-level only — an embedded demo never renames
+             its host's tab. */
+          if (bar) {
+            var h1 = root.querySelector("h1");
+            var tabName = h1 ? h1.textContent.trim() : String(src).split("/").pop().replace(/\.md$/, "");
+            if (tabName) document.title = tabName;
+          }
           if (window.lcScanElement) window.lcScanElement(root);
           if (window.lcRebase)      window.lcRebase(root);
           if (window.lcCellsRescan) window.lcCellsRescan();   // {= } cells in the rendered page

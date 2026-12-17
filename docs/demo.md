@@ -16,10 +16,10 @@ one of ours, switched on by a single `{: … }` line.
 
 ```
 ### 🤔 Where does this page live?
-In `docs/run_samples/demo.md` — a plain file, no layout, no front matter.
+In `docs/demo.md` — a plain file, no layout, no front matter.
 
 ### 🔗 How is it opened?
-`/run.html#src=/run_samples/demo.md` — the runtime fetches it and renders it.
+`/run.html#demo` — short for `#src=/demo.md`: the runtime fetches it and renders it.
 ```
 {: .accordion }
 

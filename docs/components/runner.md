@@ -7,6 +7,8 @@ whether Jekyll built it or the runner rendered it. This is the engine behind
 instant benches: a private repo's markdown, fetched and run on the spot.
 
 - **The `/run` page** takes its source from the URL hash: `/run#src=<url>`.
+  Short form for a file of this site: `/run#demo` is `/run#src=/demo.md`,
+  `/run#run_samples/teams` is `/run_samples/teams.md`.
 - **Embedded** anywhere with a `src` attribute — the live demo below is one.
 
 **Modes** work on a rendered page like on a built one: after each `/run`

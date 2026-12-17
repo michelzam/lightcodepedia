@@ -921,3 +921,18 @@ def step_demo_components(context):
     expect(root.locator(".lc-quiz")).to_have_count(1, timeout=20_000)
     expect(root.locator("details")).to_have_count(2)
     expect(root.locator(".lc-pyrun-code, .lc-pyrun").first).to_be_visible()
+
+
+@when('I open the runner page short "{name}"')
+def step_open_runner_short(context, name):
+    context.page.goto(context.base_url + "/run#" + name, wait_until="domcontentloaded")
+
+
+@then('the runner shows "{text}"')
+def step_runner_shows(context, text):
+    expect(context.page.locator(".lc-runner")).to_contain_text(text, timeout=20_000)
+
+
+@then('the browser tab reads "{title}"')
+def step_tab_reads(context, title):
+    expect(context.page).to_have_title(title, timeout=20_000)

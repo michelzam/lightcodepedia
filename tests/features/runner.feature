@@ -605,5 +605,21 @@ Feature: The instant runner (RT) — Phase A parity
     The runtime loads markdown from the site itself — no gh:, no key — and
     the kramdown decorations come alive like on any page.
 
-    When I open the runner page on "/run_samples/demo.md"
+    When I open the runner page on "/demo.md"
     Then the rendered page has a quiz, an accordion and a Python runner
+
+  Scenario: The short form names a site file without src=
+    Michel, 2026-12-17: "is there a way to have a shorter path?" —
+    run#demo is run#src=/demo.md; a name the page holds as an anchor
+    stays an anchor.
+
+    When I open the runner page short "demo"
+    Then the rendered page has a quiz, an accordion and a Python runner
+    When I open the runner page short "run_samples/teams"
+    Then the runner shows "Bucks"
+
+  Scenario: The browser tab names the page on screen, not the runner
+    Michel, 2026-12-17: the tab read "🔬 Runner" whatever ran in it.
+
+    When I open the runner page short "demo"
+    Then the browser tab reads "🧩 A page made of components"
