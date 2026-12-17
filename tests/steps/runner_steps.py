@@ -891,3 +891,33 @@ def step_open_diagram_no_framework(context):
 def step_quiet_window(context, wid, text):
     expect(context.page.locator('[data-lc-id="%s"]' % wid)).to_be_hidden(timeout=10_000)
     expect(context.page.locator("p", has_text="ran unseen").first).to_contain_text(text, timeout=20_000)
+
+
+@given('a public repo "{full}" without the file asked for')
+def step_public_repo_missing(context, full):
+    def api(route):
+        if route.request.url.rstrip("/").endswith("/repos/" + full):
+            route.fulfill(status=200, content_type="application/json",
+                          body='{"full_name": "%s", "private": false}' % full)
+        else:
+            route.fulfill(status=404, content_type="application/json",
+                          body='{"message": "Not Found"}')
+    context.page.route("https://api.github.com/**", api)
+    context.page.route("https://raw.githubusercontent.com/**",
+                       lambda r: r.fulfill(status=404, body="404: Not Found"))
+
+
+@then("the runner says the file is not found, no key needed")
+def step_not_found_said(context):
+    status = context.page.locator(".lc-runner .lc-run-status")
+    expect(status).to_contain_text("Not found", timeout=20_000)
+    expect(status).to_contain_text("no key needed")
+    expect(status).not_to_contain_text("private")
+
+
+@then("the rendered page has a quiz, an accordion and a Python runner")
+def step_demo_components(context):
+    root = context.page.locator(".lc-runner")
+    expect(root.locator(".lc-quiz")).to_have_count(1, timeout=20_000)
+    expect(root.locator("details")).to_have_count(2)
+    expect(root.locator(".lc-pyrun-code, .lc-pyrun").first).to_be_visible()

@@ -591,3 +591,19 @@ Feature: The instant runner (RT) — Phase A parity
     When I navigate to "/components/runner"
     And I wait for the page to be interactive
     Then the quiet window "teams_data" is not drawn, and the sentence reads "2 teams, the first in Milwaukee"
+
+  Scenario: A missing file in a public repo says not found, not private
+    GitHub answers 404 both for a file that isn't there and for a private
+    repo. A mistyped public path said "This course is private — make a key"
+    (Michel, 2026-12-17): the runtime asks the repo itself first.
+
+    Given a public repo "acme/open" without the file asked for
+    When I open the runner page on "https://raw.githubusercontent.com/acme/open/main/nope.md"
+    Then the runner says the file is not found, no key needed
+
+  Scenario: A plain path renders a page made of our components
+    The runtime loads markdown from the site itself — no gh:, no key — and
+    the kramdown decorations come alive like on any page.
+
+    When I open the runner page on "/run_samples/demo.md"
+    Then the rendered page has a quiz, an accordion and a Python runner

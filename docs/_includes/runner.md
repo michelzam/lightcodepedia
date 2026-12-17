@@ -1222,6 +1222,26 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
           var mkKey = "<a href=\"https://github.com/settings/tokens/new?scopes=repo&description=" +
             encodeURIComponent("Lightcode course key") + "\" target=\"_blank\" rel=\"noopener\" " +
             "style=\"display:inline-block;margin:0.4em 0;padding:0.4em 0.9em;border:1px solid #d0e3f5;border-radius:8px;background:#fff;color:#0066cc;font-weight:600;text-decoration:none\">🪜 Create a course key</a>";
+          /* A PUBLIC REPO NEEDS NO KEY: GitHub answers 404 both for a file
+             that isn't there and for a private repo, so ask the repo itself
+             (no key) before sending anyone to make one (Michel, 2026-12-17:
+             a mistyped public path said "This course is private"). */
+          var pubOwner = gm ? gm[1] : (rw ? rw[1] : ""), pubRepo = gm ? gm[2] : (rw ? rw[2] : "");
+          var pubPath = gm ? gm[3] : (rw ? rw[3] : src);
+          if (pubOwner) {
+            status.textContent = "🔎 Looking…";
+            fetch("https://api.github.com/repos/" + pubOwner + "/" + pubRepo, { cache: "no-store" })
+              .then(function (r) {
+                if (r.ok) {
+                  status.innerHTML = "📄 <b>Not found</b> — <code>" + esc(pubPath) + "</code> is not in <b>" +
+                    esc(pubOwner + "/" + pubRepo) + "</b>, a public repo: no key needed. Check the path (spelling, folder, .md).";
+                } else { askKey(); }
+              })
+              .catch(askKey);
+            return;
+          }
+          askKey();
+          function askKey() {
           status.innerHTML =
             "🔒 <b>This course is private</b> — it opens with your own GitHub key, and this browser has none yet.<br>" +
             "<ol style=\"margin:0.5em 0 0.2em 1.2em;padding:0;line-height:1.6\">" +
@@ -1229,6 +1249,7 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
             "<li>" + pasteWhere("Paste it into") + ".</li>" +
             "<li>Reload this page.</li></ol>" +
             "<div style=\"font-size:0.9em;color:#6b7280;margin-top:0.4em\">Already have a key on another device? Same steps — the key lives in the browser, not in your account. If it still says this, ask your teacher whether you have access to this course.</div>";
+          }
         }
         /* 401 IS A KEY THAT NO LONGER WORKS, and it deserves the same
            diagnosis as a 404 — the probe below names the real cause. Michel,
