@@ -936,3 +936,22 @@ def step_runner_shows(context, text):
 @then('the browser tab reads "{title}"')
 def step_tab_reads(context, title):
     expect(context.page).to_have_title(title, timeout=20_000)
+
+
+@when('I open the runner page on a data: link to "{title}" with a quiz')
+def step_open_data(context, title):
+    import base64, urllib.parse
+    md = title + "\n\n**Q:** 1/2 is?\n\n- [ ] 1/4\n- [x] 2/4\n\n{: .quiz }\n"
+    b64 = base64.b64encode(md.encode()).decode()
+    src = "data:text/markdown;charset=utf-8;base64," + urllib.parse.quote(b64, safe="")
+    context.page.goto(context.base_url + "/run#src=" + src, wait_until="domcontentloaded")
+
+
+@then("the rendered page has a quiz")
+def step_has_quiz(context):
+    expect(context.page.locator(".lc-runner .lc-quiz")).to_have_count(1, timeout=20_000)
+
+
+@then("the runner bar is hidden")
+def step_bar_hidden(context):
+    expect(context.page.locator(".lc-run-bar")).to_be_hidden(timeout=10_000)

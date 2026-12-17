@@ -623,3 +623,12 @@ Feature: The instant runner (RT) — Phase A parity
 
     When I open the runner page short "demo"
     Then the browser tab reads "🧩 A page made of components"
+
+  Scenario: A data: page shows its title, not its base64
+    Michel, 2026-12-17: a quiz sent as a data: link rendered well under a
+    chip of base64 wider than the screen.
+
+    When I open the runner page on a data: link to "# Fractions quiz" with a quiz
+    Then the rendered page has a quiz
+    And the runner bar is hidden
+    And the browser tab reads "Fractions quiz"

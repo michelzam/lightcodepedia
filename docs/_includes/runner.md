@@ -342,6 +342,10 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
        second line naming a file in a vault they cannot open says nothing. */
     if (window.lcFrame && window.lcFrame.crumb) { bar.style.display = "none"; return; }
     bar._lcState = st;
+    /* A data: PAGE HAS NO FILE TO NAME: its "path" is the whole page, base64
+       — a chip of gibberish wider than the screen (Michel, 2026-12-17). The
+       page's own # title says what it is. */
+    if (/^data:/.test(st.src || "")) { bar.style.display = "none"; return; }
     var tb = document.getElementById("lc-topbar");
     if (tb && st.repo && tb.dataset.benchMode === st.repo) {
       bar.style.display = "none";           // topbar carries it in bench mode
@@ -353,7 +357,7 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
        needs and became noise over every lesson (Michel 2026-08-03). */
     var vault = st.repo && /-vault$/.test(st.repo);
     bar.className = "lc-run-bar" + (vault ? " lc-run-vault" : "");
-    bar.innerHTML = '<span class="lc-run-chip">🔬 ' + (st.repo ? st.repo + "/" : "") + (st.path || st.src) + '</span>' +
+    bar.innerHTML = '<span class="lc-run-chip">🔬 ' + esc((st.repo ? st.repo + "/" : "") + (st.path || st.src)) + '</span>' +
                     (st.loading ? " ⏳ rendering…" : "");
     bar.style.display = "";
   }
@@ -1174,7 +1178,7 @@ html.lc-app-mode .lc-tabs.lc-app-tabs { border: 0; overflow: visible; }
              its host's tab. */
           if (bar) {
             var h1 = root.querySelector("h1");
-            var tabName = h1 ? h1.textContent.trim() : String(src).split("/").pop().replace(/\.md$/, "");
+            var tabName = h1 ? h1.textContent.trim() : (/^data:/.test(src) ? "" : String(src).split("/").pop().replace(/\.md$/, ""));
             if (tabName) document.title = tabName;
           }
           if (window.lcScanElement) window.lcScanElement(root);
