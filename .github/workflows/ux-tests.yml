@@ -137,9 +137,10 @@ jobs:
 
       # lc-host is a node package: its scenarios run it, so its own modules
       # (MicroPython, alasql) must be there — 11 reds a run were "Cannot find
-      # module" (2026-12-19). Skipped on the fast check, which never runs it.
+      # module" (2026-12-19). Skipped on the fast check, which never runs it,
+      # and in pedia, which never receives lc-host (lab only, confidential).
       - name: Install lc-host's modules
-        if: env.FAST != 'true'
+        if: env.FAST != 'true' && hashFiles('packages/lc-host/package.json') != ''
         timeout-minutes: 5
         run: npm install --prefix packages/lc-host --no-audit --no-fund --no-save
 

@@ -130,6 +130,41 @@ def gmail_door_that_travels():
     return [] if "_data/gmail_door.yml" in listed else ["docs/_data/gmail_door.yml (not listed in docs.txt)"]
 
 
+PKG_EXCLUDES = os.path.join(ROOT, ".github", "rsync-excludes", "packages.txt")
+WORKFLOWS = os.path.join(ROOT, ".github", "workflows")
+
+
+def unguarded_lab_packages():
+    """A shared workflow that touches a lab-only package (packages.txt) must
+    skip itself where the package is absent — pedia never receives it. The
+    lc-host install step had no such guard and every pedia run died before
+    the browser started (2026-12-19). A step is guarded when its `if:` asks
+    hashFiles('packages/<name>/…') — the file's presence, not the repo's name."""
+    if not os.path.isfile(PKG_EXCLUDES):
+        return []
+    with open(PKG_EXCLUDES, encoding="utf-8") as fh:
+        pkgs = [ln.strip().rstrip("/") for ln in fh
+                if ln.strip().endswith("/") and not ln.startswith("#")]
+    wf_list = os.path.join(ROOT, ".github", "rsync-excludes", "workflows.txt")
+    home = set()
+    if os.path.isfile(wf_list):
+        with open(wf_list, encoding="utf-8") as fh:
+            home = {ln.strip() for ln in fh if ln.strip() and not ln.startswith("#")}
+    out = []
+    for wf in sorted(os.listdir(WORKFLOWS)):
+        if not wf.endswith((".yml", ".yaml")) or wf in home:   # lab-only workflows stay home
+            continue
+        with open(os.path.join(WORKFLOWS, wf), encoding="utf-8") as fh:
+            steps = re.split(r"\n\s*- (?=name:|uses:|run:|if:)", fh.read())
+        for step in steps:
+            for pkg in pkgs:
+                if re.search(r"packages/%s\b" % re.escape(pkg), step) and \
+                        not re.search(r"hashFiles\(\s*'packages/%s/" % re.escape(pkg), step):
+                    head = step.strip().splitlines()[0][:70]
+                    out.append("%s: step \"%s\" uses packages/%s" % (wf, head, pkg))
+    return out
+
+
 def store_address_that_travels():
     """The visits door TRAVELS since 2026-12-06 (Michel: "publish the door" —
     the learners study on pedia; the pair is write-only and capped, and it was
@@ -238,7 +273,11 @@ def main():
     if stale:
         print("docs/assets/component-model.json is older than the registry in steps_runtime.md — "
               "run python3 tools/component_model.py and commit it (the pad's completion and the x-ray read it).")
-    if problems or travellers or strays or lonely or stale or leaks:
+    unguarded = unguarded_lab_packages()
+    for line in unguarded:
+        print("%s — a lab-only package pedia never receives; guard the step with "
+              "if: hashFiles('packages/<name>/package.json') != ''" % line)
+    if problems or travellers or strays or lonely or stale or leaks or unguarded:
         return 1
     print("publish parity: every published feature's steps ship with it, "
           "no lab-only page is tested abroad, and no verdict travels")
