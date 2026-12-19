@@ -2575,7 +2575,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (!f || f.ro || editSaid === "false" || window.lcNotMine(model, row)
             || (f.col === "_owner" && row.id != null && row.id !== "")) return "<td>" + esc(v) + "</td>";
         if (f.enum)
-          return "<td><select class='lc-dg-pick' data-col='" + c + "' data-row='" + idx + "'"
+          /* a pick list names its column: a screen reader says what it picks (a11y scan, 2026-12-19) */
+          return "<td><select class='lc-dg-pick' aria-label='" + esc(c) + "' data-col='" + c + "' data-row='" + idx + "'"
             + (f.dress && window.lcEnumLook(f, v).style ? " style='" + window.lcEnumLook(f, v).style + "'" : "") + ">"
             + [""].concat(f.enum).map(function (o) { return "<option value='" + esc(o) + "'" + (String(o) === String(v) ? " selected" : "") + ">" + esc(f.dress ? window.lcEnumLook(f, o).label : o) + "</option>"; }).join("")
             + "</select></td>";

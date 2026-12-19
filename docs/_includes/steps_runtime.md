@@ -4785,7 +4785,7 @@ for _n in _LC_PAGE_KEEP:           # the page's classes, back over the built-ins
         var dis = (f.ro || allRo) ? " disabled" : "";
         if (f.ref) {
           /* typed reference → picklist of live, type-compatible instances */
-          h += "<select data-f='" + esc(f.n) + "' data-t='str'" + dis + "><option value=''>None</option>";
+          h += "<select data-f='" + esc(f.n) + "' data-t='str' aria-label='" + esc(label(f.n)) + "'" + dis + "><option value=''>None</option>";
           (f.options || []).forEach(function (o) {
             h += "<option" + (o === f.v ? " selected" : "") + ">" + esc(o) + "</option>";
           });
@@ -4800,7 +4800,7 @@ for _n in _LC_PAGE_KEEP:           # the page's classes, back over the built-ins
           h += "<span class='lc-ins-ro" + (big ? " lc-ins-more" : "") + "'" + (w ? " title='" + esc(w.utc) + "'" : "") + ">"
             + esc(w ? w.text : (big ? excerpt(f.v) : f.v)) + "</span>";
         } else if (f.enum) {
-          h += "<select data-f='" + esc(f.n) + "' data-t='str'>";
+          h += "<select data-f='" + esc(f.n) + "' data-t='str' aria-label='" + esc(label(f.n)) + "'>";
           f.enum.forEach(function (o) {
             h += "<option" + (o === f.v ? " selected" : "") + ">" + esc(o) + "</option>";
           });

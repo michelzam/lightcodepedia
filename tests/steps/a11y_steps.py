@@ -384,3 +384,13 @@ def step_status_says(context, text, repo):
 def step_status_no_bench(context):
     got = context.page.inner_text(".lc-run-status")
     assert "bench" not in got.lower(), got
+
+
+@then("every pick list on the page carries a name, and there are some")
+def step_selects_named(context):
+    context.page.wait_for_selector("select.lc-dg-pick", timeout=20_000)
+    got = context.page.evaluate("""() => { const all = [...document.querySelectorAll('select')];
+      return [all.length, all.filter(s => !s.labels.length && !s.getAttribute('aria-label')
+        && !s.getAttribute('aria-labelledby') && !s.getAttribute('title')).map(s => s.outerHTML.slice(0, 120))]; }""")
+    assert got[0] > 0, "no pick list on the page — the proof proves nothing"
+    assert not got[1], "pick lists with no name: %r" % got[1]

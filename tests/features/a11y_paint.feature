@@ -114,3 +114,12 @@ Feature: What we paint ourselves reads, and names itself
     Then the page is in High contrast
     And the text in ".lc-help" reads at AA contrast
     And no visible text on the page is smaller than 11 pixels
+
+  Scenario: Every pick list says what it picks
+    A grid's enum cells and a desk card's fields are drop-downs; neither
+    carried a name, and a screen reader said "pop-up button" and nothing
+    more — the scan's select-name finding on a Build-AI lesson (2026-12-19).
+
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then every pick list on the page carries a name, and there are some

@@ -662,6 +662,7 @@ Auto-included by docs/_layouts/default.html.
     row.className = "lc-s3d-row";
     var lbl = document.createElement("label"); lbl.textContent = label;
     var sel = document.createElement("select");
+    sel.setAttribute("aria-label", label);
     pairs.forEach(function (p) {
       var opt = document.createElement("option");
       opt.value = p[0]; opt.textContent = p[1];
