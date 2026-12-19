@@ -132,3 +132,11 @@ def step_m07_bench_saves(context, repo):
                              body=json.dumps({"content": {"path": path, "sha": "s%d" % len(context.bench_puts)},
                                               "commit": {"sha": "c%d" % len(context.bench_puts)}}))
     context.page.route("**/api.github.com/repos/" + repo + "/contents/**", handle)
+
+
+# Shared since 2026-12-19: trace.feature (published) used it from module07_steps
+# (lab-only) — 3 undefined in pedia.
+@given("my bench \"{repo}\" holds nothing yet")
+def step_m07_bench_empty(context, repo):
+    context.page.route("**/api.github.com/repos/" + repo + "/contents/**",
+                       lambda route: route.fulfill(status=404, content_type="application/json", body='{"message":"Not Found"}'))
