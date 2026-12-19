@@ -123,3 +123,11 @@ Feature: What we paint ourselves reads, and names itself
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
     Then every pick list on the page carries a name, and there are some
+
+  Scenario: A computed grid column reads at AA contrast
+    The ƒ cells were painted a bright green on grey — 2.87:1, eight
+    serious findings on the adoption-day lesson once its grid drew.
+
+    When I navigate to "/components/examples/spreadsheet"
+    And I wait for the page to be interactive
+    Then the text in ".ag-cell.lc-dg-computed" reads at AA contrast

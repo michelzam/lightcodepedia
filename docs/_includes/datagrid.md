@@ -50,7 +50,7 @@ Auto-included by docs/_layouts/default.html (before dataset.md so the
    repairs it is aimed with a thumb — a one-line notice is not a target. */
 .lc-datagrid-err { padding: 0.9em 1em; min-height: 44px; box-sizing: border-box; color: #b00; background: #fff5f5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; white-space: pre-wrap; }
 /* ƒ computed columns — derived, read-only, recomputed live from a formula */
-.lc-datagrid-grid .ag-cell.lc-dg-computed { background: #f6f8fa; color: #0a5; font-variant-numeric: tabular-nums; }
+.lc-datagrid-grid .ag-cell.lc-dg-computed { background: #f6f8fa; color: #1a7f37; font-variant-numeric: tabular-nums; }
 /* save= — the learner's keep bar under the grid */
 .lc-dg-savebar { display: flex; align-items: center; gap: 0.5em; padding: 0.4em 0.9em; border-top: 1px solid #e5e7eb; background: #fafafa; }
 .lc-dg-mine { margin-right: auto; font-size: 0.78em; color: #2e7d32; }
