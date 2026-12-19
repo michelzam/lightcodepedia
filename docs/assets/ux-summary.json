@@ -1,10 +1,10 @@
 [
  {
-  "run": "2026-12-19T19:31Z",
+  "run": "2026-12-19T20:27Z",
   "features": 70,
-  "features_failed": 1,
+  "features_failed": 0,
   "scenarios": 948,
-  "scenarios_failed": 3,
+  "scenarios_failed": 0,
   "steps": 8018,
   "steps_failed": 0
  }
