@@ -24,6 +24,14 @@ class Datagrid(Block):
     detail_of    = Attr(str, column="detail-of")  # the older name of master
     source       = Attr("Dataset")               # the dataset it shows, or file:path
     master       = Attr("Datagrid")              # the grid whose picked row filters this one
+    view         = Attr(str)                     # columns: the rows as cards, one column per state or enum value
+    by           = Attr(str, of="source")        # the state or enum the columns stand on
+    chips        = Attr(str)                     # the chip values shown in columns — "field: a, b; other: c"
+    verbs        = Attr(str)                     # the state's verbs as buttons on a card — "meet:🤝 Meet, adopt"
+    fold         = Attr(str, of="source")        # fields behind a card's details fold, comma-separated
+    col_width    = Attr(str)                     # a column's width in columns view — "12em"
+    labels       = Attr(bool, True)              # a card's lines name their field; false: the value alone
+    databars     = Attr(str, of="source")        # columns with a bar behind each number; true: every number
 
     @source.getter
     def source(self):

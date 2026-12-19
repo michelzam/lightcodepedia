@@ -3,6 +3,7 @@ class Dataset(Object):
     """🛢️ Rows of things, named once on the page — a fence, a link, a learner's file, a sheet or a warehouse."""
     format   = Attr(str, "csv")             # csv, yaml or json — the fence's
     kept_in  = Attr(str, column="save")     # the learner's file the rows are read from, and 💾 kept in
+    autosave = Attr(bool)                   # the list keeps itself in its save= file, 2.5 s after a change
     path     = Attr(str)                    # where the rows sit in a fetched answer — data, items
     refresh  = Attr(int)                    # seconds between two reads of a link or a warehouse
     sheet    = Attr(str)                    # a Google Sheet's tab the rows come from

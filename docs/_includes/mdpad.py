@@ -28,6 +28,7 @@ class Mdpad(Block):
     mypy        = Attr(str)                 # its Python checked with mypy
     doctest     = Attr(str)                 # its Python's doctests run
     demo        = Attr(str)                 # a recorded demo it plays
+    source      = Attr("File")              # a file component whose content becomes the pad's text
     # The preview half IS the document being made — every property reads it,
     # so a rubric feature can grade what the learner typed without any js.
     def _preview_texts(self, css):

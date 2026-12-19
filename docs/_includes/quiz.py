@@ -4,6 +4,7 @@ class Quiz(Block):
     multi  = Attr(bool)                     # more than one option is right — boxes, not a single pick
     kind   = Attr(str)                      # essay, upload or matching — a Canvas quiz's other kinds of question
     points = Attr(float)                    # what it is worth in a Canvas quiz, 1 unless said
+    pages  = Attr(str)                      # quizzes sharing this name are one sequence, one page at a time
 
     @property
     def passed(self):

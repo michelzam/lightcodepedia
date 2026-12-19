@@ -72,7 +72,13 @@ def _trace_rows(context):
 
 @step('the progress record holds {n:d} trace rows')
 def step_trace_count(context, n):
-    rows = _trace_rows(context)
+    # a save is a round trip now (the ✋ check reads the bench first): wait
+    # for the count, don't take it the instant after the click
+    for _ in range(40):
+        rows = _trace_rows(context)
+        if len(rows) == n and (n or not getattr(context, "bench_puts", {})):
+            break
+        context.page.wait_for_timeout(250)
     assert len(rows) == n, "trace rows: %r" % rows
 
 
@@ -80,6 +86,11 @@ def step_trace_count(context, n):
 def step_trace_row(context, fields):
     """fields like: typed=5 page=… ext=180 ext_n=1 applied=0 paths=~>pad:180"""
     rows = _trace_rows(context)
+    for _ in range(40):            # the save's round trip (see the count above)
+        if rows:
+            break
+        context.page.wait_for_timeout(250)
+        rows = _trace_rows(context)
     assert rows, "no trace row"
     r = sorted(rows, key=lambda p: p[0])[-1]
     assert r[1] == "c" and r[2] == "1", r

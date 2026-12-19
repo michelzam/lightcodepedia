@@ -1307,7 +1307,13 @@ def step_dg_filter(context, gid, col, q):
 
 @then('the grid "{gid}" shows {n:d} rows')
 def step_dg_rows(context, gid, n):
-    got = context.page.evaluate("(s) => document.querySelectorAll(s + ' tbody tr').length", _dg(gid))
+    # rows that come over the wire (a warehouse's poll, a fetch) land a beat
+    # after the page is interactive: wait for the count, up to 10 s
+    for _ in range(40):
+        got = context.page.evaluate("(s) => document.querySelectorAll(s + ' tbody tr').length", _dg(gid))
+        if got == n:
+            break
+        context.page.wait_for_timeout(250)
     assert got == n, "%d rows, not %d" % (got, n)
 
 

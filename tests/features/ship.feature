@@ -61,7 +61,7 @@ Feature: 🚀 Ship — the author-designed deployment component
       # Assignment
 
       [Ship it](#)
-      {: .ship app="spike_dogs" files="_ship_app.md" bay="{site}/docs/share/bays" }
+      {: .ship app="spike_dogs" files="_ship_app.md" bay="{site}/docs/bays" }
       """
     And the GitHub contents API serves "courses/demo/_ship_app.md" with the document:
       """
@@ -72,7 +72,7 @@ Feature: 🚀 Ship — the author-designed deployment component
     When I navigate to "/run.html#src=gh:acme/demo-vault/courses/demo/assignment.md"
     And I wait for the page to be interactive
     And I press the ship button
-    Then the ship button links the site page "/share/bays/spike_dogs_cafebabe12345678/_ship_app", no key needed
+    Then the ship button links the site page "/bays/spike_dogs_cafebabe12345678/_ship_app", no key needed
 
   Scenario: With comment="true", 🚀 Ship it… asks one line, and the ledger keeps it
     Michel, 2026-10-29: "the ship's time machine shows no comments for the

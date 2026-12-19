@@ -4,6 +4,8 @@ class ImpactMap(Block):
     valuated  = Attr(bool)                  # each feature shows the value it was given
     estimated = Attr(bool)                  # each feature shows the effort it was estimated at
     pitch     = Attr("Pitch")               # the pitch it grows from — its goal and persona
+    view      = Attr(str)                   # 3d: a turning stage above the tree
+    height    = Attr(int, 380)              # the 3D stage's height in pixels
 
     @pitch.getter
     def pitch(self):

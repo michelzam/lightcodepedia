@@ -103,7 +103,7 @@ jobs:
           A11Y_SCAN_PAT: ${{ secrets.A11Y_SCAN_PAT || secrets.ORG_VAULT_TOKEN || github.token }}
         run: |
           set -o pipefail
-          python hq/a11y/scan.py "https://michelzam.github.io/lightcodelab" 2>&1 | tee /tmp/out.txt
+          python hq/a11y/scan.py "https://share.lightcodepedia.org" 2>&1 | tee /tmp/out.txt
 
       - name: Summarise into the run (not into the site)
         if: always()

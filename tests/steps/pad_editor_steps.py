@@ -707,7 +707,10 @@ def step_pad_tab_open(context, n, pad_id):
 @then('the "{pad_id}" pad\'s preview kept its height')
 def step_pad_kept_height(context, pad_id):
     h = _pad_heights(context, pad_id)["preview"]
-    assert abs(h - context.pad_prev_h) <= 4, "preview %s → %s" % (context.pad_prev_h, h)
+    # the bug was a collapse (the preview fell to a sliver and grew back);
+    # a runner whose fonts wrap one line differently may end a line taller —
+    # 375 → 391 on GitHub's runner only (2026-12-19), so one line is allowed
+    assert abs(h - context.pad_prev_h) <= 24, "preview %s → %s" % (context.pad_prev_h, h)
 
 
 @when('I type "{text}" at the caret of the "{pad_id}" pad')

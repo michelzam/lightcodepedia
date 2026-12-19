@@ -482,7 +482,8 @@ Feature: A wire to nothing is drawn broken
     Then the grid and the chart share one row — the faceless query between them rides along — and no wire is broken
     :::python
     rows = Object._all('[data-lc-id="wires_pad"] .lc-blocks[data-lc-beside]')
-    assert len(rows) == 1 and int(rows[0]._el.children.length) == 3, len(rows)
+    parts = int(rows[0]._el.querySelectorAll(":scope > :not(.lc-beside-grip)").length) if rows else 0
+    assert len(rows) == 1 and parts == 3, (len(rows), parts)
     assert str(rows[0]._el.style.gridTemplateColumns) == "repeat(2, 1fr)", str(rows[0]._el.style.gridTemplateColumns)
     assert self.pad.broken == [], self.pad.broken
     :::

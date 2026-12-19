@@ -26,6 +26,7 @@ class Chart(Block):
     bind      = Attr(str)                           # the older name of source
     master    = Attr("Datagrid")                    # the grid whose picked row it follows
     bound_to  = Attr(str, column="bound-to")        # the older name of master
+    play      = Attr(str)                           # true: the chart draws itself as a show, 10 s; a number: that many
 
     @source.getter
     def source(self):

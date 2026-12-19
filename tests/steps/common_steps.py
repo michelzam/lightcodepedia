@@ -1,3 +1,4 @@
+import json
 import os
 import re
 from behave import given, when, then
@@ -107,3 +108,27 @@ def step_engine_foot(context):
     txt = foot.inner_text()
     host = context.page.evaluate("() => location.host")
     assert _re.search(r"⚙️ engine \S+ · built \d{4}-\d\d-\d\d \d\d:\d\d UTC · " + _re.escape(host), txt), txt
+
+
+# shared by trace.feature (ships to pedia) and module07 (lab only)
+@given('this browser knows me as "{login}"')
+def step_m07_login(context, login):
+    context.page.add_init_script("localStorage.setItem('lc_gh_user', %s);" % json.dumps(json.dumps({"login": login})))
+
+
+@given('my bench "{repo}" takes saves')
+def step_m07_bench_saves(context, repo):
+    """a save is a PUT on the bench's contents: kept, answered as GitHub does;
+    every other bench request falls through to the routes before it"""
+    context.bench_puts = {}
+
+    def handle(route):
+        req = route.request
+        if req.method != "PUT":
+            return route.fallback()
+        path = req.url.split("/contents/", 1)[1].split("?")[0]
+        context.bench_puts[path] = json.loads(req.post_data or "{}")
+        return route.fulfill(status=201, content_type="application/json",
+                             body=json.dumps({"content": {"path": path, "sha": "s%d" % len(context.bench_puts)},
+                                              "commit": {"sha": "c%d" % len(context.bench_puts)}}))
+    context.page.route("**/api.github.com/repos/" + repo + "/contents/**", handle)

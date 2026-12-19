@@ -175,6 +175,12 @@ def step_pad_reset(context):
 
 @then('the bench received a commit to "{path}" containing "{text}"')
 def step_bench_commit(context, path, text):
+    # a save reads the bench before it writes (the ✋ check): wait for the commit
+    for _ in range(40):
+        hits = [c for c in context.bench_commits if c["path"] == path and text in c["text"]]
+        if hits:
+            break
+        context.page.wait_for_timeout(250)
     hits = [c for c in context.bench_commits if c["path"] == path]
     assert hits, "no commit to %s — bench saw: %r" % (
         path, [c["path"] for c in context.bench_commits])
@@ -257,7 +263,7 @@ def step_bench_vs_connected(context, bench, other):
     context.bench_commits = []
     context.other_commits = []
 
-    def record(bucket):
+    def record(bucket, own):
         def handler(route, req):
             path = req.url.split("/contents/", 1)[1].split("?")[0]
             if req.method == "PUT":
@@ -267,16 +273,19 @@ def step_bench_vs_connected(context, bench, other):
                     "text": _b64.b64decode(body.get("content", "")).decode(),
                 })
                 route.fulfill(json={"content": {"sha": "sha-x"}})
-            elif req.method == "GET" and "/contents/my/" in req.url:
+            elif req.method == "GET" and ("/contents/my/" in req.url or own):
+                # the bench holds nothing yet: the save's ✋ check reads it
+                # first, and must not reach the real GitHub (a 403 there
+                # stopped the save in CI, 2026-12-19)
                 route.fulfill(status=404, json={"message": "Not Found"})
             else:
                 route.fallback()   # the earlier stub serves the document
         return handler
 
     context.page.route("https://api.github.com/repos/" + bench + "/contents/**",
-                       record(context.bench_commits))
+                       record(context.bench_commits, True))
     context.page.route("https://api.github.com/repos/" + other + "/contents/**",
-                       record(context.other_commits))
+                       record(context.other_commits, False))
     context.page.add_init_script(
         "localStorage.setItem('lc_ed_pat', 'ghp_stub');"
         "localStorage.setItem('lc_ed_repo', '" + bench + "');"

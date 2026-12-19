@@ -83,7 +83,10 @@ jobs:
     env:
       # Empty input → the repo's own site: unlisted lab Pages in the lab,
       # the canonical domain in the public repo.
-      BASE_URL: ${{ github.event.inputs.base_url || (github.repository == 'michelzam/lightcodelab' && 'https://michelzam.github.io/lightcodelab' || 'https://lightcodepedia.org') }}
+      # the lab answers at its own door since 2026-09-20 (docs/CNAME): the
+      # github.io address only redirects there, and every link a page builds
+      # then disagreed with the one a scenario expected (2026-12-19)
+      BASE_URL: ${{ github.event.inputs.base_url || (github.repository == 'michelzam/lightcodelab' && 'https://share.lightcodepedia.org' || 'https://lightcodepedia.org') }}
       # One feature name to scope the run; empty = whole suite. Used to build the
       # behave target and to gate publishing (a scoped run is a quick check, not
       # the canonical result set — it must not overwrite the full ux-results).
@@ -131,6 +134,14 @@ jobs:
         # the lab keeps the list; pedia has nothing to compare against
         if: github.repository == 'michelzam/lightcodelab'
         run: python tests/publish_parity.py
+
+      # lc-host is a node package: its scenarios run it, so its own modules
+      # (MicroPython, alasql) must be there — 11 reds a run were "Cannot find
+      # module" (2026-12-19). Skipped on the fast check, which never runs it.
+      - name: Install lc-host's modules
+        if: env.FAST != 'true'
+        timeout-minutes: 5
+        run: npm install --prefix packages/lc-host --no-audit --no-fund --no-save
 
       # Cache the browser build so repeat runs skip the download (saves minutes).
       - name: Cache Playwright browser
