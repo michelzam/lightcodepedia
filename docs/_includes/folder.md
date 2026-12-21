@@ -774,8 +774,16 @@ a.lc-folder-up-pill:hover { border-color: #0066cc; background: #eef4ff; color: #
     }
 
     var titleCase = function (s) { return s.replace(/\.md$/i, "").replace(/[-_]/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); }); };
+    /* A shelf asks for every page at once (71 on /components/), and GitHub
+       Pages may answer one of them "503, busy": ask that one again, once, a
+       moment later — otherwise its card loses its title (2026-12-21). */
     function fetchText(url) {
-      return fetch(window.lcHref ? window.lcHref(url) : url).then(function (r) { return r.ok ? r.text() : null; });
+      var u = window.lcHref ? window.lcHref(url) : url;
+      return fetch(u).then(function (r) {
+        if (r.status >= 500) return new Promise(function (ok) { setTimeout(ok, 800); })
+          .then(function () { return fetch(u); });
+        return r;
+      }).then(function (r) { return r.ok ? r.text() : null; });
     }
     function pageItem(rp) {
       return fetchText(mdUrl(rp)).then(function (text) {

@@ -38,6 +38,12 @@ def step_clean_page(context):
 
     context.page.on("console", _console)
     context.page.on("pageerror", lambda err: context.js_errors.append(str(err)))
+    # A server's "busy" (5xx) that the page asked again and then got is the
+    # host's hiccup, not ours: GitHub Pages 503'd one of the 71 files the
+    # components shelf reads, and the nightly went red (2026-12-21). Kept only
+    # while the same address never comes back right.
+    context.recovered = set()
+    context.page.on("response", lambda r: r.ok and context.recovered.add(r.url))
 
 
 @when('I navigate to "{path}"')
@@ -66,6 +72,9 @@ def step_lc_loaded(context):
 
 @then("there are no JS console errors")
 def step_no_js_errors(context):
+    recovered = getattr(context, "recovered", set())
+    context.js_errors = [e for e in context.js_errors if not (
+        re.search(r"status of 5\d\d", e) and any("[" + u + "]" in e for u in recovered))]
     assert not context.js_errors, (
         f"JS errors found:\n" + "\n".join(context.js_errors)
     )
@@ -140,3 +149,25 @@ def step_m07_bench_saves(context, repo):
 def step_m07_bench_empty(context, repo):
     context.page.route("**/api.github.com/repos/" + repo + "/contents/**",
                        lambda route: route.fulfill(status=404, content_type="application/json", body='{"message":"Not Found"}'))
+
+
+# Shared (smoke ships to pedia): one file answers 503 the first time only.
+@given('the server is busy the first time "{path}" is asked')
+def step_busy_once(context, path):
+    context.busy_asks = {path: 0}
+
+    def handler(route):
+        context.busy_asks[path] += 1
+        if context.busy_asks[path] == 1:
+            return route.fulfill(status=503, content_type="text/plain", body="busy")
+        return route.continue_()
+    context.page.route("**/" + path + "*", handler)
+
+
+@then('the shelf asked for "{path}" twice')
+def step_asked_twice(context, path):
+    for _ in range(40):
+        if context.busy_asks.get(path, 0) >= 2:
+            break
+        context.page.wait_for_timeout(250)
+    assert context.busy_asks.get(path) == 2, "asked %s time(s)" % context.busy_asks.get(path)
