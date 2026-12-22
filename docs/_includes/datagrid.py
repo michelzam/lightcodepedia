@@ -25,7 +25,7 @@ class Datagrid(Block):
     source       = Attr("Dataset")               # the dataset it shows, or file:path
     master       = Attr("Datagrid")              # the grid whose picked row filters this one
     view         = Attr(str)                     # columns: the rows as cards, one column per state or enum value
-    by           = Attr(str, of="source")        # the state or enum the columns stand on
+    by           = Attr(str, of="source")        # the state or enum the columns stand on; two fields, "columns, rows", make a matrix
     chips        = Attr(str)                     # the chip values shown in columns — "field: a, b; other: c"
     verbs        = Attr(str)                     # the state's verbs as buttons on a card — "meet:🤝 Meet, adopt"
     fold         = Attr(str, of="source")        # fields behind a card's details fold, comma-separated

@@ -2136,3 +2136,80 @@ def step_play_end(context, cid, a, b):
 def step_play_secs(context, cid, n, v):
     got = context.page.locator(".lc-chart[data-lc-id='" + cid + "']").get_attribute("data-play-secs")
     assert got == str(n), got
+
+
+_MX = """(s) => { const t = document.querySelector(s + ' .lc-dg-mx'); if (!t) return null;
+  const tx = (e) => e.innerText.replace(/\\s+/g, ' ').trim();
+  return { across: [...t.querySelectorAll('thead th')].slice(1).map(tx), down: [...t.querySelectorAll('tbody th')].map(tx),
+           cells: [...t.querySelectorAll('tbody tr')].map(r => [...r.querySelectorAll('td')].map(tx)) }; }"""
+
+
+def _matrix(context, gid):
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-mx tbody tr", timeout=20_000)
+    return context.page.evaluate(_MX, _g(gid))
+
+
+@then('the matrix "{gid}" reads "{across}" across and "{down}" down')
+def step_mx_heads(context, gid, across, down):
+    m = _matrix(context, gid)
+    assert (", ".join(m["across"]), ", ".join(m["down"])) == (across, down), m
+
+
+@then('in "{gid}" the cell "{r1}" × "{c1}" says "{val}", and "{r2}" × "{c2}" is empty')
+def step_mx_cells(context, gid, r1, c1, val, r2, c2):
+    m = _matrix(context, gid)
+    at = lambda r, c: m["cells"][m["down"].index(r)][m["across"].index(c)]
+    assert at(r1, c1) == val and at(r2, c2) == "", m
+
+
+@when('I tap the mark "{r}" × "{c}" in "{gid}" and open its card')
+def step_mx_tap(context, r, c, gid):
+    context.page.locator(_g(gid) + " .lc-dg-mark[title^='%s, %s:']" % (r, c)).click()
+    context.page.locator(_g(gid) + " .lc-dg-cardbtn").click()
+    context.mx = gid
+
+
+@then('that card says "{text}"')
+def step_mx_card(context, text):
+    context.page.wait_for_function("""([g, t]) => { const c = document.querySelector(".lc-dg-ondemand[data-for='" + g + "']");
+      return c && (c.innerText.includes(t) || [...c.querySelectorAll('input,textarea')].some(i => i.value.includes(t))); }""", arg=[context.mx, text], timeout=10_000)
+
+
+@then('the grid "{gid}" is a matrix')
+def step_mx_is(context, gid):
+    _matrix(context, gid)
+
+
+@then('the grid "{gid}" is no matrix')
+def step_mx_not(context, gid):
+    context.page.wait_for_function("(s) => !document.querySelector(s + ' .lc-dg-mx') && document.querySelector(s + ' .lc-dg-col')", arg=_g(gid), timeout=10_000)
+
+
+@when('I drag the first ticket of "{gid}" to another priority and another channel')
+def step_mx_drag(context, gid):
+    _matrix(context, gid)
+    context.mx_want = context.page.evaluate("""(s) => {
+      const card = document.querySelector(s + ' .lc-dg-card'), home = card.closest('.lc-dg-mcell'), dt = new DataTransfer();
+      const ev = (n, t) => t.dispatchEvent(new DragEvent(n, { bubbles: true, cancelable: true, dataTransfer: dt }));
+      const key = card.getAttribute('data-key').slice(2);
+      ev('dragstart', card);
+      const to = [...document.querySelectorAll(s + ' .lc-dg-mcell.lc-dg-col-ok')].find(c => c.dataset.val !== home.dataset.val && c.dataset.rval !== home.dataset.rval);
+      if (!to) return null;
+      ev('dragover', to); ev('drop', to);
+      return [key, to.dataset.val, to.dataset.rval]; }""", _g(gid))
+    assert context.mx_want, "no cell offers both changes"
+
+
+@then("that ticket keeps both")
+def step_mx_kept(context):
+    context.page.wait_for_function("""([k, p, c]) => { const o = (window.lcDatasets.Ticket || []).find(r => String(r.obj) === k);
+      return o && String(o.priority) === p && String(o.channel) === c; }""", arg=context.mx_want, timeout=10_000)
+
+
+@then('the matrix "{gid}" scrolls in its box, its row names staying in sight')
+def step_mx_phone(context, gid):
+    _matrix(context, gid)
+    got = context.page.evaluate("""(s) => { const b = document.querySelector(s + ' .lc-dg-mxbox'), th = b.querySelector('tbody th');
+      const x0 = th.getBoundingClientRect().left; b.scrollLeft = 200;
+      return { moved: b.scrollLeft, dx: Math.abs(th.getBoundingClientRect().left - x0), w: b.getBoundingClientRect().right, v: innerWidth }; }""", _g(gid))
+    assert got["moved"] > 100 and got["dx"] < 4 and got["w"] <= got["v"] + 1, got

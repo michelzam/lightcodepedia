@@ -771,6 +771,75 @@ class Moment(Object, source="moments"):
 [the families, as a staircase](#)
 {: .datagrid source="Family" view="columns" by="stage" stack="true" indent="6, 0" #families_stairs }
 
+### ▦ Two fields: a matrix
+
+**`by="criterion, room"`** names two fields: the first makes the columns, the
+second the rows, and a cell holds what stands at the crossing. Each may be a
+state, an enum, or a **reference** to another class: its objects then become
+the heads, by name. With **one field left** in `columns=` a cell is a small
+mark in that field's dress, so a rating reads as a colour; with more, it is
+the usual card. An empty cell shows as one: it is a question nobody answered.
+
+```csv
+id,name
+cosy,Cosy
+big,Holds 40
+free,Costs nothing
+```
+{: .dataset #room_criteria }
+
+```csv
+id,name,seats
+library,Library,60
+cafe,Corner café,15
+gym,Old gym,200
+```
+{: .dataset #rooms }
+
+```csv
+room,criterion,rating,why
+library,cosy,3,quiet but formal
+library,big,5,
+library,free,5,the town lends it
+cafe,cosy,5,
+cafe,big,1,fifteen seats
+gym,cosy,1,it echoes
+gym,big,5,
+gym,free,3,cleaning is ours
+```
+{: .dataset #room_ratings }
+
+```python
+class RoomCriterion(Object, source="room_criteria"):
+    name = Attr(str)
+
+class Room(Object, source="rooms"):
+    name = Attr(str)
+    seats = Attr(int)
+
+class RoomRating(Object, source="room_ratings"):
+    room = Attr(Room)
+    criterion = Attr(RoomCriterion)
+    rating = Attr(str, enum=["1:red:", "3:gold:", "5:green:"])
+    why = Attr(str)
+```
+{: .model }
+
+[which room for the open house?](#)
+{: .datagrid source="RoomRating" view="columns" by="criterion, room" columns="criterion, room, rating" sort="-room.seats" #rooms_matrix }
+
+[the tickets, by priority and channel](#)
+{: .datagrid source="Ticket" view="columns" by="priority, channel" columns="ticket, priority, channel" col_width="11em" #tickets_matrix }
+
+The reader chooses too: **hold ▥** on any class grid and the list offers the
+columns, then **▤ rows**, then **⇄ swap** and **no rows** — kept for this
+reader. A tap on a mark or a card selects it, and ☷ opens its card, to read
+the reason or change the value. Dragging a card to another cell changes both
+fields, each by its own rule; a reference never changes by a drop. The rows
+follow the grid's `sort=` when they are references (`sort="room.name"` reads
+the field on the room itself, and `filter="room.town=obj"` works the same way), `height=` keeps the heads
+in sight while it scrolls, and `stack=` has no effect here.
+
 ## 🕗 Born with a default — a value, or a function
 
 An attribute's default is what a newborn gets: `note = Attr(str, default="hello")`,

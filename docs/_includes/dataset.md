@@ -190,6 +190,29 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-stack > .lc-dg-col { margin-left: calc(var(--lc-in-l, 0%) * var(--lc-squeeze, 1)); margin-right: calc(var(--lc-in-r, 0%) * var(--lc-squeeze, 1)); }
 .lc-dg-stack .lc-dg-col-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--lc-col-w, 13em)), 1fr)); overflow-y: visible; }
 @media (max-width: 640px) { .lc-dg-stack { --lc-squeeze: .35; } }
+/* ▦ THE MATRIX (Michel, 2026-12-22: "a matrix view as an extension of the columns view, where the
+   dimensions can also be chosen dynamically … criterion x company = rating"): by="criterion, company"
+   — the first field makes the columns, the second the rows, a cell holds the cards at the crossing.
+   One field left to show = a small mark instead of a card. Heads stay in sight; an empty cell shows. */
+.lc-dg-mxbox { overflow: auto; padding: 0 .1em .4em; margin-top: 2.2em; }
+.lc-dg-titled .lc-dg-mxbox { margin-top: .4em; }
+.lc-dg-mx { border-collapse: separate; border-spacing: 3px; }
+.lc-dg-mx th { position: sticky; background: #fff; z-index: 1; font-weight: 600; font-size: .92em; text-align: left; vertical-align: bottom; padding: .25em .35em; }
+.lc-dg-mx thead th { top: 0; }
+.lc-dg-mx tbody th { left: 0; vertical-align: middle; min-width: 7em; max-width: 13em; }
+.lc-dg-mx thead th:first-child { left: 0; z-index: 2; }
+.lc-dg-mx .lc-dg-col-n { margin-left: .4em; }
+.lc-dg-mx .lc-dg-mcell { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: .3em; vertical-align: top; min-width: var(--lc-col-w, 13em); }
+.lc-dg-mx .lc-dg-mcell.lc-dg-mnone { background: #fff7ed; border: 1px dashed #fdba74; }
+.lc-dg-mx .lc-dg-mcell .lc-dg-card + .lc-dg-card { margin-top: .4em; }
+.lc-dg-mx.lc-dg-marks thead th { max-width: 8em; min-width: 3.6em; font-size: .82em; overflow-wrap: break-word; text-align: center; }
+.lc-dg-mx.lc-dg-marks thead th:first-child { text-align: left; }
+.lc-dg-mx.lc-dg-marks .lc-dg-mcell { min-width: var(--lc-col-w, 3.6em); text-align: center; vertical-align: middle; padding: .15em; }
+.lc-dg-mark { display: inline-block; min-width: 2.4em; padding: .15em .4em; border-radius: 6px; border: 1px solid transparent; cursor: pointer; }
+.lc-dg-mark:focus-visible { outline: 2px solid #0066cc; outline-offset: 1px; }
+@media (max-width: 640px) { .lc-dg-mx tbody th { min-width: 5.5em; max-width: 7.5em; overflow-wrap: anywhere; } }
+.lc-dg-mcell.lc-dg-col-ok { background: #eff6ff; border: 1px solid #93c5fd; }
+.lc-dg-mcell.lc-dg-col-over { background: #dbeafe; border-color: #0066cc; }
 @media (max-width: 640px) { .lc-dg-col { flex-basis: 85%; } .lc-dg-cols { scroll-snap-type: x mandatory; } }
 @media (prefers-reduced-motion: reduce) { .lc-dg-card-landed { animation: none; } }
 @media (hover: none) { .lc-dg-cbtn.lc-dg-findbtn { opacity: .6; } }
@@ -1946,22 +1969,43 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         });
       }).catch(function (e) { say("⚠ " + (e.message || e)); show(); });
     }
+    /* EVERY WAY A SIGN-IN FAILS IS SAID (Michel, 2026-12-22: "the email connection fails. why?"):
+       a blocked window, a closed one and a refused account all ended in silence, the button as
+       if never tapped. The library loads with the bar, so the window opens on the tap itself —
+       Safari blocks one that opens later. */
+    var GSI = "https://accounts.google.com/gsi/client";
+    function loadGsi(then, fail) {
+      if (window.google && window.google.accounts && window.google.accounts.oauth2) { if (then) then(); return; }
+      var s = document.createElement("script"); s.src = GSI; s.async = true;
+      if (then) s.onload = then;
+      if (fail) s.onerror = fail;
+      document.head.appendChild(s);
+    }
+    var WHY = {
+      popup_failed_to_open: "the browser blocked Google's window — allow pop-ups for this site, then tap 🔑 again",
+      popup_closed: "Google's window closed before the end — if it said “access blocked”, sign in with the account this mailbox was set up for: another one is refused",
+      access_denied: "Google was told no — tap 🔑 again and allow reading"
+    };
+    function failed(code) { say("⚠ not connected — " + (WHY[code] || code || "Google gave no reason")); }
     function connect() {
       var client = window.lcGmailClient || GMAIL_CLIENT;   /* a page (or a test) may bring its own */
       if (!client) { say("⚠ no Gmail client on this site yet (_data/gmail_door.yml)"); return; }
       var go = function () {
         var tc = window.google.accounts.oauth2.initTokenClient({ client_id: client, scope: GMAIL_SCOPE,
           callback: function (r) {
-            if (!r || !r.access_token) { say("⚠ not connected" + (r && r.error ? " — " + r.error : "")); return; }
+            if (!r || !r.access_token) { failed(r && r.error); return; }
             try { sessionStorage.setItem(GMAIL_TOK, JSON.stringify({ t: r.access_token, exp: Date.now() + (parseInt(r.expires_in || "3600", 10) * 1000) })); } catch (e) {}
             pull(true);
-          } });
+          },
+          error_callback: function (e) { failed(e && e.type); } });
+        say("📬 waiting for Google's window…");
         tc.requestAccessToken();
       };
-      if (window.google && window.google.accounts && window.google.accounts.oauth2) { go(); return; }
-      var s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true; s.onload = go;
-      s.onerror = function () { say("⚠ Google's sign-in could not load"); };
-      document.head.appendChild(s);
+      loadGsi(go, function () { say("⚠ Google's sign-in could not load"); });
+    }
+    if ((window.lcGmailClient || GMAIL_CLIENT) && !gmailToken()) {   /* once the page is in: it never waits for Google */
+      if (document.readyState === "complete") loadGsi();
+      else window.addEventListener("load", function () { setTimeout(loadGsi, 0); });
     }
     cb.addEventListener("click", connect);
     rb.addEventListener("click", function () { pull(true); });
@@ -2159,7 +2203,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
        based on a given state or enum … A bit like in Trello" → "go columns, with the
        corner toggle"): view="columns" by="stage" — read before the wrap replaces el */
     var viewAttr = (el.getAttribute("view") || "").trim().toLowerCase();
-    var byAttr = (el.getAttribute("by") || "").trim();
+    var byBoth = (el.getAttribute("by") || "").split(",").map(function (x) { return x.trim(); });
+    var byAttr = byBoth[0] || "", rowsAttr = byBoth[1] || "";   /* by="columns, rows": a second field makes the matrix */
     /* ▥ A CARD'S OWN BUTTONS AND FOLD (Michel, 2026-12-09, the Spring 2027 teaser: "a
        one-click + Add to my résumé", "expandable details", "no separate oversized form"):
        verbs="add:➕ Add to my résumé, drop:✕ Remove" — a verb of the class's state, a
@@ -2287,6 +2332,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
        Example: Touches") — the reader's pick, kept beside the view */
     var byChoice = "";
     try { byChoice = localStorage.getItem(viewKey + ":by") || ""; } catch (e) {}
+    var rowsChoice = null;   /* the reader's rows: a field, "" for none, null = the author's by= */
+    try { rowsChoice = localStorage.getItem(viewKey + ":rows"); } catch (e) {}
     /* CARDS BY THEIR CHIPS (Michel, 2026-12-09: "a filter for chips … so we can choose which
        cards to show based on the chips"): 🔎 in columns shows every chip value as a toggle;
        a value switched off hides its cards. The reader's choice is kept beside the view; the
@@ -2333,9 +2380,30 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       return JSON.stringify(o);
     };
     var touched = null;  /* the row a button just wrote — next() walks on from it */
+    /* THROUGH A REFERENCE (2026-12-22, the ratings' matrix): filter="company.segment=obj" and
+       sort="company.rank" read the field on the object the row points at — nothing recomputed
+       per row (two computed columns over 729 ratings cost the CRM's opening 3 seconds) */
+    var byObj = new Map();
+    var through = function (row, path) {
+      if (!path || path.indexOf(".") < 0) return row[path];
+      var cls = bindId, o = row, names = path.split(".");
+      for (var i = 0; i < names.length; i++) {
+        if (!o) return undefined;
+        if (i === names.length - 1) return o[names[i]];
+        var f = (((window.lcModels || {})[cls] || {}).fields || {})[names[i]];
+        if (!f || !f.ref) return undefined;
+        var list = (window.lcDatasets || {})[f.ref] || [], idx = byObj.get(f.ref);
+        if (!idx || idx.list !== list || idx.n !== list.length) {
+          idx = { list: list, n: list.length, at: {} };
+          list.forEach(function (r) { idx.at[String(r.obj)] = r; });
+          byObj.set(f.ref, idx);
+        }
+        o = idx.at[String(o[names[i]])]; cls = f.ref;
+      }
+    };
     var filterKeys = null;
     if (masterId && filterExpr) {
-      var fm = filterExpr.match(/^\s*([\w-]+)\s*=\s*([\w-]+)\s*$/);
+      var fm = filterExpr.match(/^\s*([\w.-]+)\s*=\s*([\w-]+)\s*$/);
       if (fm) filterKeys = { local: fm[1], master: fm[2] };
     }
     if (filterKeys && window.lcMasterDetail) {
@@ -2432,7 +2500,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       }
       if (data && filterKeys && masterRow) {
         data = data.filter(function (r) {
-          return r[filterKeys.local] === masterRow[filterKeys.master];
+          return through(r, filterKeys.local) === masterRow[filterKeys.master];
         });
       }
       /* AN EMPTY CLASS STILL HAS ITS COLUMNS (Michel, 2026-10-17: "read the
@@ -2636,7 +2704,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       }
       if (sortCol !== null) {
         sorted.sort(function (a, b) {
-          var va = a[sortCol], vb = b[sortCol];
+          var va = through(a, sortCol), vb = through(b, sortCol);
           /* words compare as a reader would: "abeera" before "DWLERS" */
           var na = Number(va), nb = Number(vb), num = va !== "" && vb !== "" && va != null && vb != null && !isNaN(na) && !isNaN(nb);
           var diff = num ? na - nb
@@ -2647,18 +2715,26 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         });
       }
       /* ▥ the field the columns stand on: by=, else the state, else the first enum shown */
-      var byF = null, colVals = null;
+      var byF = null, colVals = null, rowF = null, rowVals = null, dims = [];
       if (model) {
         /* every field the columns may stand on: the state, then every enum of the class, shown or not */
         var byCands = (model.order || Object.keys(model.fields)).filter(function (c) {
           var f = model.fields[c]; return f && !f.hidden && f.enum && f.enum.length;
         });
         byCands.sort(function (a, b) { return (model.fields[b].state ? 1 : 0) - (model.fields[a].state ? 1 : 0); });
-        var byName = (byChoice && byCands.indexOf(byChoice) >= 0 ? byChoice : "") || byAttr || model.state || byCands[0] || "";
+        /* a matrix may also stand on a reference: a criterion, a company */
+        dims = byCands.concat((model.order || Object.keys(model.fields)).filter(function (c) {
+          var f = model.fields[c]; return f && !f.hidden && f.ref && !f.part && byCands.indexOf(c) < 0;
+        }));
+        var byName = (byChoice && dims.indexOf(byChoice) >= 0 ? byChoice : "") || byAttr || model.state || byCands[0] || "";
+        var rowName = rowsChoice != null ? rowsChoice : rowsAttr;
+        /* the reader put on the columns what the author has on the rows: the two swap */
+        if (rowName && rowName === byName) rowName = rowsChoice != null ? "" : byAttr;
         var bf = byName && model.fields[byName];
-        if (bf && bf.enum && bf.enum.length) {
+        if (bf && dims.indexOf(byName) >= 0) {
           byF = byName;
-          colVals = (bf.state || bf.req ? [] : [""]).concat(bf.enum.map(String));
+          if (dims.indexOf(rowName) >= 0 && rowName !== byName) rowF = rowName;
+          colVals = bf.enum && bf.enum.length ? (bf.state || bf.req || rowF ? [] : [""]).concat(bf.enum.map(String)) : [];
         }
       }
       var colsOn = colView && !!byF;
@@ -2677,11 +2753,26 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         fShown = sorted.length;   /* 🔎's count says what the cards show */
       }
       if (colsOn) {
+        /* a reference's columns follow the referenced list, only those met here; the rows
+           do too, or the grid's own sort= when it has one (companies, best first) */
+        var met = function (c) { var m = {}; sorted.forEach(function (r) { m[r[c] == null ? "" : String(r[c])] = 1; }); return m; };
+        var inList = function (c) {
+          var f = model.fields[c], m = met(c);
+          return f.ref ? ((window.lcDatasets || {})[f.ref] || []).map(function (r) { return String(r.obj); }).filter(function (v) { return m[v]; }) : (f.enum || []).map(String);
+        };
+        if (model.fields[byF].ref) colVals = inList(byF);
+        if (rowF) {
+          rowVals = model.fields[rowF].ref && sortCol !== null ? [] : inList(rowF);
+          sorted.forEach(function (r) { var v = r[rowF] == null ? "" : String(r[rowF]); if (rowVals.indexOf(v) < 0) rowVals.push(v); });
+        }
         /* a value the class does not list still gets its column, at the end */
         sorted.forEach(function (r) { var v = r[byF] == null ? "" : String(r[byF]); if (colVals.indexOf(v) < 0) colVals.push(v); });
         /* the cards in the order they are drawn, column after column (the selection walks this order) */
         var grouped = [];
-        colVals.forEach(function (v) { sorted.forEach(function (r) { if ((r[byF] == null ? "" : String(r[byF])) === v) grouped.push(r); }); });
+        if (rowF) {   /* a matrix is drawn row after row, then column after column */
+          var place = function (r) { return rowVals.indexOf(r[rowF] == null ? "" : String(r[rowF])) * colVals.length + colVals.indexOf(r[byF] == null ? "" : String(r[byF])); };
+          grouped = sorted.map(function (r, i) { return [place(r), i, r]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+        } else colVals.forEach(function (v) { sorted.forEach(function (r) { if ((r[byF] == null ? "" : String(r[byF])) === v) grouped.push(r); }); });
         sorted = grouped;
       }
       var total = sorted.length, pp = colsOn ? (total || 1) : (perPage || total || 1);
@@ -2764,15 +2855,17 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           }).join("") + "</tbody></table>" + (boxed ? "</div>" : "")
         + (resizeOk ? "<div class='lc-dg-vgrip' title='drag to resize — double-click: back to its height'></div>" : "");
 
-      if (colsOn) html = boardHtml();
+      if (colsOn) html = rowF ? matrixHtml() : boardHtml();
       /* ▥ THE COLUMNS: one per value of byF, in the class's order, wearing its dress
          and its count; each row a card — the grid's columns, the first as its title;
          ‹ › move it one column (a state through its transition, an enum by value) */
-      function moves(row) {
+      function moves(row, on) {
+        on = on || byF;
         /* every column this row can go to, and how: {value: [{verb|set, ok, hint}]} */
         var rm = (row._kind && (window.lcModels || {})[row._kind]) || model, out = {};
-        var cur = row[byF] == null ? "" : String(row[byF]);
-        if (model.fields[byF].state) {
+        var cur = row[on] == null ? "" : String(row[on]);
+        if (model.fields[on].ref) return out;   /* a rating never changes company by a drop */
+        if (model.fields[on].state) {
           window.lcTransOrder(rm).forEach(function (n) {
             var t = rm.transitions[n];
             if (!t.post || String(t.post) === cur) return;
@@ -2782,14 +2875,20 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
               hint: g ? "needs [" + (window.lcGuardSaid ? window.lcGuardSaid(row._kind || bindId, g) : g) + "]" : "" });
           });
         } else {
-          var ro = model.fields[byF].ro || window.lcNotMine(model, row) || editSaid === "false";
-          colVals.forEach(function (v) { if (v !== cur && !ro) out[v] = [{ set: v, ok: true, hint: "" }]; });
+          var ro = model.fields[on].ro || window.lcNotMine(model, row) || editSaid === "false";
+          (on === byF ? colVals : rowVals).forEach(function (v) { if (v !== cur && !ro) out[v] = [{ set: v, ok: true, hint: "" }]; });
         }
         return out;
       }
-      function colLook(v) {
-        var f = model.fields[byF];
+      function colLook(v, on) {
+        var f = model.fields[on || byF];
         if (v === "") return { label: "—", style: "" };
+        if (f.ref) {
+          var o = ((window.lcDatasets || {})[f.ref] || []).filter(function (r) { return String(r.obj) === v; })[0];
+          /* a head says the object's name when it has one ("Closed", not "K1"), else what a cell says */
+          var n = o && (o.name || o[window.lcRefLabel(f.ref)]);
+          return { label: n != null && n !== "" ? String(n) : v, style: "", plain: true };
+        }
         if (f.state) return window.lcStateLook(model, v);
         return f.dress ? window.lcEnumLook(f, v) : { label: v, style: "" };
       }
@@ -2830,9 +2929,55 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         }).join("");
         return lines ? "<details class='lc-dg-card-fold'><summary>details</summary>" + lines + "</details>" : "";
       }
+      function matrixHtml() {
+        var shown = cols.filter(function (c) { return c !== byF && c !== rowF; }), marks = shown.length === 1;
+        var at = {}, cn = {}, rn = {};
+        sorted.forEach(function (r, i) {
+          var c = r[byF] == null ? "" : String(r[byF]), w = r[rowF] == null ? "" : String(r[rowF]), k = JSON.stringify([w, c]);
+          (at[k] = at[k] || []).push(i); cn[c] = (cn[c] || 0) + 1; rn[w] = (rn[w] || 0) + 1;
+        });
+        var head = function (v, on, n, scope) {
+          var lk = colLook(v, on);
+          return "<th scope='" + scope + "' data-val='" + esc(v) + "'>" + (lk.plain ? esc(lk.label) : "<span class='lc-dg-chip' style='" + (lk.style || "") + "'>" + esc(lk.label) + "</span>")
+            + (marks ? "" : "<b class='lc-dg-col-n'>" + (n || 0) + "</b>") + "</th>";
+        };
+        var mark = function (i, w, c) {
+          var row = sorted[i], f = model.fields[shown[0]], v = row[shown[0]], blank = v == null || v === "";
+          var lk = blank ? { label: "·", style: "" } : f && f.state ? window.lcStateLook(model, v) : f && f.dress ? window.lcEnumLook(f, v) : { label: fText(row, shown[0]), style: "" };
+          var say = colLook(w, rowF).label + ", " + colLook(c).label + ": " + (blank ? "not said" : lk.label);
+          return "<span class='lc-dg-card lc-dg-mark' data-row='" + i + "' data-key='" + esc(row.obj != null ? "o:" + row.obj : "i:" + i) + "' tabindex='0' role='button'"
+            + (model.fields[byF].ref && model.fields[rowF].ref ? "" : " draggable='true'")
+            + " style='" + (lk.style || "") + "' title='" + esc(say) + "' aria-label='" + esc(say) + "'>" + esc(lk.label) + "</span>";
+        };
+        var tall = height || el._lcH;
+        return findHtml() + "<div class='lc-dg-mxbox' style='" + (/^[\d.]+(em|rem|px|%)$/.test(colWidth) ? "--lc-col-w:" + colWidth + ";" : "") + (tall ? "max-height:" + tall + "px" : "") + "'>"
+          + "<table class='lc-dg-mx" + (marks ? " lc-dg-marks" : "") + "'><thead><tr><th scope='col'>"
+          + esc([rowF, byF].map(function (c) { return window.lcPrettifyKey ? window.lcPrettifyKey(c) : c; }).join(" × ")) + "</th>"
+          + colVals.map(function (c) { return head(c, byF, cn[c], "col"); }).join("") + "</tr></thead><tbody>"
+          + rowVals.map(function (w) {
+              return "<tr>" + head(w, rowF, rn[w], "row") + colVals.map(function (c) {
+                var here = at[JSON.stringify([w, c])] || [];
+                return "<td class='lc-dg-mcell" + (here.length ? "" : " lc-dg-mnone") + "' data-val='" + esc(c) + "' data-rval='" + esc(w) + "'>"
+                  + here.map(function (i) { return marks ? mark(i, w, c) : cardOf(sorted[i], shown); }).join("") + "</td>";
+              }).join("") + "</tr>";
+            }).join("") + "</tbody></table></div>";
+      }
       function boardHtml() {
         var shown = cols.filter(function (c) { return c !== byF; });
-        var cardOf = function (row) {
+        var colH = height || el._lcH;
+        return findHtml()
+          + "<div class='lc-dg-cols" + (stackOn ? " lc-dg-stack" : "") + "' role='list' style='"
+            + (/^[\d.]+(em|rem|px|%)$/.test(colWidth) ? "--lc-col-w:" + colWidth + ";" : "")
+            + (stackOn && colH ? "max-height:" + colH + "px;overflow-y:auto;" : "")
+            + "'>" + colVals.map(function (v, nth) {
+            var rows = sorted.filter(function (r) { return (r[byF] == null ? "" : String(r[byF])) === v; });
+            var look = colLook(v);
+            return "<section class='lc-dg-col' data-val='" + esc(v) + "' role='listitem' aria-label='" + esc(look.label + ", " + rows.length) + "'" + (stackOn ? " style='--lc-in-l:" + insets(nth, colVals.length)[0] + ";--lc-in-r:" + insets(nth, colVals.length)[1] + "'" : "") + ">"
+              + "<header class='lc-dg-col-head'><span class='lc-dg-chip' style='" + (look.style || "") + "'>" + esc(look.label) + "</span><b class='lc-dg-col-n'>" + rows.length + "</b></header>"
+              + "<div class='lc-dg-col-body'" + (colH && !stackOn ? " style='max-height:" + colH + "px'" : "") + ">" + rows.map(function (r) { return cardOf(r, shown); }).join("") + "</div></section>";
+          }).join("") + "</div>";
+      }
+      function cardOf(row, shown) {
           var idx = sorted.indexOf(row), key = row.obj != null ? "o:" + row.obj : "i:" + idx;
           var mv = moves(row), cur = row[byF] == null ? "" : String(row[byF]), ci = colVals.indexOf(cur);
           var arrow = function (d) {
@@ -2841,7 +2986,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             var ok = m.some(function (x) { return x.ok; });
             var tip = (m[0].verb ? (window.lcPrettifyKey ? window.lcPrettifyKey(m[0].verb) : m[0].verb) + " → " : "→ ") + look.label + (ok ? "" : " — " + m[0].hint);
             return "<button type='button' class='lc-dg-cmove" + (ok ? "" : " lc-dg-off") + "' data-row='" + idx + "' data-to='" + esc(v) + "'"
-              + " title='" + esc(tip) + "' aria-label='" + esc(tip) + "'>" + (stackOn ? (d < 0 ? "↑" : "↓") : (d < 0 ? "‹" : "›")) + "</button>";
+              + " title='" + esc(tip) + "' aria-label='" + esc(tip) + "'>" + (stackOn && !rowF ? (d < 0 ? "↑" : "↓") : (d < 0 ? "‹" : "›")) + "</button>";
           };
           /* a state or a dressed enum is a chip, in one row under the title, as on the
              column's head (Michel, 2026-12-09, "chips: go"); the rest are lines */
@@ -2869,12 +3014,12 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             + cardFold(row) + cardButtons(row, idx)
             /* the chips sit on the last line, between ‹ and › (Michel, 2026-12-09) */
             + "<div class='lc-dg-card-moves'>" + arrow(-1) + "<div class='lc-dg-card-chips'>" + chips.join("") + "</div>" + arrow(1) + "</div></div>";
-        };
-        var colH = height || el._lcH;
+        }
+      function findHtml() {
         /* only a field the cards show gets toggles: an author's default on a field kept
            out of the columns stays fixed — a visitor cannot reopen what no chip names */
         var chipCols = cols.filter(function (c, i, a) {
-          var f = model.fields[c]; return a.indexOf(c) === i && c !== byF && f && !f.hidden && (f.state || f.enum && f.enum.length && f.dress && Object.keys(f.dress).length);
+          var f = model.fields[c]; return a.indexOf(c) === i && c !== byF && c !== rowF && f && !f.hidden && (f.state || f.enum && f.enum.length && f.dress && Object.keys(f.dress).length);
         });
         var toggles = chipCols.map(function (c) {
           var f = model.fields[c], all = f.state ? (model.states || []) : f.enum;
@@ -2885,17 +3030,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           }).join("") + "</span>";
         }).join("");
         return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the cards' aria-label='filter the cards'>"
-            + (toggles ? "<div class='lc-dg-ctogrow'>" + toggles + "</div>" : "") + "</div>" : "")
-          + "<div class='lc-dg-cols" + (stackOn ? " lc-dg-stack" : "") + "' role='list' style='"
-            + (/^[\d.]+(em|rem|px|%)$/.test(colWidth) ? "--lc-col-w:" + colWidth + ";" : "")
-            + (stackOn && colH ? "max-height:" + colH + "px;overflow-y:auto;" : "")
-            + "'>" + colVals.map(function (v, nth) {
-            var rows = sorted.filter(function (r) { return (r[byF] == null ? "" : String(r[byF])) === v; });
-            var look = colLook(v);
-            return "<section class='lc-dg-col' data-val='" + esc(v) + "' role='listitem' aria-label='" + esc(look.label + ", " + rows.length) + "'" + (stackOn ? " style='--lc-in-l:" + insets(nth, colVals.length)[0] + ";--lc-in-r:" + insets(nth, colVals.length)[1] + "'" : "") + ">"
-              + "<header class='lc-dg-col-head'><span class='lc-dg-chip' style='" + (look.style || "") + "'>" + esc(look.label) + "</span><b class='lc-dg-col-n'>" + rows.length + "</b></header>"
-              + "<div class='lc-dg-col-body'" + (colH && !stackOn ? " style='max-height:" + colH + "px'" : "") + ">" + rows.map(cardOf).join("") + "</div></section>";
-          }).join("") + "</div>";
+            + (toggles ? "<div class='lc-dg-ctogrow'>" + toggles + "</div>" : "") + "</div>" : "");
       }
 
       /* a list kept in a database: 💾 Save sends what changed, ↻ reads it again */
@@ -2977,7 +3112,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
          follows needs none. */
       /* ▦ ⇄ ▥ the reader's switch, on every class grid with a state or an enum */
       if (byF) corner = "<button class='lc-dg-cbtn lc-dg-viewbtn" + (colsOn ? " lc-dg-view-on" : "") + "' type='button' aria-pressed='" + colsOn + "'"
-        + " title='" + (colsOn ? "back to rows" : "as columns, by " + esc(byF)) + (byCands.length > 1 ? " — hold to choose: " + esc(byCands.join(", ")) : "") + "'"
+        + " title='" + (colsOn ? "back to rows" : "as columns, by " + esc(byF) + (rowF ? " and " + esc(rowF) : "")) + (byCands.length > 1 ? " — hold to choose: " + esc(byCands.join(", ")) : "") + "'"
         + " aria-label='" + (colsOn ? "show as rows" : "show as columns") + "'>" + (colsOn ? "▦" : "▥") + "</button>" + corner;
       var cardOn = !!(lcId && document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']"));
       var cardWritten = lcId && !cardOn && document.querySelector(".lc-form[data-bound='" + lcId + "']:not(.lc-dg-ondemand-card)");
@@ -2987,7 +3122,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           + " aria-label='" + (cardOn ? "hide the card" : "show the card") + "'>☷</button>" + corner;
       /* 🔎 where it helps: a list longer than ten rows (or a filter already on) */
       /* …and on cards that wear chips: 🔎 is where their toggles live */
-      var chipsHere = colsOn && model && cols.some(function (c) { var f = model.fields[c]; return c !== byF && f && (f.state || f.dress && Object.keys(f.dress).length); });
+      var chipsHere = colsOn && model && cols.some(function (c) { var f = model.fields[c]; return c !== byF && c !== rowF && f && (f.state || f.dress && Object.keys(f.dress).length); });
       if (fOn || data.length > 10 || chipsHere) corner = "<button class='lc-dg-cbtn lc-dg-findbtn" + (fOn ? " lc-dg-find-on" : "") + "' type='button' aria-pressed='" + fOn + "'"
         + " title='" + (fOn ? esc(fShown + " of " + data.length + " rows — tap to clear the filter") : "filter the rows") + "'"
         + " aria-label='" + (fOn ? "clear the filter" : "filter the rows") + "'>🔎" + (fOn ? "<b>" + fShown + "</b>" : "") + "</button>" + corner;
@@ -3074,10 +3209,14 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (window.requestAnimationFrame) requestAnimationFrame(arm); else arm();
       })();
       if (colsOn && Object.keys(was).length && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
-        bodyEl.querySelectorAll(".lc-dg-card[data-key]").forEach(function (c) {
-          var w = was[c.getAttribute("data-key")];
+        /* every card measured first, moved after: one by one, each move made the page lay
+           itself out again (729 ratings in a matrix: 7 s of the CRM's opening, 2026-12-22) */
+        Array.prototype.map.call(bodyEl.querySelectorAll(".lc-dg-card[data-key]"), function (c) {
+          return [c, c.getBoundingClientRect()];
+        }).forEach(function (m) {
+          var c = m[0], n = m[1], w = was[c.getAttribute("data-key")];
           if (!w || !c.animate) return;
-          var n = c.getBoundingClientRect(), dx = w.left - n.left, dy = w.top - n.top;
+          var dx = w.left - n.left, dy = w.top - n.top;
           if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
           c.animate([{ transform: "translate(" + dx + "px," + dy + "px)", boxShadow: "0 8px 20px rgba(15,23,42,.18)" },
                      { transform: "none", boxShadow: "0 1px 2px rgba(15,23,42,.08)" }],
@@ -3437,7 +3576,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           setTimeout(function () { if (pendingNew === mark) pendingNew = null; }, 30000);
           /* under a master: the new object takes the picked master row in the
              field this grid filters on (filter="company=obj") */
-          var under = filterKeys && masterRow && masterRow[filterKeys.master] != null ? [filterKeys.local, String(masterRow[filterKeys.master])] : null;
+          var under = filterKeys && filterKeys.local.indexOf(".") < 0 && masterRow && masterRow[filterKeys.master] != null ? [filterKeys.local, String(masterRow[filterKeys.master])] : null;
           window.lcModelOp(bindId, { t: "new", kind: kind && kind !== bindId ? kind : "", under: under },
             "_lc_new(" + JSON.stringify(bindId) + "," + (kind && kind !== bindId ? JSON.stringify(kind) : "None")
               + (under ? "," + JSON.stringify(under[0]) + "," + JSON.stringify(under[1]) : "") + ")");
@@ -3644,13 +3783,30 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         render(window.lcDatasets[bindId] || data);
       };
       /* a hold (or a right click) lists the fields the columns may stand on; "—" is rows */
+      /* …then the fields the rows may stand on: two fields make a matrix */
+      var setRows = function (c) { rowsChoice = c; try { localStorage.setItem(viewKey + ":rows", c); } catch (e2) {} };
+      var pretty = function (c) { return window.lcPrettifyKey ? window.lcPrettifyKey(c) : c; };
       var chooseBy = function () {
         if (!window.lcPickMenu) return;
-        window.lcPickMenu(vb, byCands.map(function (c) {
+        window.lcPickMenu(vb, (rowF ? dims : byCands).map(function (c) {
           var f = model.fields[c], vals = (f.enum || []).slice(0, 4).map(function (v) {
             return f.state ? window.lcStateLook(model, v).label : (f.dress ? window.lcEnumLook(f, v).label : v); }).join(" · ");
           return { v: c, label: "▥ " + (window.lcPrettifyKey ? window.lcPrettifyKey(c) : c) + (f.state ? " (state)" : "") + " — " + vals + ((f.enum || []).length > 4 ? " …" : ""), cur: colsOn && c === byF };
-        }), function (c) { if (c) setView(true, c); else setView(false); });
+        }).concat(byF ? dims.filter(function (c) { return c !== byF; }).map(function (c) {
+          return { v: "rows:" + c, label: "▤ rows: " + pretty(c), cur: colsOn && c === rowF };
+        }) : []).concat(rowF ? [{ v: "swap:", label: "⇄ swap columns and rows", cur: false }, { v: "rows:", label: "▤ no rows, columns only", cur: false }] : []), function (c) {
+          if (!c) { setView(false); return; }
+          var was = byF, wasRow = rowF;
+          if (c === "swap:") { setRows(was); setView(true, wasRow); return; }
+          if (c.indexOf("rows:") === 0) {
+            setRows(c.slice(5));
+            /* columns alone stand on a state or an enum, never on a long list of references */
+            setView(true, c === "rows:" && byCands.indexOf(was) < 0 ? byCands[0] || was : was);
+            return;
+          }
+          if (c === wasRow) setRows(was);
+          setView(true, c);
+        });
       };
       var held = false, holdT = null;
       /* the release after a hold sends a click: swallowed, or it would close the list it opened */
@@ -3662,12 +3818,12 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       if (vb) {
         vb.addEventListener("pointerdown", function () {
           held = false;
-          if (byCands.length < 2) return;
+          if (dims.length < 2) return;
           holdT = setTimeout(function () { held = true; swallowNext(); chooseBy(); }, 450);
         });
         ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { vb.addEventListener(ev, function () { clearTimeout(holdT); }); });
         vb.addEventListener("contextmenu", function (e) {
-          if (byCands.length < 2) return;
+          if (dims.length < 2) return;
           e.preventDefault(); e.stopPropagation(); clearTimeout(holdT);
           if (!held) { held = true; swallowNext(); chooseBy(); }
         });
@@ -3678,15 +3834,17 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         });
       }
       if (colsOn) {
-        var moveTo = function (row, to, anchor) {
-          var m = moves(row)[to];
-          if (!m) { window.lcGridSay(bindId, "⛔ no way from " + colLook(row[byF] == null ? "" : String(row[byF])).label + " to " + colLook(to).label); return; }
+        var moveTo = function (row, to, anchor, on, then) {
+          on = on || byF;
+          var m = moves(row, on)[to];
+          if (!m) { window.lcGridSay(bindId, "⛔ no way from " + colLook(row[on] == null ? "" : String(row[on]), on).label + " to " + colLook(to, on).label); return; }
           var go = function (x) {
             if (!x.ok) { window.lcGridSay(bindId, "⛔ " + x.verb + " " + x.hint); return; }
             if (x.verb) window.lcModelOp(bindId, { t: "verb", obj: String(row.obj), verb: x.verb },
               "_lc_verb(" + JSON.stringify(bindId) + "," + JSON.stringify(String(row.obj)) + "," + JSON.stringify(x.verb) + ")");
-            else window.lcModelOp(bindId, { t: "set", obj: String(row.obj), col: byF, val: x.set },
-              "_lc_set(" + JSON.stringify(bindId) + "," + JSON.stringify(String(row.obj)) + "," + JSON.stringify(byF) + "," + JSON.stringify(x.set) + ")");
+            else window.lcModelOp(bindId, { t: "set", obj: String(row.obj), col: on, val: x.set },
+              "_lc_set(" + JSON.stringify(bindId) + "," + JSON.stringify(String(row.obj)) + "," + JSON.stringify(on) + "," + JSON.stringify(x.set) + ")");
+            if (then) then();
           };
           /* two transitions lead there: the reader says which */
           if (m.length > 1 && window.lcPickMenu) window.lcPickMenu(anchor, m.map(function (x, i) {
@@ -3741,6 +3899,41 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             cols$.forEach(function (c) { c.classList.remove("lc-dg-col-ok", "lc-dg-col-no", "lc-dg-col-home", "lc-dg-col-over"); });
           });
         });
+        /* A DROP IN A CELL changes the column's field, the row's, or both — each by its own
+           rule; a cell lights only when every change it needs is allowed */
+        var cells$ = el.querySelectorAll(".lc-dg-mcell");
+        var cellMoves = function (row, cell) {
+          var need = [];
+          [[byF, "data-val"], [rowF, "data-rval"]].forEach(function (p) {
+            var to = cell.getAttribute(p[1]);
+            if ((row[p[0]] == null ? "" : String(row[p[0]])) !== to) need.push([p[0], to]);
+          });
+          return need;
+        };
+        if (cells$.length) {
+          el.querySelectorAll(".lc-dg-card[draggable]").forEach(function (cd) {
+            cd.addEventListener("dragstart", function () {
+              var row = sorted[parseInt(cd.getAttribute("data-row"), 10)];
+              if (!row) return;
+              cells$.forEach(function (c) {
+                var need = cellMoves(row, c);
+                c.classList.toggle("lc-dg-col-ok", !!need.length && need.every(function (n) { var m = moves(row, n[0])[n[1]]; return m && m.some(function (x) { return x.ok; }); }));
+              });
+            });
+            cd.addEventListener("dragend", function () { cells$.forEach(function (c) { c.classList.remove("lc-dg-col-ok", "lc-dg-col-over"); }); });
+          });
+          cells$.forEach(function (c) {
+            c.addEventListener("dragover", function (e) { if (dragKey != null && c.classList.contains("lc-dg-col-ok")) { e.preventDefault(); c.classList.add("lc-dg-col-over"); } });
+            c.addEventListener("dragleave", function () { c.classList.remove("lc-dg-col-over"); });
+            c.addEventListener("drop", function (e) {
+              e.preventDefault();
+              var row = dragKey != null ? sorted[parseInt(dragKey, 10)] : null;
+              if (!row || !c.classList.contains("lc-dg-col-ok")) return;
+              var need = cellMoves(row, c);
+              moveTo(row, need[0][1], c, need[0][0], need[1] ? function () { moveTo(row, need[1][1], c, need[1][0]); } : null);
+            });
+          });
+        }
         cols$.forEach(function (c) {
           c.addEventListener("dragover", function (e) { if (dragKey != null && c.classList.contains("lc-dg-col-ok")) { e.preventDefault(); c.classList.add("lc-dg-col-over"); } });
           c.addEventListener("dragleave", function () { c.classList.remove("lc-dg-col-over"); });
