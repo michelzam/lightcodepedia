@@ -32,7 +32,7 @@ class Datagrid(Block):
     col_width    = Attr(str)                     # a column's width in columns view — "12em"
     labels       = Attr(bool, True)              # a card's lines name their field; false: the value alone
     stack        = Attr(bool)                    # columns view, each column a full-width row, the first on top
-    indent       = Attr(str)                     # stacked rows step in from — "left", "right", or "left, right" (a funnel)
+    indent       = Attr(str)                     # stacked rows step in, % of the width a row: "left, right" as numbers — "6, 6" a funnel, "-6, -6" a tree
     databars     = Attr(str, of="source")        # columns with a bar behind each number; true: every number
 
     @source.getter

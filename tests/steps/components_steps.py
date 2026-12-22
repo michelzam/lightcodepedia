@@ -1931,15 +1931,15 @@ def step_cols_beside(context, gid):
     assert len(b) > 1 and all(y["l"] >= x["r"] and abs(y["t"] - x["t"]) < 2 for x, y in zip(b, b[1:])), b
 
 
-@then('the columns of "{gid}" stack as rows, each stepping in from "{sides}"')
-def step_cols_stacked(context, gid, sides):
+@then('the columns of "{gid}" stack as rows, each stepping "{left}" on the left and "{right}" on the right')
+def step_cols_stacked(context, gid, left, right):
     b = _col_boxes(context, gid)
-    want = [s.strip() for s in sides.split(",")]
+    way = lambda d: "in" if d > 3 else "out" if d < -3 else "not"
     assert len(b) > 1, b
     for x, y in zip(b, b[1:]):
         assert y["t"] >= x["b"], ("not under the one before", b)
-        assert (y["l"] > x["l"] + 3) == ("left" in want), ("left", b)
-        assert (y["r"] < x["r"] - 3) == ("right" in want), ("right", b)
+        assert way(y["l"] - x["l"]) == left, ("left", b)
+        assert way(x["r"] - y["r"]) == right, ("right", b)
 
 
 @then('the rows of "{gid}" fit their board')

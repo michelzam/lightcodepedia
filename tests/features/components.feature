@@ -712,14 +712,15 @@ Feature: Component gallery behaviors
     When I unfold the details of the card "Diallo" in "families_bare"
     Then that fold does not read "Since"
 
-  Scenario: ▥ stack="true" — the columns as rows, the first on top; indent= steps them in, a staircase or a funnel
+  Scenario: ▥ stack="true" — the columns as rows, the first on top; indent= steps them in or out: a staircase, a funnel, a Christmas tree
     Michel, 2026-12-22, on the AERS board: "looks like a funnel, but maybe we could switch it so attraction is on top";
-    "go rows with indent left, and/or right to cover both cases".
+    "go rows with indent left, and/or right to cover both cases"; "go numbers", a negative one makes the tree.
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
     Then the columns of "families_cols" stand side by side
-    And the columns of "moments_funnel" stack as rows, each stepping in from "left, right"
-    And the columns of "families_stairs" stack as rows, each stepping in from "left"
+    And the columns of "moments_funnel" stack as rows, each stepping "in" on the left and "in" on the right
+    And the columns of "moments_tree" stack as rows, each stepping "out" on the left and "out" on the right
+    And the columns of "families_stairs" stack as rows, each stepping "in" on the left and "not" on the right
     When I start dragging the card "Poster" in "moments_funnel"
     And I drop it on the column "engage"
     Then the card "Poster" in "moments_funnel" stands in the column "engage"
@@ -730,7 +731,7 @@ Feature: Component gallery behaviors
     Given the screen is a phone held upright
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
-    Then the columns of "moments_funnel" stack as rows, each stepping in from "left, right"
+    Then the columns of "moments_funnel" stack as rows, each stepping "in" on the left and "in" on the right
     And the rows of "moments_funnel" fit their board
 
   Scenario: ▥ held, a grid with several enums or states lets the reader choose which one the columns stand on

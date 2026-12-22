@@ -187,8 +187,7 @@ Auto-included by docs/_layouts/default.html.
 /* ▥ THE COLUMNS STACKED (stack=): each one a full-width row, its cards side by side; indent= steps the rows in */
 .lc-dg-cols.lc-dg-stack { flex-direction: column; align-items: stretch; overflow-x: visible; scroll-snap-type: none; }
 .lc-dg-stack > .lc-dg-col { flex: 0 0 auto; }
-.lc-dg-stack.lc-dg-in-left > .lc-dg-col { margin-left: calc(var(--lc-step) * var(--lc-nth) * var(--lc-squeeze, 1)); }
-.lc-dg-stack.lc-dg-in-right > .lc-dg-col { margin-right: calc(var(--lc-step) * var(--lc-nth) * var(--lc-squeeze, 1)); }
+.lc-dg-stack > .lc-dg-col { margin-left: calc(var(--lc-in-l, 0%) * var(--lc-squeeze, 1)); margin-right: calc(var(--lc-in-r, 0%) * var(--lc-squeeze, 1)); }
 .lc-dg-stack .lc-dg-col-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--lc-col-w, 13em)), 1fr)); overflow-y: visible; }
 @media (max-width: 640px) { .lc-dg-stack { --lc-squeeze: .35; } }
 @media (max-width: 640px) { .lc-dg-col { flex-basis: 85%; } .lc-dg-cols { scroll-snap-type: x mandatory; } }
@@ -2175,10 +2174,19 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     var bareLines = el.getAttribute("labels") === "false";   /* ▥ the value alone on a card's lines: labels="false" */
     /* ▥ THE COLUMNS AS ROWS (Michel, 2026-12-22, the AERS board: "looks like a funnel … attraction
        on top, success on bottom", "rows with indent left, and/or right to cover both cases"):
-       stack="true" lays each column as a full-width row, the first on top; indent="left, right"
-       steps every row in from that side — one side a staircase, both a funnel */
+       stack="true" lays each column as a full-width row, the first on top; indent="6, 6" steps
+       the rows in, left and right, in % of the width a row ("go numbers", same day): positive
+       narrows downwards (a funnel), negative widens downwards (a Christmas tree, the last row
+       the widest), 0 stays; one number is both sides */
     var stackOn = /^(true|1|on|yes)$/i.test((el.getAttribute("stack") || "").trim());
-    var indents = (el.getAttribute("indent") || "").toLowerCase().split(/[\s,]+/).filter(function (s) { return s === "left" || s === "right"; });
+    var indents = (el.getAttribute("indent") || "").split(",").map(function (x) { return parseFloat(x) || 0; });
+    if (indents.length < 2) indents[1] = indents[0];
+    /* the two insets of row i of n; past 60 % in all, every step shrinks alike: the narrowest row stays readable */
+    var insets = function (i, n) {
+      var at = function (k) { return indents.slice(0, 2).map(function (d) { return Math.abs(d) * (d < 0 ? n - 1 - k : k); }); };
+      var most = Math.max.apply(null, [at(0), at(n - 1)].map(function (p) { return p[0] + p[1]; })), f = most > 60 ? 60 / most : 1;
+      return at(i).map(function (x) { return (x * f).toFixed(2) + "%"; });
+    };
     /* columns="topic, title": the table SHOWS these, in this order, and still
        PUBLISHES the whole row — a narrow list on the left of a bound card that
        reads every field (Michel, 2026-10-04, the stories example). */
@@ -2878,14 +2886,13 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         }).join("");
         return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the cards' aria-label='filter the cards'>"
             + (toggles ? "<div class='lc-dg-ctogrow'>" + toggles + "</div>" : "") + "</div>" : "")
-          + "<div class='lc-dg-cols" + (stackOn ? " lc-dg-stack" + indents.map(function (s) { return " lc-dg-in-" + s; }).join("") : "") + "' role='list' style='"
+          + "<div class='lc-dg-cols" + (stackOn ? " lc-dg-stack" : "") + "' role='list' style='"
             + (/^[\d.]+(em|rem|px|%)$/.test(colWidth) ? "--lc-col-w:" + colWidth + ";" : "")
-            /* 6 % a step, less when many rows: the last keeps at least two thirds of the width */
-            + (stackOn ? "--lc-step:" + Math.min(6, (indents.length > 1 ? 18 : 36) / Math.max(1, colVals.length - 1)).toFixed(2) + "%;" + (colH ? "max-height:" + colH + "px;overflow-y:auto;" : "") : "")
+            + (stackOn && colH ? "max-height:" + colH + "px;overflow-y:auto;" : "")
             + "'>" + colVals.map(function (v, nth) {
             var rows = sorted.filter(function (r) { return (r[byF] == null ? "" : String(r[byF])) === v; });
             var look = colLook(v);
-            return "<section class='lc-dg-col' data-val='" + esc(v) + "' role='listitem' aria-label='" + esc(look.label + ", " + rows.length) + "'" + (stackOn ? " style='--lc-nth:" + nth + "'" : "") + ">"
+            return "<section class='lc-dg-col' data-val='" + esc(v) + "' role='listitem' aria-label='" + esc(look.label + ", " + rows.length) + "'" + (stackOn ? " style='--lc-in-l:" + insets(nth, colVals.length)[0] + ";--lc-in-r:" + insets(nth, colVals.length)[1] + "'" : "") + ">"
               + "<header class='lc-dg-col-head'><span class='lc-dg-chip' style='" + (look.style || "") + "'>" + esc(look.label) + "</span><b class='lc-dg-col-n'>" + rows.length + "</b></header>"
               + "<div class='lc-dg-col-body'" + (colH && !stackOn ? " style='max-height:" + colH + "px'" : "") + ">" + rows.map(cardOf).join("") + "</div></section>";
           }).join("") + "</div>";

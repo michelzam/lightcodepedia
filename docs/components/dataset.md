@@ -731,10 +731,19 @@ value.
 **`stack="true"`** lays each column as a full-width row, the first on top, its
 cards side by side: better than columns when one of them is much longer than
 the others. A card moves with ↑ and ↓, or dragged to another row.
-**`indent=`** steps each row in a little more than the one above:
-`"left"` a staircase, `"right"` the same from the other side, `"left, right"` a
-funnel. The steps follow the order of the values, never the number of cards.
-There, `col_width=` is the least width of a card.
+**`indent="6, 6"`** steps the rows in from the left and from the right, in
+percent of the width, one step a row:
+
+| `indent=` | shape |
+|---|---|
+| `"6, 6"`, or `"6"` | a funnel: each row narrower than the one above |
+| `"-6, -6"` | a Christmas tree: each row wider, the last one full |
+| `"6, 0"` | a staircase from the left; `"0, 6"` from the right |
+| `"6, -6"` | a slant: every row as wide, each further right |
+
+The steps follow the order of the values, never the number of cards; when
+they would leave the narrowest row under 40 % of the width, they all shrink
+alike. There, `col_width=` is the least width of a card.
 
 ```csv
 moment,what,phase
@@ -754,10 +763,13 @@ class Moment(Object, source="moments"):
 {: .model }
 
 [a learner's road, as a funnel](#)
-{: .datagrid source="Moment" view="columns" by="phase" stack="true" indent="left, right" labels="false" #moments_funnel }
+{: .datagrid source="Moment" view="columns" by="phase" stack="true" indent="6, 6" labels="false" #moments_funnel }
+
+[the same road, as a Christmas tree](#)
+{: .datagrid source="Moment" view="columns" by="phase" stack="true" indent="-6, -6" labels="false" #moments_tree }
 
 [the families, as a staircase](#)
-{: .datagrid source="Family" view="columns" by="stage" stack="true" indent="left" #families_stairs }
+{: .datagrid source="Family" view="columns" by="stage" stack="true" indent="6, 0" #families_stairs }
 
 ## 🕗 Born with a default — a value, or a function
 
