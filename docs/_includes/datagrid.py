@@ -31,6 +31,8 @@ class Datagrid(Block):
     fold         = Attr(str, of="source")        # fields behind a card's details fold, comma-separated
     col_width    = Attr(str)                     # a column's width in columns view — "12em"
     labels       = Attr(bool, True)              # a card's lines name their field; false: the value alone
+    stack        = Attr(bool)                    # columns view, each column a full-width row, the first on top
+    indent       = Attr(str)                     # stacked rows step in from — "left", "right", or "left, right" (a funnel)
     databars     = Attr(str, of="source")        # columns with a bar behind each number; true: every number
 
     @source.getter

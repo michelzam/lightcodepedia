@@ -1918,6 +1918,48 @@ def step_cards_bare(context, bare, named):
     expect(context.page.locator("[data-lc-id=%s] .lc-dg-card-line span" % named).first).to_be_attached(timeout=10_000)
 
 
+# ── ▥ the columns as rows, stepping in (Michel, 2026-12-22, the AERS funnel) ──
+def _col_boxes(context, gid):
+    context.page.locator(_g(gid) + " .lc-dg-card").first.wait_for(state="visible", timeout=30_000)
+    return context.page.evaluate("""(s) => [...document.querySelectorAll(s + ' .lc-dg-col')].map(c => {
+      const r = c.getBoundingClientRect(); return {l: r.left, r: r.right, t: r.top, b: r.bottom}; })""", _g(gid))
+
+
+@then('the columns of "{gid}" stand side by side')
+def step_cols_beside(context, gid):
+    b = _col_boxes(context, gid)
+    assert len(b) > 1 and all(y["l"] >= x["r"] and abs(y["t"] - x["t"]) < 2 for x, y in zip(b, b[1:])), b
+
+
+@then('the columns of "{gid}" stack as rows, each stepping in from "{sides}"')
+def step_cols_stacked(context, gid, sides):
+    b = _col_boxes(context, gid)
+    want = [s.strip() for s in sides.split(",")]
+    assert len(b) > 1, b
+    for x, y in zip(b, b[1:]):
+        assert y["t"] >= x["b"], ("not under the one before", b)
+        assert (y["l"] > x["l"] + 3) == ("left" in want), ("left", b)
+        assert (y["r"] < x["r"] - 3) == ("right" in want), ("right", b)
+
+
+@then('the rows of "{gid}" fit their board')
+def step_rows_fit(context, gid):
+    got = context.page.evaluate("(s) => { const c = document.querySelector(s + ' .lc-dg-cols'); return [c.scrollWidth, c.clientWidth]; }", _g(gid))
+    assert got[0] <= got[1] + 1, got
+
+
+@then('the card "{name}" in "{gid}" stands in the column "{col}"')
+def step_card_in_col(context, name, gid, col):
+    expect(context.page.locator(_g(gid) + " .lc-dg-col[data-val='%s'] .lc-dg-card" % col).filter(has_text=name)).to_have_count(1, timeout=8_000)
+
+
+@when('I press ↓ on the card "{name}" in "{gid}"')
+def step_card_down(context, name, gid):
+    b = _card(context, gid, name).locator(".lc-dg-cmove[data-to]").last
+    assert b.inner_text().strip() == "↓", b.inner_text()
+    b.click()
+
+
 @then('that fold does not read "{text}"')
 def step_fold_not(context, text):
     expect(context.lc_fold).not_to_contain_text(text)

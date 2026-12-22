@@ -712,6 +712,27 @@ Feature: Component gallery behaviors
     When I unfold the details of the card "Diallo" in "families_bare"
     Then that fold does not read "Since"
 
+  Scenario: ▥ stack="true" — the columns as rows, the first on top; indent= steps them in, a staircase or a funnel
+    Michel, 2026-12-22, on the AERS board: "looks like a funnel, but maybe we could switch it so attraction is on top";
+    "go rows with indent left, and/or right to cover both cases".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the columns of "families_cols" stand side by side
+    And the columns of "moments_funnel" stack as rows, each stepping in from "left, right"
+    And the columns of "families_stairs" stack as rows, each stepping in from "left"
+    When I start dragging the card "Poster" in "moments_funnel"
+    And I drop it on the column "engage"
+    Then the card "Poster" in "moments_funnel" stands in the column "engage"
+    When I press ↓ on the card "Nguyen" in "families_stairs"
+    Then the card "Nguyen" in "families_stairs" stands in the column "met"
+
+  Scenario: ▥ stacked rows on a phone fit the screen, with nothing to scroll sideways
+    Given the screen is a phone held upright
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the columns of "moments_funnel" stack as rows, each stepping in from "left, right"
+    And the rows of "moments_funnel" fit their board
+
   Scenario: ▥ held, a grid with several enums or states lets the reader choose which one the columns stand on
     Michel, 2026-12-06: "when a grid has multiple states and enums, a long press/tap on that button should offer
     to choose between which. Example: Touches".

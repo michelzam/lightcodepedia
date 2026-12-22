@@ -726,6 +726,39 @@ value.
 [the same families, the values alone](#)
 {: .datagrid source="Family" view="columns" by="stage" fold="since" col_width="12em" labels="false" #families_bare }
 
+### ▥ The columns as rows, and as a funnel
+
+**`stack="true"`** lays each column as a full-width row, the first on top, its
+cards side by side: better than columns when one of them is much longer than
+the others. A card moves with ↑ and ↓, or dragged to another row.
+**`indent=`** steps each row in a little more than the one above:
+`"left"` a staircase, `"right"` the same from the other side, `"left, right"` a
+funnel. The steps follow the order of the values, never the number of cards.
+There, `col_width=` is the least width of a card.
+
+```csv
+moment,what,phase
+Open house,a visitor builds something in minutes,attract
+Poster,one line you can read from the door,attract
+First app,iPad or laptop: it runs the same day,engage
+Portfolio,work an employer can open and run,succeed
+```
+{: .dataset #moments }
+
+```python
+class Moment(Object, source="moments"):
+    moment = Attr(str)
+    what = Attr(str)
+    phase = Attr(str, enum=["attract:blue:🧲", "engage:gold:🔥", "succeed:purple:🏅"], required=True)
+```
+{: .model }
+
+[a learner's road, as a funnel](#)
+{: .datagrid source="Moment" view="columns" by="phase" stack="true" indent="left, right" labels="false" #moments_funnel }
+
+[the families, as a staircase](#)
+{: .datagrid source="Family" view="columns" by="stage" stack="true" indent="left" #families_stairs }
+
 ## 🕗 Born with a default — a value, or a function
 
 An attribute's default is what a newborn gets: `note = Attr(str, default="hello")`,
