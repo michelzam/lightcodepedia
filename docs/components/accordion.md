@@ -161,6 +161,34 @@ You just unfolded it. Click the heading again to tuck it away. Notice the
 heading kept its size and its emoji: no new widget, the accordion took the
 heading as its handle.
 
+## 🗂 A long page wears its outline
+
+A page with **three folded headings or more** — this one has four — shows them
+in its left margin, nothing to write: a thin strip of icons, each heading's
+own emoji (else its number, else its first letter). **Hover** the strip and
+the names unfold; the section you are reading is lit; a **click** opens a
+section and takes you to it. On a phone, a tablet or a narrow window there is
+no margin to hover, so a **🗂** button at the bottom left opens the same list.
+
+It lists the page's own folded headings: not the panels of a fence, nor a
+heading folded inside another. It stays out of slides, reels, embedded pages
+and print.
+
+### 🥐 Morning
+{: .accordion #morning }
+
+Coffee first, then the inbox.
+
+### 🥪 Noon
+{: .accordion #noon }
+
+A walk is worth more than a sandwich at the desk.
+
+### 🌙 Evening
+{: .accordion #evening }
+
+Write down the one thing for tomorrow.
+
 ## 💤 A panel is lazy — unless you say `!`
 
 A fenced panel renders when a reader opens it. That is what keeps a page

@@ -745,7 +745,8 @@ Feature: Component gallery behaviors
     Then that card says "it echoes"
     When I hold ▥ on the grid "rooms_crossref"
     And I choose "swap" in the pick list
-    Then the crossref "rooms_crossref" reads "Library, Corner café, Old gym" across and "Cosy, Holds 40, Costs nothing" down
+    Then the crossref "rooms_crossref" reads "Old gym, Library, Corner café" across and "Cosy, Holds 40, Costs nothing" down
+    And no part of the page says a setting names no column
     When I hold ▥ on the grid "tickets_grid"
     And I choose "rows: Priority" in the pick list
     Then the grid "tickets_grid" is a crossref
@@ -864,3 +865,28 @@ Feature: Component gallery behaviors
     When I tap "›" under the pages "demo"
     Then of the pages "demo", only "paged_two" shows, with its question, "2 / 2"
 
+
+  Scenario: 🗂 A page of three folded headings or more wears its outline in the left margin
+    Michel, 2026-12-22: "the accordions are not that easy to navigate, so I wonder if a outline on the left
+    margin, displayeble on hover could help"; "Go outline".
+    When I navigate to "/components/accordion"
+    And I wait for the page to be interactive
+    Then the outline is a strip in the left margin, its icons "🎪 🥐 🥪 🌙", clear of the text, no name shown
+    When I hover the outline
+    Then it says "Morning" and "Evening"
+    When I choose "Evening" in the outline
+    Then the section "evening" is open, in sight and lit in the outline
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the page has no outline
+
+  Scenario: 🗂 On a phone the outline is a button, its list closed again by a choice
+    Given the screen is a phone held upright
+    When I navigate to "/components/accordion"
+    And I wait for the page to be interactive
+    Then the outline is a button, clear of the mode pill
+    When I tap the outline's button
+    Then it says "Morning" and "Evening"
+    When I choose "Noon" in the outline
+    Then the section "noon" is open, in sight and lit in the outline
+    And the outline's list is closed

@@ -242,7 +242,7 @@ bricks on a green plate) feeds the same board — next step.
     colKnobs(cls).forEach(function (a) {
       var v = (b.deco.match(new RegExp("(?:\\s|\\{:)" + a.attr + "=\"([^\"]*)\"")) || [])[1];
       if (!v || v.trim().charAt(0) === "=") return;
-      v.split(/[,;]/).map(function (x) { return x.replace(/:.*$/, "").trim(); }).filter(Boolean).forEach(function (n) { if (!have[n.toLowerCase()]) bad.push(a.attr + "=" + n); });
+      v.split(/[,;]/).map(function (x) { return x.replace(/:.*$/, "").trim().replace(/^-\s*/, ""); }).filter(Boolean).forEach(function (n) { if (!have[n.toLowerCase()] && !(window.lcColumnThrough && window.lcColumnThrough(srcOfBrick(list, b), n))) bad.push(a.attr + "=" + n); });
     });
     return bad;
   }

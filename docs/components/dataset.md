@@ -836,9 +836,10 @@ columns, then **▤ rows**, then **⇄ swap** and **no rows** — kept for this
 reader. A tap on a mark or a card selects it, and ☷ opens its card, to read
 the reason or change the value. Dragging a card to another cell changes both
 fields, each by its own rule; a reference never changes by a drop. The rows
-follow the grid's `sort=` when they are references (`sort="room.name"` reads
-the field on the room itself, and `filter="room.town=obj"` works the same way), `height=` keeps the heads
-in sight while it scrolls, and `stack=` has no effect here.
+follow the grid's `sort=` when they are references; `sort="room.name"` reads
+the field on the room itself and orders the rooms wherever they stand, rows or
+columns, and `filter="room.town=obj"` follows the reference the same way.
+`height=` keeps the heads in sight while it scrolls; `stack=` has no effect here.
 
 ## 🕗 Born with a default — a value, or a function
 

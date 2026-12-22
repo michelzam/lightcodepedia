@@ -2753,16 +2753,23 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         fShown = sorted.length;   /* 🔎's count says what the cards show */
       }
       if (colsOn) {
-        /* a reference's columns follow the referenced list, only those met here; the rows
-           do too, or the grid's own sort= when it has one (companies, best first) */
+        /* a reference's heads follow the referenced list, only those met here — or the grid's
+           sort= when it goes through that field (sort="company.rank": companies best first, on
+           the rows or, swapped, on the columns); a plain sort orders the rows */
+        var bySort = function (c) {
+          if (!model.fields[c].ref || sortCol === null) return false;
+          var p = String(sortCol).split(".");
+          return p.length > 1 ? p[0] === c : c === rowF;
+        };
+        var inOrder = function (c) { var out = []; sorted.forEach(function (r) { var v = r[c] == null ? "" : String(r[c]); if (out.indexOf(v) < 0) out.push(v); }); return out; };
         var met = function (c) { var m = {}; sorted.forEach(function (r) { m[r[c] == null ? "" : String(r[c])] = 1; }); return m; };
         var inList = function (c) {
           var f = model.fields[c], m = met(c);
           return f.ref ? ((window.lcDatasets || {})[f.ref] || []).map(function (r) { return String(r.obj); }).filter(function (v) { return m[v]; }) : (f.enum || []).map(String);
         };
-        if (model.fields[byF].ref) colVals = inList(byF);
+        if (model.fields[byF].ref) colVals = bySort(byF) ? inOrder(byF) : inList(byF);
         if (rowF) {
-          rowVals = model.fields[rowF].ref && sortCol !== null ? [] : inList(rowF);
+          rowVals = bySort(rowF) ? [] : inList(rowF);
           sorted.forEach(function (r) { var v = r[rowF] == null ? "" : String(r[rowF]); if (rowVals.indexOf(v) < 0) rowVals.push(v); });
         }
         /* a value the class does not list still gets its column, at the end */

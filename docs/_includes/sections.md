@@ -88,6 +88,35 @@ Auto-included by docs/_layouts/default.html.
 .lc-acc-section > details > summary > h3, .lc-acc-section > details > summary > h4 {
   margin: 0; border: 0; font-size: 1.15em; }
 
+/* 🗂 THE PAGE'S OUTLINE (Michel, 2026-12-22: "the accordions are not that easy to navigate …
+   a outline on the left margin, displayable on hover", "Go outline"): a page of three folded
+   headings or more shows them as a strip of icons in the left margin, the names on hover, the
+   one being read lit. Without a mouse or without a margin it is a button above the mode pill. */
+.lc-outline { position: fixed; z-index: 900; font-size: .88rem; line-height: 1.2; }
+.lc-outline ul { list-style: none; margin: 0; padding: .3em; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden auto; max-height: calc(100vh - 200px); }
+.lc-outline li { margin: 0; padding: 0; }
+.lc-outline li button { display: flex; align-items: center; gap: .55em; width: 100%; min-height: 2.3em; padding: 0 .45em; border: 0; border-radius: 8px; background: none; color: #475569; font: inherit; text-align: left; cursor: pointer; white-space: nowrap; }
+.lc-outline li button:hover { background: #f1f5f9; color: #0f172a; }
+.lc-outline li button[aria-current] { background: #e6f0ff; color: #0b4f99; font-weight: 600; box-shadow: inset 3px 0 #0066cc; }
+.lc-outline button:focus-visible { outline: 2px solid #0066cc; outline-offset: -2px; }
+.lc-ol-icon { flex: 0 0 1.5em; text-align: center; font-size: 1.1em; }
+.lc-ol-name { overflow: hidden; text-overflow: ellipsis; max-width: 20em; }
+.lc-ol-strip { left: .5rem; top: 50%; transform: translateY(-50%); }
+.lc-ol-strip .lc-ol-open { display: none; }
+.lc-ol-strip:not(:hover):not(:focus-within) .lc-ol-name { max-width: 0; margin-left: -.55em; }
+.lc-ol-strip .lc-ol-name { transition: max-width .18s ease; }
+.lc-ol-strip:hover ul, .lc-ol-strip:focus-within ul { box-shadow: 0 8px 26px rgba(15,23,42,.18); }
+.lc-ol-button { left: .8em; bottom: calc(1.2rem + 56px); }
+.lc-ol-button .lc-ol-open { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #d0e3f5; background: #fff; font-size: 1.15em; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.lc-ol-button ul { display: none; position: absolute; left: 0; bottom: 52px; max-width: calc(100vw - 1.6em); box-shadow: 0 8px 26px rgba(15,23,42,.18); }
+.lc-ol-button.lc-ol-shown ul { display: block; }
+.lc-ol-button li button { min-height: 44px; }
+.lc-ol-button .lc-ol-name { max-width: calc(100vw - 6em); }
+body.lc-slides-active .lc-outline, body.lc-reel-active .lc-outline, .lc-embed-mode .lc-outline, html.lc-app-mode .lc-outline { display: none; }
+.lc-acc-section { scroll-margin-top: 64px; }
+@media print { .lc-outline { display: none; } }
+@media (prefers-reduced-motion: reduce) { .lc-ol-strip .lc-ol-name { transition: none; } }
+
 .lc-radio-group { margin: 1em 0; }
 .lc-radio-options { margin-bottom: 1em; padding: 0.6em 1em; background: #f5f5f5; border-radius: 6px; display: flex; flex-wrap: wrap; gap: 0.2em 0; }
 .lc-radio-options label { margin-right: 1.4em; cursor: pointer; font-weight: 500; }
@@ -249,7 +278,96 @@ Auto-included by docs/_layouts/default.html.
       (n === h ? sum : body).appendChild(n);
       n = nx;
     }
+    outlineSoon();
   }
+
+  /* 🗂 the outline: the page's own folded headings — not one inside another section, a tab,
+     a pad's preview or a page shown in a window */
+  var OL_MIN = 3, olT = null, olNav = null, olSecs = [], olTick = false;
+  function outlineSoon() { clearTimeout(olT); olT = setTimeout(outline, 200); }
+  function outlineSections() {
+    return Array.prototype.filter.call(document.querySelectorAll("main .lc-acc-section"), function (w) {
+      return w.offsetParent !== null && !w.parentNode.closest(".lc-accordion, .lc-tabs, .lc-mdpad, .lc-runner-win, .lc-behind-pane");
+    });
+  }
+  function outline() {
+    olSecs = outlineSections();
+    if (olNav) { olNav.remove(); olNav = null; }
+    if (olSecs.length < OL_MIN) return;
+    olNav = document.createElement("nav");
+    olNav.setAttribute("aria-label", "the page's sections");
+    olNav.className = "lc-outline";
+    var open = document.createElement("button");
+    open.type = "button"; open.className = "lc-ol-open"; open.textContent = "🗂";
+    open.title = "the page's sections"; open.setAttribute("aria-label", "the page's sections"); open.setAttribute("aria-expanded", "false");
+    var ul = document.createElement("ul");
+    olSecs.forEach(function (w, i) {
+      var h = w.querySelector(":scope > details > summary > h1, :scope > details > summary > h2, :scope > details > summary > h3, :scope > details > summary > h4");
+      var text = ((h || w.querySelector("summary")).textContent || "").replace(/\s+/g, " ").trim();
+      /* its own emoji is its icon; else its number, else its first letter */
+      var m = /\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*/u.exec(text);
+      var name = m ? (text.slice(0, m.index) + text.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim() : text;
+      var li = document.createElement("li"), b = document.createElement("button"), ic = document.createElement("span"), nm = document.createElement("span");
+      ic.className = "lc-ol-icon"; ic.setAttribute("aria-hidden", "true"); ic.textContent = m ? m[0] : (/^\d+/.exec(text) || [text.charAt(0)])[0];
+      nm.className = "lc-ol-name"; nm.textContent = name || text;
+      b.type = "button"; b.setAttribute("aria-label", name || text); b.appendChild(ic); b.appendChild(nm);
+      b.addEventListener("click", function () { goTo(w); });
+      li.appendChild(b); ul.appendChild(li);
+    });
+    olNav.appendChild(open); olNav.appendChild(ul);
+    open.addEventListener("click", function () { shown(!olNav.classList.contains("lc-ol-shown")); });
+    olNav.addEventListener("keydown", function (e) { if (e.key === "Escape") { shown(false); if (document.activeElement) document.activeElement.blur(); } });
+    document.body.appendChild(olNav);
+    outlineShape(); outlineCurrent();
+  }
+  function shown(on) {
+    if (!olNav) return;
+    olNav.classList.toggle("lc-ol-shown", on);
+    olNav.querySelector(".lc-ol-open").setAttribute("aria-expanded", String(on));
+  }
+  /* a strip where a mouse can hover it and the margin has room for it, a button elsewhere */
+  function outlineShape() {
+    if (!olNav || !olSecs[0]) return;
+    var strip = olSecs[0].getBoundingClientRect().left >= 64 && (!window.matchMedia || window.matchMedia("(hover: hover)").matches);
+    olNav.classList.toggle("lc-ol-strip", strip);
+    olNav.classList.toggle("lc-ol-button", !strip);
+  }
+  function outlineCurrent() {
+    olTick = false;
+    if (!olNav) return;
+    if (olSecs.some(function (w) { return !w.isConnected; })) { outlineSoon(); return; }
+    var at = 0, line = window.innerHeight * 0.4;
+    olSecs.forEach(function (w, i) { if (w.getBoundingClientRect().top <= line) at = i; });
+    /* the foot of the page: a short last section never climbs to the line */
+    if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
+        && olSecs[olSecs.length - 1].getBoundingClientRect().top < window.innerHeight) at = olSecs.length - 1;
+    if (olAsked && olAsked.isConnected) at = olSecs.indexOf(olAsked);
+    olNav.querySelectorAll("li button").forEach(function (b, i) {
+      if (i === at) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+    });
+  }
+  /* the section just asked for stays the lit one until the reader scrolls by themselves */
+  var olAsked = null;
+  function goTo(w) {
+    if (!w.isConnected) { outlineSoon(); return; }
+    var d = w.querySelector(":scope > details"), sum = d && d.querySelector("summary");
+    if (d) d.open = true;
+    shown(false);
+    olAsked = w;
+    if (sum) sum.focus({ preventScroll: true });   /* the keyboard goes on from there, and the names fold back */
+    w.scrollIntoView({ block: "start", behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    outlineCurrent();
+  }
+  ["wheel", "touchmove", "keydown"].forEach(function (ev) {
+    window.addEventListener(ev, function (e) { if (olAsked && !(olNav && olNav.contains(e.target))) olAsked = null; }, { passive: true });
+  });
+  window.addEventListener("scroll", function () { if (olNav && !olTick) { olTick = true; requestAnimationFrame(outlineCurrent); } }, { passive: true });
+  window.addEventListener("resize", function () { outlineShape(); });
+  document.addEventListener("click", function (e) { if (olNav && !olNav.contains(e.target)) shown(false); });
+  /* a page replaced by another (the runner): its outline goes with it */
+  if (window.MutationObserver && document.querySelector("main"))
+    new MutationObserver(function () { if (olSecs.length && !olSecs[0].isConnected) { olSecs = []; outlineSoon(); } })
+      .observe(document.querySelector("main"), { childList: true, subtree: true });
 
   function upgradeTabsInline(el) {
     var sections = parseSections(el);

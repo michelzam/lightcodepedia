@@ -433,6 +433,20 @@ body.lc-xray-deco [visible^="="]:not(.lc-vis-show)::before { content: "🚪 shut
     /* sort="-knowledge" names knowledge: the minus is the order, not the name */
     return String(v == null ? "" : v).split(/[,;]/).map(function (x) { return x.replace(/:.*$/, "").trim().replace(/^-\s*/, ""); }).filter(Boolean);
   }
+  /* "company.rank" — a column of the class the field points at (Michel's snapshot, 2026-12-22: the
+     crossref wore "sort = company.rank — not a column of Rating" while it sorted by it) */
+  window.lcColumnThrough = function (src, name) {
+    var path = String(name).split("."), cls = src;
+    if (path.length < 2) return false;
+    for (var i = 0; i < path.length; i++) {
+      var m = (window.lcModels || {})[cls];
+      if (!m || !m.fields) return i > 0;          /* that class is not on the page yet: nothing to say */
+      var f = m.fields[path[i]];
+      if (i === path.length - 1) return !!f || path[i] === "obj" || path[i] === "id";
+      if (!f || !f.ref) return false;
+      cls = f.ref;
+    }
+  };
   function gateCheck(w) {
     var knobs; try { knobs = JSON.parse(w.getAttribute("data-lc-cols") || "{}"); } catch (e) { return null; }
     var src = sourceOfPart(w), cols = src ? columnsOf(src) : null;
@@ -445,7 +459,7 @@ body.lc-xray-deco [visible^="="]:not(.lc-vis-show)::before { content: "🚪 shut
       if (k === "compute") return;
       var v = knobs[k];
       if (String(v).charAt(0) === "=") { v = (w._lcResolved || {})[k]; if (v == null) return; }
-      namesIn(v).forEach(function (n) { if (!have[n.toLowerCase()]) bad.push({ knob: k, name: n, near: near(n, cols) }); });
+      namesIn(v).forEach(function (n) { if (!have[n.toLowerCase()] && !window.lcColumnThrough(src, n)) bad.push({ knob: k, name: n, near: near(n, cols) }); });
     });
     return { source: src, columns: cols, bad: bad };
   }

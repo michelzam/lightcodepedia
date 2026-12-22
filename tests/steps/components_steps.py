@@ -2213,3 +2213,76 @@ def step_mx_phone(context, gid):
       const x0 = th.getBoundingClientRect().left; b.scrollLeft = 200;
       return { moved: b.scrollLeft, dx: Math.abs(th.getBoundingClientRect().left - x0), w: b.getBoundingClientRect().right, v: innerWidth }; }""", _g(gid))
     assert got["moved"] > 100 and got["dx"] < 4 and got["w"] <= got["v"] + 1, got
+
+
+_OL = """() => { const n = document.querySelector('.lc-outline'); if (!n) return null;
+  const r = n.getBoundingClientRect(), t = document.querySelector('main .lc-acc-section').getBoundingClientRect(), p = document.querySelector('.lc-slides-fab');
+  const names = [...n.querySelectorAll('.lc-ol-name')].filter(x => x.getClientRects().length && x.getBoundingClientRect().width > 8).map(x => x.textContent);
+  return { strip: n.classList.contains('lc-ol-strip'), left: r.left, right: r.right, bottom: r.bottom, text: t.left, pill: p ? p.getBoundingClientRect().top : 1e9,
+           icons: [...n.querySelectorAll('.lc-ol-icon')].map(x => x.textContent).join(' '), names }; }"""
+
+
+def _outline(context):
+    context.page.wait_for_selector(".lc-outline", timeout=15_000)
+    return context.page.evaluate(_OL)
+
+
+@then('the outline is a strip in the left margin, its icons "{icons}", clear of the text, no name shown')
+def step_ol_strip(context, icons):
+    context.page.mouse.move(700, 300)
+    context.page.wait_for_timeout(400)
+    o = _outline(context)
+    assert o["strip"] and o["icons"] == icons and o["right"] < o["text"] and not o["names"], o
+
+
+@when("I hover the outline")
+def step_ol_hover(context):
+    context.page.locator(".lc-outline").hover()
+    context.page.wait_for_timeout(400)
+
+
+@then('it says "{a}" and "{b}"')
+def step_ol_says(context, a, b):
+    o = _outline(context)
+    assert a in o["names"] and b in o["names"], o
+
+
+@when('I choose "{name}" in the outline')
+def step_ol_choose(context, name):
+    context.page.locator(".lc-outline li button", has_text=name).first.click()
+
+
+@then('the section "{sid}" is open, in sight and lit in the outline')
+def step_ol_there(context, sid):
+    context.page.wait_for_function("""(id) => { const w = document.getElementById(id), r = w.getBoundingClientRect(), n = document.querySelector('.lc-outline');
+      const lit = n.querySelector('[aria-current] .lc-ol-name'), title = w.querySelector('summary').textContent.replace(/\\p{Extended_Pictographic}\\uFE0F?/gu, '').replace(/\\s+/g, ' ');
+      return w.querySelector('details').open && r.top >= 40 && r.top < innerHeight * .9 && lit && title.includes(lit.textContent); }""", arg=sid, timeout=10_000)
+
+
+@then("the page has no outline")
+def step_ol_none(context):
+    context.page.wait_for_timeout(1200)
+    assert not context.page.evaluate("() => !!document.querySelector('.lc-outline')")
+
+
+@then("the outline is a button, clear of the mode pill")
+def step_ol_button(context):
+    o = _outline(context)
+    assert not o["strip"] and not o["names"] and o["left"] >= 0 and o["bottom"] <= o["pill"], o
+
+
+@when("I tap the outline's button")
+def step_ol_tap(context):
+    context.page.locator(".lc-ol-open").click()
+
+
+@then("the outline's list is closed")
+def step_ol_closed(context):
+    assert not _outline(context)["names"]
+
+
+@then("no part of the page says a setting names no column")
+def step_gate_quiet(context):
+    context.page.wait_for_timeout(600)
+    got = context.page.evaluate("() => [window.lcColumnsReport(), [...document.querySelectorAll('.lc-gate2')].map(x => x.textContent)]")
+    assert got == [[], []], got
