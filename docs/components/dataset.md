@@ -585,7 +585,7 @@ and say what they need; a tap
 on a row selects it (a row is always selected), and a **double click** on
 another cell — or a second tap on the selected row — opens it for typing,
 the old value selected, the edit going through the object
-(`editable="false"` closes them); **➕ New** and **🗑 Delete** are there
+(`editable="false"` closes them, and takes ➕ New away: a board to read, not to fill); **➕ New** and **🗑 Delete** are there
 without a line of yours, every object is born with them. A class with
 subclasses on the page — `Foster(Family)` here — makes ➕ New a pick: a
 Family or a Foster, and the new row is selected. A Foster's gutter carries its
@@ -710,7 +710,9 @@ Three knobs make the cards a board people act on without a menu:
   word after `:` is the button's label; without one, the verb's own name.
   One click, the verb runs, the card moves.
 - **`fold="since"`** — those fields behind a **details** fold on the card;
-  a web address there is a link. The card stays short until a reader asks.
+  a web address there is a link, a page of the site (`/lab/site/bootcamps#try`)
+  a ▶ link that opens here, and a `mailto:` a ✉️ link that shows its subject,
+  never an address. The card stays short until a reader asks.
 - **`col_width="12em"`** — a narrower or wider column, so six fit a page.
 - **`labels="false"`** — the value alone on a card's lines and in its fold,
   without the field's name: for a reader who needs the words, not the form.

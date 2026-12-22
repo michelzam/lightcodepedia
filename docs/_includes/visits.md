@@ -5,7 +5,7 @@ using what"). Activated from md + IAL: one sentence, the notice a visitor
 reads, decorated {: .visits }. No sentence, no count: the notice IS the switch.
 
 What leaves the browser, one small row per step: the page, the step
-(arrive, press, check red/green, guide, heard, ask, edit, open, contact, link,
+(arrive, press, check red/green, guide, heard, ask, edit, open — a fold or a board card's details —, contact — a mail, its subject —, link,
 stay = seconds the page was in view), the id of the part touched, phone/tablet/desktop, where the visitor came from
 (a host name, or ?from=…), and a visit number that lives for the tab only.
 No name, no cookie, no text a visitor typed, no key. A learner's rows add
@@ -228,7 +228,12 @@ Auto-included by docs/_layouts/default.html.
       if ((el = t.closest(".lc-avatar-trigger"))) return send("guide", el.getAttribute("story") || "tour");
       if ((el = t.closest(".lc-agent-send"))) return send("ask", idOf(el));
       if ((el = t.closest(".lc-button"))) return once("press", idOf(el));
-      if ((el = t.closest("a[href^='mailto:']"))) return send("contact", "mail");
+      /* a mail names its subject, never an address: a catalog card's
+         "Pilot: Databases…" says which course was asked for (2026-12-22) */
+      if ((el = t.closest("a[href^='mailto:']"))) {
+        var subj = ""; try { subj = decodeURIComponent((/[?&]subject=([^&]*)/.exec(el.getAttribute("href")) || [])[1] || ""); } catch (e) {}
+        return send("contact", "mail", subj);
+      }
       if ((el = t.closest("a[href]"))) {
         var h = el.getAttribute("href") || "";
         if (h.charAt(0) === "/" && h.charAt(1) !== "/") {
@@ -244,6 +249,11 @@ Auto-included by docs/_layouts/default.html.
     document.addEventListener("toggle", function (ev) {
       var t = ev.target;
       if (t && t.open && t.closest && t.closest(".lc-accordion")) once("open", idOf(t));
+      /* a board card's details opened: which card — its title — in
+         which grid (Michel, 2026-12-22: the catalog counts each course) */
+      var card = t && t.open && t.classList && t.classList.contains("lc-dg-card-fold") && t.closest(".lc-dg-card");
+      var head = card && card.querySelector(".lc-dg-card-top b");
+      if (card) once("open", (head ? head.textContent : "").trim(), idOf(card));
     }, true);
   }
 

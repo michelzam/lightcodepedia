@@ -2792,9 +2792,19 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           var v = row[c] == null ? "" : String(row[c]);
           if (!v) return "";
           var name = esc(window.lcPrettifyKey ? window.lcPrettifyKey(c) : c);
-          var val = /^https?:\/\/\S+$/.test(v.trim())
-            ? "<a href='" + esc(v.trim()) + "' target='_blank' rel='noopener'>" + esc(v.trim().replace(/^https?:\/\/(www\.)?/, "")) + " ↗</a>"
-            : esc(v);
+          /* a web address, a page of this site (/path) or a mail (mailto:)
+             is a link (Michel, 2026-12-22, the course catalog: a card's fold
+             plays a page of its course, or asks for a pilot). A mail shows its
+             subject, never an address; a page opens here, counted as a link. */
+          var t = v.trim(), val;
+          if (/^https?:\/\/\S+$/.test(t))
+            val = "<a href='" + esc(t) + "' target='_blank' rel='noopener'>" + esc(t.replace(/^https?:\/\/(www\.)?/, "")) + " ↗</a>";
+          else if (/^\/[^\/\s]\S*$/.test(t))
+            val = "<a href='" + esc(t) + "'>▶ " + esc(t.split("#")[0]) + "</a>";
+          else if (/^mailto:\S*$/.test(t)) {
+            var subj = ""; try { subj = decodeURIComponent((/[?&]subject=([^&]*)/.exec(t) || [])[1] || ""); } catch (e) {}
+            val = "<a href='" + esc(t) + "'>✉️ " + esc(subj || "write") + "</a>";
+          } else val = esc(v);
           return "<div class='lc-dg-card-line'>" + (bareLines ? "" : "<span>" + name + "</span> ") + val + "</div>";
         }).join("");
         return lines ? "<details class='lc-dg-card-fold'><summary>details</summary>" + lines + "</details>" : "";
@@ -2933,7 +2943,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         + (!dbR && !liveSrc && roRemote ? "<button class='lc-dg-cbtn lc-dg-refresh lc-dg-roreload' type='button' title='read it again — the list lives elsewhere' aria-label='read the list again'>↻</button>" : "")
         + (filePath ? "<button class='lc-dg-cbtn lc-dg-filesave" + (fileDirty ? " lc-dg-pending" : "") + "' type='button'" + (fileDirty || fileEl._lcSaving ? "" : " disabled")
            + " title='" + esc((fileDirty ? "changes not saved yet — keep these rows (" : "nothing new to save (") + filePath + ")") + "' aria-label='💾 save'>💾</button>" : "")
-        + (model && !window.lcDerivedClass(model) ? "<button class='lc-dg-cbtn lc-dg-new' type='button' title='a new " + esc(bindId) + "' aria-label='a new " + esc(bindId) + "'>＋</button>" : "");
+        /* editable="false" is a reading grid: no ＋ either (Michel, 2026-12-22:
+           a visitor of the course catalog could add a course to the board) */
+        + (model && !window.lcDerivedClass(model) && editSaid !== "false" ? "<button class='lc-dg-cbtn lc-dg-new' type='button' title='a new " + esc(bindId) + "' aria-label='a new " + esc(bindId) + "'>＋</button>" : "");
       /* ☷ THE CARD ON DEMAND (Michel, 2026-12-06: "I would start with a simple card
          (master/detail) under the grid"): a class grid with an id shows or hides,
          under itself, the card that follows its picked row — the page's own card
