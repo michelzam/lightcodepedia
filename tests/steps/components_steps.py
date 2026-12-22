@@ -2149,7 +2149,7 @@ def _matrix(context, gid):
     return context.page.evaluate(_MX, _g(gid))
 
 
-@then('the matrix "{gid}" reads "{across}" across and "{down}" down')
+@then('the crossref "{gid}" reads "{across}" across and "{down}" down')
 def step_mx_heads(context, gid, across, down):
     m = _matrix(context, gid)
     assert (", ".join(m["across"]), ", ".join(m["down"])) == (across, down), m
@@ -2175,12 +2175,12 @@ def step_mx_card(context, text):
       return c && (c.innerText.includes(t) || [...c.querySelectorAll('input,textarea')].some(i => i.value.includes(t))); }""", arg=[context.mx, text], timeout=10_000)
 
 
-@then('the grid "{gid}" is a matrix')
+@then('the grid "{gid}" is a crossref')
 def step_mx_is(context, gid):
     _matrix(context, gid)
 
 
-@then('the grid "{gid}" is no matrix')
+@then('the grid "{gid}" is no crossref')
 def step_mx_not(context, gid):
     context.page.wait_for_function("(s) => !document.querySelector(s + ' .lc-dg-mx') && document.querySelector(s + ' .lc-dg-col')", arg=_g(gid), timeout=10_000)
 
@@ -2206,7 +2206,7 @@ def step_mx_kept(context):
       return o && String(o.priority) === p && String(o.channel) === c; }""", arg=context.mx_want, timeout=10_000)
 
 
-@then('the matrix "{gid}" scrolls in its box, its row names staying in sight')
+@then('the crossref "{gid}" scrolls in its box, its row names staying in sight')
 def step_mx_phone(context, gid):
     _matrix(context, gid)
     got = context.page.evaluate("""(s) => { const b = document.querySelector(s + ' .lc-dg-mxbox'), th = b.querySelector('tbody th');

@@ -771,7 +771,7 @@ class Moment(Object, source="moments"):
 [the families, as a staircase](#)
 {: .datagrid source="Family" view="columns" by="stage" stack="true" indent="6, 0" #families_stairs }
 
-### ▦ Two fields: a matrix
+### ▦ Two fields: a crossref
 
 **`by="criterion, room"`** names two fields: the first makes the columns, the
 second the rows, and a cell holds what stands at the crossing. Each may be a
@@ -826,10 +826,10 @@ class RoomRating(Object, source="room_ratings"):
 {: .model }
 
 [which room for the open house?](#)
-{: .datagrid source="RoomRating" view="columns" by="criterion, room" columns="criterion, room, rating" sort="-room.seats" #rooms_matrix }
+{: .datagrid source="RoomRating" view="columns" by="criterion, room" columns="criterion, room, rating" sort="-room.seats" #rooms_crossref }
 
 [the tickets, by priority and channel](#)
-{: .datagrid source="Ticket" view="columns" by="priority, channel" columns="ticket, priority, channel" col_width="11em" #tickets_matrix }
+{: .datagrid source="Ticket" view="columns" by="priority, channel" columns="ticket, priority, channel" col_width="11em" #tickets_crossref }
 
 The reader chooses too: **hold ▥** on any class grid and the list offers the
 columns, then **▤ rows**, then **⇄ swap** and **no rows** — kept for this

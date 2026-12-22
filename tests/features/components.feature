@@ -734,32 +734,32 @@ Feature: Component gallery behaviors
     Then the columns of "moments_funnel" stack as rows, each stepping "in" on the left and "in" on the right
     And the rows of "moments_funnel" fit their board
 
-  Scenario: ▦ by= two fields — a matrix: references as heads, a rating as a mark, an empty cell shown; the reader chooses the rows
+  Scenario: ▦ by= two fields — a crossref: references as heads, a rating as a mark, an empty cell shown; the reader chooses the rows
     Michel, 2026-12-22: "a matrix view (as an extension of the columns view), where the dimensions can also be
     choosen dynamically"; "go matrix … criterion x company = rating".
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
-    Then the matrix "rooms_matrix" reads "Cosy, Holds 40, Costs nothing" across and "Old gym, Library, Corner café" down
-    And in "rooms_matrix" the cell "Old gym" × "Cosy" says "1", and "Corner café" × "Costs nothing" is empty
-    When I tap the mark "Old gym" × "Cosy" in "rooms_matrix" and open its card
+    Then the crossref "rooms_crossref" reads "Cosy, Holds 40, Costs nothing" across and "Old gym, Library, Corner café" down
+    And in "rooms_crossref" the cell "Old gym" × "Cosy" says "1", and "Corner café" × "Costs nothing" is empty
+    When I tap the mark "Old gym" × "Cosy" in "rooms_crossref" and open its card
     Then that card says "it echoes"
-    When I hold ▥ on the grid "rooms_matrix"
+    When I hold ▥ on the grid "rooms_crossref"
     And I choose "swap" in the pick list
-    Then the matrix "rooms_matrix" reads "Library, Corner café, Old gym" across and "Cosy, Holds 40, Costs nothing" down
+    Then the crossref "rooms_crossref" reads "Library, Corner café, Old gym" across and "Cosy, Holds 40, Costs nothing" down
     When I hold ▥ on the grid "tickets_grid"
     And I choose "rows: Priority" in the pick list
-    Then the grid "tickets_grid" is a matrix
+    Then the grid "tickets_grid" is a crossref
     When I hold ▥ on the grid "tickets_grid"
     And I choose "no rows" in the pick list
-    Then the grid "tickets_grid" is no matrix
-    When I drag the first ticket of "tickets_matrix" to another priority and another channel
+    Then the grid "tickets_grid" is no crossref
+    When I drag the first ticket of "tickets_crossref" to another priority and another channel
     Then that ticket keeps both
 
-  Scenario: ▦ a matrix on a phone scrolls sideways inside its own box, the rows' names in sight
+  Scenario: ▦ a crossref on a phone scrolls sideways inside its own box, the rows' names in sight
     Given the screen is a phone held upright
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
-    Then the matrix "tickets_matrix" scrolls in its box, its row names staying in sight
+    Then the crossref "tickets_crossref" scrolls in its box, its row names staying in sight
 
   Scenario: ▥ held, a grid with several enums or states lets the reader choose which one the columns stand on
     Michel, 2026-12-06: "when a grid has multiple states and enums, a long press/tap on that button should offer
