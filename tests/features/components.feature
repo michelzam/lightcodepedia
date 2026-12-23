@@ -693,6 +693,20 @@ Feature: Component gallery behaviors
     When I tap ▦ on the grid "tickets_grid"
     Then the grid "tickets_grid" shows rows again
 
+  Scenario: ▥ empty columns fold to thin strips — hover, focus or a dragged card opens one, a card landing unfolds it
+    Michel, 2026-12-22: "[multiple] empty columns could be folded by defaut and unfolded on hovering, so we can
+    see data"; "Go folded columns".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then in "email_cols" every empty column is a strip that still says its name, and the others are full columns
+    When I hover the first folded column of "email_cols"
+    Then that column is as wide as the others, and folds again when I leave
+    When I press › on the card "Nguyen" in "families_cols"
+    Then in "families_cols" the column "asked" is folded and "met" is not
+    When I start dragging the card "Diallo" in "families_cols"
+    And the dragged card enters the column "asked" of "families_cols"
+    Then in "families_cols" the column "asked" is open
+
   Scenario: ▥ a card wears its verbs as buttons and folds its details
     Michel, 2026-12-09, the Spring 2027 teaser: "a one-click + Add to my résumé", "expandable details",
     "no separate oversized form".

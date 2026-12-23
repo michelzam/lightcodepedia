@@ -2286,3 +2286,54 @@ def step_gate_quiet(context):
     context.page.wait_for_timeout(600)
     got = context.page.evaluate("() => [window.lcColumnsReport(), [...document.querySelectorAll('.lc-gate2')].map(x => x.textContent)]")
     assert got == [[], []], got
+
+
+_COLW = """(s) => [...document.querySelectorAll(s + ' .lc-dg-col')].map(c => ({ v: c.dataset.val, n: c.querySelectorAll('.lc-dg-card').length,
+  w: Math.round(c.getBoundingClientRect().width), said: c.querySelector('.lc-dg-chip').getBoundingClientRect().height > 15 && c.querySelector('.lc-dg-chip').textContent.trim() }))"""
+
+
+def _colw(context, gid):
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-col", timeout=20_000)
+    context.page.wait_for_timeout(500)
+    return context.page.evaluate(_COLW, _g(gid))
+
+
+@then('in "{gid}" every empty column is a strip that still says its name, and the others are full columns')
+def step_fold_all(context, gid):
+    context.page.mouse.move(2, 2)
+    c = _colw(context, gid)
+    assert sum(1 for x in c if not x["n"]) >= 2 and any(x["n"] for x in c), c
+    assert all((x["w"] > 150) if x["n"] else (x["w"] < 60 and x["said"]) for x in c), c
+
+
+@when('I hover the first folded column of "{gid}"')
+def step_fold_hover(context, gid):
+    context.page.locator(_g(gid) + " .lc-dg-col-empty").first.hover()
+    context.fold = gid
+
+
+@then("that column is as wide as the others, and folds again when I leave")
+def step_fold_open(context):
+    c = _colw(context, context.fold)
+    full = [x["w"] for x in c if x["n"]][0]
+    assert abs([x for x in c if not x["n"]][0]["w"] - full) < 4, c
+    context.page.mouse.move(2, 2)
+    assert [x for x in _colw(context, context.fold) if not x["n"]][0]["w"] < 60
+
+
+@then('in "{gid}" the column "{a}" is folded and "{b}" is not')
+def step_fold_two(context, gid, a, b):
+    context.page.mouse.move(2, 2)
+    w = {x["v"]: x["w"] for x in _colw(context, gid)}
+    assert w[a] < 60 and w[b] > 150, w
+
+
+@when('the dragged card enters the column "{v}" of "{gid}"')
+def step_fold_drag(context, v, gid):
+    context.page.evaluate("""([s, v]) => document.querySelector(s + " .lc-dg-col[data-val='" + v + "']").dispatchEvent(new DragEvent('dragenter', { bubbles: true, dataTransfer: new DataTransfer() }))""", [_g(gid), v])
+
+
+@then('in "{gid}" the column "{v}" is open')
+def step_fold_is_open(context, gid, v):
+    w = {x["v"]: x["w"] for x in _colw(context, gid)}
+    assert w[v] > 150, w

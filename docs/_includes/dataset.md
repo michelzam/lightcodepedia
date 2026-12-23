@@ -179,6 +179,18 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-cmove.lc-dg-off { color: #cbd5e1; }
 .lc-dg-cmove-none { display: inline-block; width: 1em; }
 .lc-dg-card-dragging { opacity: .4; }
+/* EMPTY COLUMNS FOLD (Michel, 2026-12-22: "[multiple] empty columns could be folded by default and
+   unfolded on hovering, so we can see data", "Go folded columns"): while another column holds
+   cards, each empty one is a thin strip, its name upright; hover, a tap, the keyboard or a card
+   dragged onto it opens it. Never on a board with no card at all, nor in stacked rows. */
+.lc-dg-col.lc-dg-col-empty { transition: flex-basis .16s ease .09s; overflow: hidden; }
+.lc-dg-col-empty:focus-visible { outline: 2px solid #0066cc; outline-offset: 1px; }
+.lc-dg-col-empty:not(:hover):not(:focus):not(.lc-dg-col-peek) { flex-basis: 2.5em; }
+.lc-dg-col-empty:not(:hover):not(:focus):not(.lc-dg-col-peek) .lc-dg-col-n,
+.lc-dg-col-empty:not(:hover):not(:focus):not(.lc-dg-col-peek) .lc-dg-col-body { display: none; }
+.lc-dg-col-empty:not(:hover):not(:focus):not(.lc-dg-col-peek) .lc-dg-col-head { justify-content: center; padding: .45em 0; }
+.lc-dg-col-empty:not(:hover):not(:focus):not(.lc-dg-col-peek) .lc-dg-chip { writing-mode: vertical-rl; padding: .6em 0; white-space: nowrap; max-height: 14em; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .lc-dg-col.lc-dg-col-empty { transition: none; } }
 .lc-dg-col-ok { background: #eff6ff; border-color: #93c5fd; }
 .lc-dg-col-over { background: #dbeafe; border-color: #0066cc; }
 .lc-dg-col-no { opacity: .45; }
@@ -2979,7 +2991,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             + "'>" + colVals.map(function (v, nth) {
             var rows = sorted.filter(function (r) { return (r[byF] == null ? "" : String(r[byF])) === v; });
             var look = colLook(v);
-            return "<section class='lc-dg-col' data-val='" + esc(v) + "' role='listitem' aria-label='" + esc(look.label + ", " + rows.length) + "'" + (stackOn ? " style='--lc-in-l:" + insets(nth, colVals.length)[0] + ";--lc-in-r:" + insets(nth, colVals.length)[1] + "'" : "") + ">"
+            var none = !rows.length && !stackOn && sorted.length;   /* another column has the cards */
+            return "<section class='lc-dg-col" + (none ? " lc-dg-col-empty' tabindex='0" : "") + "' data-val='" + esc(v) + "' role='listitem' aria-label='" + esc(look.label + ", " + rows.length) + "'" + (stackOn ? " style='--lc-in-l:" + insets(nth, colVals.length)[0] + ";--lc-in-r:" + insets(nth, colVals.length)[1] + "'" : "") + ">"
               + "<header class='lc-dg-col-head'><span class='lc-dg-chip' style='" + (look.style || "") + "'>" + esc(look.label) + "</span><b class='lc-dg-col-n'>" + rows.length + "</b></header>"
               + "<div class='lc-dg-col-body'" + (colH && !stackOn ? " style='max-height:" + colH + "px'" : "") + ">" + rows.map(function (r) { return cardOf(r, shown); }).join("") + "</div></section>";
           }).join("") + "</div>";
@@ -3903,7 +3916,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           cd.addEventListener("dragend", function () {
             dragKey = null;
             cd.classList.remove("lc-dg-card-dragging");
-            cols$.forEach(function (c) { c.classList.remove("lc-dg-col-ok", "lc-dg-col-no", "lc-dg-col-home", "lc-dg-col-over"); });
+            cols$.forEach(function (c) { c.classList.remove("lc-dg-col-ok", "lc-dg-col-no", "lc-dg-col-home", "lc-dg-col-over", "lc-dg-col-peek"); });
           });
         });
         /* A DROP IN A CELL changes the column's field, the row's, or both — each by its own
@@ -3942,6 +3955,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           });
         }
         cols$.forEach(function (c) {
+          /* a folded column opens under the dragged card, and stays open until the drag ends */
+          c.addEventListener("dragenter", function () { if (dragKey != null) c.classList.add("lc-dg-col-peek"); });
           c.addEventListener("dragover", function (e) { if (dragKey != null && c.classList.contains("lc-dg-col-ok")) { e.preventDefault(); c.classList.add("lc-dg-col-over"); } });
           c.addEventListener("dragleave", function () { c.classList.remove("lc-dg-col-over"); });
           c.addEventListener("drop", function (e) {

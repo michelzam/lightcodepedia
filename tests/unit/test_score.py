@@ -51,3 +51,35 @@ def test_score_counts_module_bands_apart(tmp_path):
     assert r.returncode == 0, r.stderr
     row = list(csv.DictReader(open(out)))[0]
     assert row["done"] == "2" and row["done_00_00"] == "1" and row["done_01_02"] == "1", row
+
+
+def test_score_counts_the_page_own_proofs_as_the_frame_does(tmp_path):
+    """Michel, 2026-12-22 (Skander's 80/120): page 1 of module 09 holds the learner's feature
+    proof in a pad, red by design ("red first"). 🏁 Where you are — the Canvas frame Michel grades
+    from — counts the page's own proofs only, so the page is ✅; the night's read counted the pad's
+    proof too, and eleven learners lost a page. A page proof never run still counts as not green."""
+    course = tmp_path / "courses" / "demo_course" / "module_09"
+    course.mkdir(parents=True)
+    pad = "````markdown\n```gherkin\nFeature: mine\n```\n{: .feature #feature_01 }\n````\n{: .mdpad #feature_pad }\n"
+    (course / "01_feature.md").write_text("# red first\n\n" + pad + "\n[proof](#)\n{: .feature #pick_proof }\n")
+    (course / "03_run.md").write_text("# run\n\n" + pad + "\n[run](#)\n{: .feature #run_proof }\n")
+    P = V + "module_09/"
+    records = {
+        # page 1: its own proof green, the pad's red → done (the old count said not done)
+        "ada": "%s01_feature\t2/2\t1/2\t2026-12-10T10:00:00Z\tb\n" % P
+               + "%s01_feature#pick_proof\tf\tbacklog\tgreen\t2026-12-10T09:00:00Z\t2026-12-10T09:01:00Z\t1/1\n" % P
+               + "%s01_feature#feature_01\tf\t\tred\t2026-12-10T09:00:00Z\t\t3/0\n" % P,
+        # page 3: only the pad's proof ran (green), the page's own never ran → not done (the old count said done)
+        "bob": "%s03_run\t1/1\t1/1\t2026-12-10T11:00:00Z\tb\n" % P
+               + "%s03_run#feature_01\tf\t\tgreen\t2026-12-10T10:00:00Z\t2026-12-10T10:01:00Z\t1/1\n" % P,
+    }
+    for who, rec in records.items():
+        (tmp_path / "notes" / who).mkdir(parents=True)
+        (tmp_path / "notes" / who / "__progress.txt").write_text("# lc-progress v2\n" + rec)
+    out = tmp_path / "scores.csv"
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "score.py"), "--notes", str(tmp_path / "notes"),
+                        "--root", str(tmp_path), "--course", "courses/demo_course", "--max-module", "9",
+                        "--out", str(out)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    done = {x["login"]: x["done"] for x in csv.DictReader(open(out))}
+    assert done == {"ada": "1", "bob": "0"}, done

@@ -678,6 +678,11 @@ heads wear them — and moves:
   drop makes the move, a small menu asks when two transitions lead there;
 - **⋯** opens its verbs, as in a row's gutter.
 
+**An empty column folds** to a thin strip, its name upright, so the ones that
+hold cards get the room; hover it, tap it, or drag a card onto it and it opens.
+It unfolds by itself when a card lands there. A board with no card at all
+keeps its columns open.
+
 The cards glide to their new place. Everything else is the grid's: a tap
 selects (the card that follows the grid follows), ＋ adds, ☷ shows the card,
 🔎 filters the cards. Any grid on a class with a state or an enum wears
