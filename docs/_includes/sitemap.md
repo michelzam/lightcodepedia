@@ -23,7 +23,6 @@ Attributes:
 <style>
 .lc-sitemap { position: relative; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #fafafa; }
 .lc-sitemap svg { display: block; width: 100%; }
-.lc-sm-edge { stroke: #d1d5db; stroke-width: 1.5; fill: none; }
 /* Three relations, told apart at a glance. CONTAINS is the map's skeleton
    (the folder tree) and draws solid and darkest; a plain cross-link is
    thinner; a PREREQUISITE is a constraint across the tree, not part of its
@@ -34,14 +33,9 @@ Attributes:
 .lc-sm-legend { display: flex; gap: 1em; align-items: center; padding: 0.35em 0.7em; border-top: 1px solid #e5e7eb; background: #fff; font-size: 0.72em; color: #6b7280; }
 .lc-sm-legend i { display: inline-block; width: 22px; height: 0; border-top: 2px solid #9ca3af; vertical-align: middle; margin-right: 0.35em; }
 .lc-sm-legend i.pre { border-top: 2px dashed #c7b8ea; }
-.lc-sm-node circle { fill: #fff; stroke: #9ca3af; stroke-width: 1.5; cursor: pointer; }
-.lc-sm-node circle:hover { stroke: #0066cc; stroke-width: 2.5; }
 /* you are here: the page you are reading is a landmark, not just a dot */
 .lc-sm-here circle { stroke: #0066cc; stroke-width: 3; fill: #eff6ff; }
 .lc-sm-here .lc-sm-label { fill: #0b4f9e; font-weight: 700; }
-.lc-sm-label { font: 11px/1.3 ui-sans-serif,system-ui,sans-serif; fill: #374151; text-anchor: middle; pointer-events: none; }
-.lc-sm-tip { position: absolute; background: #1e1e2e; color: #cdd6f4; padding: .4em .7em; border-radius: 6px; font-size: .78em; line-height: 1.45; max-width: 200px; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .15s; }
-.lc-sm-tip.on { opacity: 1; }
 .lc-sm-tip-dots { display: flex; gap: 4px; margin-top: 4px; }
 .lc-sm-msg { display: flex; align-items: center; justify-content: center; height: 100%; color: #9ca3af; font-size: .85em; }
 </style>
@@ -127,55 +121,9 @@ Attributes:
     return m ? m[0] : null;
   }
 
-  /* ── force simulation ─────────────────────────────────── */
-  function simulate(nodes, edges, W, H) {
-    var REPEL = 4000, ATT = 0.045, REST = 130, DAMP = 0.80, CEN = 0.016;
-    var alpha = 1.0;
-    var cx = W / 2, cy = H / 2;
-    function tick() {
-      alpha *= 0.984;
-      for (var i = 0; i < nodes.length; i++) {
-        for (var j = i + 1; j < nodes.length; j++) {
-          var dx = (nodes[j].x - nodes[i].x) || 0.01, dy = (nodes[j].y - nodes[i].y) || 0.01;
-          var d = Math.sqrt(dx * dx + dy * dy), f = REPEL / (d * d);
-          var fx = f * dx / d, fy = f * dy / d;
-          nodes[i].vx -= fx; nodes[i].vy -= fy; nodes[j].vx += fx; nodes[j].vy += fy;
-        }
-      }
-      edges.forEach(function (e) {
-        var dx = e.t.x - e.s.x, dy = e.t.y - e.s.y;
-        /* containment pulls harder and rests closer: the folder tree should
-           read as clusters, with cross-links merely suggesting neighbours */
-        var tree = e.kind === "tree";
-        var d = Math.sqrt(dx * dx + dy * dy) || 1;
-        var f = ATT * (tree ? 1.9 : 0.8) * (d - (tree ? REST * 0.72 : REST));
-        var fx = f * dx / d, fy = f * dy / d;
-        if (!e.s.pin) { e.s.vx += fx; e.s.vy += fy; }
-        if (!e.t.pin) { e.t.vx -= fx; e.t.vy -= fy; }
-      });
-      nodes.forEach(function (n) {
-        if (n.pin) return;
-        /* gy: nodes used by many others float up (negative offset); heavy users sink */
-        var yTarget = cy + (n.gy || 0);
-        n.vx += (cx - n.x) * CEN * alpha; n.vy += (yTarget - n.y) * CEN * alpha;
-        n.vx *= DAMP; n.vy *= DAMP;
-        n.x = Math.max(n.r + 4, Math.min(W - n.r - 4, n.x + n.vx));
-        n.y = Math.max(n.r + 4, Math.min(H - n.r - 18, n.y + n.vy));
-      });
-      return alpha;
-    }
-    return { tick: tick, setAlpha: function (v) { alpha = v; }, getAlpha: function () { return alpha; } };
-  }
-
   /* ── render graph ─────────────────────────────────────── */
   function renderGraph(container, pages, H, hereId) {
     container.innerHTML = "";
-    var tip = document.createElement("div"); tip.className = "lc-sm-tip"; container.appendChild(tip);
-
-    var NS = "http://www.w3.org/2000/svg";
-    var svg = document.createElementNS(NS, "svg"); svg.setAttribute("height", H); container.appendChild(svg);
-    var W = container.clientWidth || 640;
-    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
 
     var slugSet = {}; pages.forEach(function (p) { slugSet[p.id] = true; });
     pages.forEach(function (p) {
@@ -191,9 +139,8 @@ Attributes:
     var nodes = pages.map(function (p) {
       var n = { id: p.id, title: p.title, url: p.url, snippet: p.snippet, fc: p.fc,
         emoji: smFirstEmoji(p.title),
-        x: W / 2 + (Math.random() - 0.5) * 180, y: H / 2 + (Math.random() - 0.5) * 180,
         here: !!(hereId && p.id === hereId),
-        vx: 0, vy: 0, pin: false, r: (hereId && p.id === hereId) ? 17 : 12, gy: 0 };
+        r: (hereId && p.id === hereId) ? 17 : 12, gy: 0 };
       nodeMap[p.id] = n; return n;
     });
 
@@ -244,123 +191,30 @@ Attributes:
       if (n.here) n.r = Math.max(n.r, 17);
     });
 
-    /* arrowhead marker */
-    var defs = document.createElementNS(NS, "defs");
-    var marker = document.createElementNS(NS, "marker");
-    marker.setAttribute("id", "lc-sm-arr"); marker.setAttribute("markerWidth", "7"); marker.setAttribute("markerHeight", "7");
-    marker.setAttribute("refX", "6"); marker.setAttribute("refY", "3"); marker.setAttribute("orient", "auto");
-    var mpath = document.createElementNS(NS, "path"); mpath.setAttribute("d", "M0,0 L0,6 L7,3 z"); mpath.setAttribute("fill", "#9ca3af");
-    marker.appendChild(mpath); defs.appendChild(marker); svg.appendChild(defs);
-
-    var eLayer = document.createElementNS(NS, "g"), nLayer = document.createElementNS(NS, "g");
-    svg.appendChild(eLayer); svg.appendChild(nLayer);
-
-    var edgeEls = edges.map(function (e) {
-      var p = document.createElementNS(NS, "path");
-      p.setAttribute("class", "lc-sm-edge lc-sm-edge-" + (e.kind || "link"));
-      p.setAttribute("marker-end", "url(#lc-sm-arr)");
-      eLayer.appendChild(p); return p;
-    });
-
     /* one line of key: nobody should have to guess what a dashed arrow means */
+    var legend = null;
     if (edges.some(function (e) { return e.kind === "prereq"; })) {
-      var legend = document.createElement("div");
+      legend = document.createElement("div");
       legend.className = "lc-sm-legend";
       legend.innerHTML = "<span><i></i>contains</span><span><i class='pre'></i>must come first</span>";
-      container.appendChild(legend);
     }
 
-    var sim = simulate(nodes, edges, W, H);
-    var raf = null;
-
-    var nodeEls = nodes.map(function (n) {
-      var g = document.createElementNS(NS, "g");
-      g.setAttribute("class", "lc-sm-node" + (n.here ? " lc-sm-here" : ""));
-      var c = document.createElementNS(NS, "circle"); c.setAttribute("r", n.r);
-      if (n.fc.passing && !n.fc.failing) c.setAttribute("fill", "#f0fdf4");
-      else if (n.fc.failing)              c.setAttribute("fill", "#fef2f2");
-      else if (n.fc.pending)              c.setAttribute("fill", "#fffbeb");
-      /* inner label: emoji if available, else two-letter initial */
-      var inner = document.createElementNS(NS, "text");
-      inner.setAttribute("text-anchor", "middle"); inner.setAttribute("dominant-baseline", "central");
-      inner.setAttribute("font-size", n.emoji ? Math.round(n.r * 1.0) + "px" : "9px");
-      inner.setAttribute("fill", "#374151"); inner.style.pointerEvents = "none";
-      inner.textContent = n.emoji || n.title.replace(/[^\p{L}]/gu, "").substring(0, 2).toUpperCase();
-      var lbl = document.createElementNS(NS, "text"); lbl.setAttribute("class", "lc-sm-label");
-      lbl.setAttribute("dy", n.r + 13);
-      lbl.textContent = n.title.length > 17 ? n.title.substring(0, 15) + "…" : n.title;
-      g.appendChild(c); g.appendChild(inner); g.appendChild(lbl); nLayer.appendChild(g);
-
-      /* drag */
-      var ox, oy;
-      c.addEventListener("mousedown", function (ev) {
-        n.pin = true; ox = ev.clientX - n.x; oy = ev.clientY - n.y; ev.preventDefault();
-      });
-      document.addEventListener("mousemove", function (ev) {
-        if (!n.pin) return;
-        n.x = ev.clientX - ox; n.y = ev.clientY - oy;
-        sim.setAlpha(Math.max(sim.getAlpha(), 0.25));
-        if (!raf) loop();
-      });
-      document.addEventListener("mouseup", function () { n.pin = false; });
-
-      /* tooltip */
-      c.addEventListener("mouseenter", function (ev) {
-        var fc = n.fc, dots = "";
-        if (fc.passing) dots += "<span style='color:#86efac'>● " + fc.passing + "</span> ";
-        if (fc.failing)  dots += "<span style='color:#fca5a5'>✗ " + fc.failing  + "</span> ";
-        if (fc.pending)  dots += "<span style='color:#fcd34d'>◑ " + fc.pending  + "</span>";
-        tip.innerHTML = "<strong>" + n.title + "</strong>" + (n.snippet ? "<br><span style='opacity:.7'>" + n.snippet + "</span>" : "")
-          + (dots ? "<div class='lc-sm-tip-dots'>" + dots + "</div>" : "");
-        tip.classList.add("on"); posTip(ev);
-      });
-      c.addEventListener("mousemove", posTip);
-      c.addEventListener("mouseleave", function () { tip.classList.remove("on"); });
-      c.addEventListener("click", function () { window.location.href = window.lcHref ? window.lcHref(n.url) : n.url; });
-      return g;
-    });
-
-    function posTip(ev) {
-      var r = container.getBoundingClientRect(), x = ev.clientX - r.left + 14, y = ev.clientY - r.top + 14;
-      if (x + 215 > W) x -= 225;
-      tip.style.left = x + "px"; tip.style.top = y + "px";
-    }
-
-    function draw() {
-      edgeEls.forEach(function (el, i) {
-        var e = edges[i];
-        var dx = e.t.x - e.s.x, dy = e.t.y - e.s.y;
-        var d = Math.sqrt(dx * dx + dy * dy) || 1;
-        var nx = dx / d, ny = dy / d;
-        var sx = e.s.x + nx * (e.s.r + 2), sy = e.s.y + ny * (e.s.r + 2);
-        var ex = e.t.x - nx * (e.t.r + 9), ey = e.t.y - ny * (e.t.r + 9);
-        var path;
-        if (e.bi) {
-          /* curve bidirectional pair so both arrows are visible */
-          var ox = -ny * 18, oy = nx * 18;
-          var mx = (sx + ex) / 2 + ox, my = (sy + ey) / 2 + oy;
-          path = "M" + sx + "," + sy + " Q" + mx + "," + my + " " + ex + "," + ey;
-        } else {
-          path = "M" + sx + "," + sy + " L" + ex + "," + ey;
-        }
-        el.setAttribute("d", path);
-      });
-      nodeEls.forEach(function (g, i) {
-        g.setAttribute("transform", "translate(" + nodes[i].x + "," + nodes[i].y + ")");
-      });
-    }
-
-    function loop() {
-      var a = sim.tick(); draw();
-      raf = a > 0.008 ? requestAnimationFrame(loop) : null;
-    }
-    loop();
-
-    new ResizeObserver(function () {
-      W = container.clientWidth; svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-      sim.setAlpha(Math.max(sim.getAlpha(), 0.4));
-      if (!raf) loop();
-    }).observe(container);
+    /* drawn and moved by the shared engine (elastic.md) */
+    var g = window.lcElastic(container, { height: H, nodeRole: "link",
+      onNode: function (n) { window.location.href = window.lcHref ? window.lcHref(n.data) : n.data; } });
+    g.set(nodes.map(function (n) {
+      var fc = n.fc, dots = "";
+      if (fc.passing) dots += "<span style='color:#86efac'>● " + fc.passing + "</span> ";
+      if (fc.failing) dots += "<span style='color:#fca5a5'>✗ " + fc.failing + "</span> ";
+      if (fc.pending) dots += "<span style='color:#fcd34d'>◑ " + fc.pending + "</span>";
+      return { id: n.id, title: n.title, inner: n.emoji, r: n.r, gy: n.gy, data: n.url, cls: n.here ? "lc-sm-here" : "",
+        fill: fc.passing && !fc.failing ? "#f0fdf4" : fc.failing ? "#fef2f2" : fc.pending ? "#fffbeb" : "",
+        tip: "<strong>" + n.title + "</strong>" + (n.snippet ? "<br><span style='opacity:.7'>" + n.snippet + "</span>" : "")
+          + (dots ? "<div class='lc-sm-tip-dots'>" + dots + "</div>" : "") };
+    }), edges.map(function (e) {
+      return { id: e.s.id + ">" + e.t.id, s: e.s.id, t: e.t.id, tree: e.kind === "tree", cls: "lc-sm-edge-" + (e.kind || "link"), bend: e.bi ? 9 : 0 };
+    }));
+    if (legend) container.appendChild(legend);
   }
 
   /* ── upgrade a .sitemap element ──────────────────────── */

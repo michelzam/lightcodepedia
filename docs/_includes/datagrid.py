@@ -24,8 +24,9 @@ class Datagrid(Block):
     detail_of    = Attr(str, column="detail-of")  # the older name of master
     source       = Attr("Dataset")               # the dataset it shows, or file:path
     master       = Attr("Datagrid")              # the grid whose picked row filters this one
-    view         = Attr(str)                     # columns: the rows as cards, one column per state or enum value
-    by           = Attr(str, of="source")        # the state or enum the columns stand on; two fields, "columns, rows", make a crossref
+    view         = Attr(str)                     # columns: the rows as cards, one column per state or enum value; graph: each row an arrow between two nodes
+    by           = Attr(str, of="source")        # the state or enum the columns stand on; two fields, "columns, rows", make a crossref — or a graph's "start, end"
+    links        = Attr(str, "count")            # what a graph's arrow says: count, sum(col), avg(col), min(col), max(col); rows: an arrow per row
     chips        = Attr(str)                     # the chip values shown in columns — "field: a, b; other: c"
     verbs        = Attr(str)                     # the state's verbs as buttons on a card — "meet:🤝 Meet, adopt"
     fold         = Attr(str, of="source")        # fields behind a card's details fold, comma-separated

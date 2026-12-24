@@ -707,6 +707,62 @@ Feature: Component gallery behaviors
     And the dragged card enters the column "asked" of "families_cols"
     Then in "families_cols" the column "asked" is open
 
+  Scenario: 🕸 a grid as a graph — an arrow per pair with its count, its rows listed, the form follows
+    Michel, 2026-12-24: "a new view kind to a data grid: graph, where each row can be a link between 2 nodes …
+    from by to taken_by"; "We could use the elastic component map … collapse the links with their count or other
+    configurable aggregate"; "Go elastic graph".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the graph "swaps_graph" has the nodes "ana, ben, cleo, dev, eli" and the arrows "ana>ben 1, ben>ana 2, cleo>ana 1, dev>ben 1, ana>cleo 1, dev>cleo 1"
+    And under "swaps_graph" it says "2 with no taken by, not drawn"
+    And no part of the page says a setting names no column
+    When I tap the arrow "ben>ana" of "swaps_graph"
+    Then "swaps_graph" lists "Pasta night, Bike repair" and the form "swap_form" shows "Pasta night"
+    When I pick "Bike repair" in the list of "swaps_graph"
+    Then "swaps_graph" lists "Pasta night, Bike repair" and the form "swap_form" shows "Bike repair"
+    When I tap the node "ana" of "swaps_graph"
+    Then "swaps_graph" lists "Morning run, Pasta night, Loops in 30 min, Bike repair, Taste testers" and the form "swap_form" shows "Bike repair"
+    When I tap the node "eli" of "swaps_graph"
+    Then "swaps_graph" lists "A playlist" and the form "swap_form" shows "A playlist"
+
+  Scenario: 🕸 the reader chooses the ends and the number, and it is kept
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I choose "sum of price" for "links" on the graph "swaps_graph"
+    Then the graph "swaps_graph" has the nodes "ana, ben, cleo, dev, eli" and the arrows "ana>ben 3, ben>ana 20, cleo>ana 100, dev>ben 12, ana>cleo 10, dev>cleo 40"
+    When I choose "Unit" for "from" on the graph "swaps_graph"
+    And I press swap on the graph "swaps_graph"
+    And I reload the page and wait for the graph "swaps_graph"
+    Then the graph "swaps_graph" has the nodes "ana, ben, cleo, dollars, energy, knowledge, minutes" and the arrows "ben>energy 3, ana>dollars 20, ben>dollars 12, ana>knowledge 100, cleo>knowledge 40, cleo>minutes 10"
+    When I choose "one by one" for "links" on the graph "swaps_graph"
+    Then the graph "swaps_graph" draws 7 arrows
+    When I press the view button of "swaps_graph"
+    Then "swaps_graph" is a table of 9 rows
+
+  Scenario: 🕸 nodes that are objects wear their names, arrows add up and take their rows' colour
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the graph "flights_graph" has the nodes "Milwaukee, New York, Paris, Rome" and the arrows "Milwaukee>New York 120, New York>Milwaukee 90, New York>Paris 420, Paris>New York 210, Paris>Rome 130"
+    And on "flights_graph" the arrows "New York>Paris" and "Paris>Rome" have two colours
+    When I tap the node "Rome" of "flights_graph"
+    And I open the card of the node picked in "flights_graph"
+    Then a card of "Town" shows "Rome"
+
+  Scenario: 🕸 a node is dragged, picks nothing, and stays where it is when a row lands
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And the graph "swaps_graph" has settled
+    And I drag the node "dev" of "swaps_graph"
+    Then the node "dev" of "swaps_graph" followed the hand and no other row was picked
+    When a swap lands from "eli" to "dev"
+    Then the graph "swaps_graph" draws an arrow "eli>dev 1" and "ana" did not jump
+
+  Scenario: 🕸 a graph with a missing end says so and shows its rows
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And a graph grid of "swaps" is written with by="by"
+    Then it says "a graph needs two columns" and is a table of 9 rows
+
   Scenario: ▥ a card wears its verbs as buttons and folds its details
     Michel, 2026-12-09, the Spring 2027 teaser: "a one-click + Add to my résumé", "expandable details",
     "no separate oversized form".

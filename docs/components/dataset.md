@@ -846,6 +846,92 @@ the field on the room itself and orders the rooms wherever they stand, rows or
 columns, and `filter="room.town=obj"` follows the reference the same way.
 `height=` keeps the heads in sight while it scrolls; `stack=` has no effect here.
 
+## 🕸 A grid as a graph
+
+`view="graph"` reads each row as a **link**: `by="start, end"` names the
+column where it starts and the column where it ends. Every name met in either
+column is one node; the nodes push apart, the links pull, and you can drag
+them. A plain list is enough, no class needed:
+
+```csv
+what,by,taken_by,price,unit
+Morning run,ana,ben,3,energy
+Pasta night,ben,ana,8,dollars
+Loops in 30 min,cleo,ana,100,knowledge
+Bike repair,ben,ana,12,dollars
+A logo sketch,dev,ben,12,dollars
+Taste testers,ana,cleo,10,minutes
+Feedback on a poster,dev,cleo,40,knowledge
+Guitar lesson,cleo,,15,minutes
+A playlist,eli,,5,minutes
+```
+{: .dataset #swaps }
+
+[who trades with whom](#)
+{: .datagrid source="swaps" view="graph" by="by, taken_by" height="340" #swaps_graph }
+
+[One swap](#)
+{: .form master="swaps_graph" #swap_form }
+
+- **One arrow per pair and direction**, with its number: how many rows. Two
+  people who took from each other wear two arrows.
+- **Tap an arrow**: its rows are listed under the graph; pick one and the form
+  follows, as in any grid. **Tap a node** to see everything it is part of.
+- **A row with no end draws no arrow**: it is counted under the graph, and the
+  node it starts from still shows.
+
+**`links=`** says what an arrow tells: `count` (the default), `sum(price)`,
+`avg(price)`, `min(price)`, `max(price)`, or `rows` for one arrow per row. Add
+up only what shares a unit: the prices above are all in dollars.
+
+A column that is a **reference** gives nodes that are objects: their name, their
+class's icon, and ☷ to open their card. Rows that all wear the same color lend
+it to their arrow.
+
+```csv
+id,name
+mke,Milwaukee
+par,Paris
+nyc,New York
+rome,Rome
+```
+{: .dataset #graph_towns }
+
+```csv
+number,start,finish,seats,status
+LC1,mke,nyc,120,on time
+LC2,nyc,mke,90,late
+LC3,nyc,par,240,on time
+LC4,par,nyc,210,on time
+LC5,nyc,par,180,on time
+LC6,par,rome,130,late
+```
+{: .dataset #graph_flights }
+
+```python
+class Town(Object, source="graph_towns"):
+    """📍 A town with an airport."""
+    name = Attr(str)
+
+class Flight(Object, source="graph_flights"):
+    """✈️ One flight, from a town to another."""
+    number = Attr(str)
+    start = Attr(Town)
+    finish = Attr(Town)
+    seats = Attr(int)
+    status = Attr(str, enum=["on time:green:", "late:crimson:"])
+```
+{: .model }
+
+[the seats between towns](#)
+{: .datagrid source="Flight" view="graph" by="start, finish" links="sum(seats)" height="320" #flights_graph }
+
+The line above the graph belongs to the reader: another start, another end,
+**⇄** swap, another number, kept for this reader on this device. **▦** goes
+back to rows. The graph only shows; the rows are changed in the table, the
+form, or by their verbs. Past some forty nodes it becomes a hairball: 🔎
+filter it, or use a crossref, which takes the same pair.
+
 ## 🕗 Born with a default — a value, or a function
 
 An attribute's default is what a newborn gets: `note = Attr(str, default="hello")`,
@@ -949,6 +1035,8 @@ Feature: A default can be a function
 | `.datagrid` | `height="…"` | px | A scrolling table with a sticky header instead of pages — wins over `rows` |
 | `.datagrid` | `url` column | URL string | Hidden column; makes rows clickable links |
 | `.datagrid` | UTC stamp cells | `…T…Z` strings | Print in the reader's local time, UTC on hover (data unchanged) |
+| `.datagrid` | `view="graph"` + `by="start, end"` | two columns | Each row a link between two nodes — see [A grid as a graph](#-a-grid-as-a-graph) |
+| `.datagrid` | `links="…"` | `count` · `sum(col)` · `avg(col)` · `min(col)` · `max(col)` · `rows` | What a graph's arrow says; `rows` draws one arrow per row |
 | `.datagrid` | `sort="…"` | column name | The order the table opens in, ascending, words compared case-insensitively; a header click still re-sorts |
 | `.chart` | `source="…"` | dataset id | Which dataset to plot |
 | `.chart` | `type="…"` | `bar` · `line` | Chart type |

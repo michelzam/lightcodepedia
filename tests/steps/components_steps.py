@@ -2337,3 +2337,179 @@ def step_fold_drag(context, v, gid):
 def step_fold_is_open(context, gid, v):
     w = {x["v"]: x["w"] for x in _colw(context, gid)}
     assert w[v] > 150, w
+
+
+# 🕸 a grid as a graph ────────────────────────────────────────────────
+_GRAPH = """(s) => { const b = document.querySelector(s + ' .lc-dg-graph'); if (!b) return null;
+  const name = {}; b.querySelectorAll('.lc-sm-node').forEach(g => name[g.dataset.node] = g.getAttribute('aria-label').replace(/, \\d+ rows?$/, ''));
+  return { nodes: Object.values(name).sort(), arrows: [...b.querySelectorAll('.lc-sm-link')].map(l => name[l.dataset.from] + '>' + name[l.dataset.to] + ' ' + (/ (\\S+)$/.exec(l.getAttribute('aria-label')) || [])[1]),
+    ink: [...b.querySelectorAll('.lc-sm-link')].map(l => getComputedStyle(l.querySelector('.lc-sm-edge')).stroke) }; }"""
+
+
+def _graph(context, gid):
+    context.page.wait_for_selector(_g(gid) + " .lc-sm-node", timeout=20_000)
+    return context.page.evaluate(_GRAPH, _g(gid))
+
+
+def _split(t):
+    return [x.strip() for x in t.split(",")]
+
+
+def _node(context, gid, name):
+    return context.page.locator(_g(gid) + " .lc-sm-node", has=context.page.locator(".lc-sm-label", has_text=name)).first
+
+
+@then('the graph "{gid}" has the nodes "{nodes}" and the arrows "{arrows}"')
+def step_gr_all(context, gid, nodes, arrows):
+    for _ in range(40):
+        got = _graph(context, gid)
+        if got["nodes"] == _split(nodes) and sorted(got["arrows"]) == sorted(_split(arrows)):
+            return
+        context.page.wait_for_timeout(250)
+    raise AssertionError(got)
+
+
+@then('under "{gid}" it says "{text}"')
+def step_gr_note(context, gid, text):
+    assert text in context.page.locator(_g(gid) + " .lc-dg-gnote").inner_text()
+
+
+@when('I tap the arrow "{pair}" of "{gid}"')
+def step_gr_arrow(context, pair, gid):
+    step_gr_settled(context, gid)
+    a, b = pair.split(">")
+    # the arrow's own line, at its number: a real click, where a finger lands
+    p = context.page.evaluate("""([s, a, b]) => { const l = [...document.querySelectorAll(s + ' .lc-sm-link')].find(x => x.getAttribute('aria-label').startsWith(a + ' → ' + b));
+      document.querySelector(s).scrollIntoView({ block: 'center' });
+      const h = l.querySelector('.lc-sm-hit'), q = h.getPointAtLength(h.getTotalLength() * .4).matrixTransform(h.getScreenCTM()); return [q.x, q.y]; }""", [_g(gid), a, b])
+    context.page.mouse.click(*p)
+
+
+@when('I tap the node "{name}" of "{gid}"')
+def step_gr_node(context, name, gid):
+    step_gr_settled(context, gid)
+    _node(context, gid, name).locator("circle").click()
+
+
+@then('"{gid}" lists "{rows}" and the form "{form}" shows "{what}"')
+def step_gr_lists(context, gid, rows, form, what):
+    for _ in range(30):
+        got = context.page.evaluate("""([s, f]) => [[...document.querySelectorAll(s + ' .lc-dg-gitem:not([hidden]) b')].map(x => x.textContent),
+          [...document.querySelectorAll("[data-lc-id='" + f + "'] input, [data-lc-id='" + f + "'] textarea")].map(x => x.value).join('|') + document.querySelector("[data-lc-id='" + f + "']").innerText]""", [_g(gid), form])
+        if sorted(got[0]) == sorted(_split(rows)) and what in got[1]:
+            return
+        context.page.wait_for_timeout(200)
+    raise AssertionError(got)
+
+
+@when('I pick "{text}" in the list of "{gid}"')
+def step_gr_pick(context, text, gid):
+    context.page.locator(_g(gid) + " .lc-dg-gitem:visible", has_text=text).click()
+
+
+@when('I choose "{label}" for "{knob}" on the graph "{gid}"')
+def step_gr_choose(context, label, knob, gid):
+    _graph(context, gid)
+    context.page.locator(_g(gid) + f" .lc-dg-gpick[data-g='{knob}']").click()
+    context.page.locator(".lc-dg-refmenu").get_by_text(label, exact=True).first.click()
+    context.page.wait_for_timeout(300)
+
+
+@when('I press swap on the graph "{gid}"')
+def step_gr_swap(context, gid):
+    context.page.locator(_g(gid) + " .lc-dg-gpick[data-g='swap']").click()
+
+
+@when('I reload the page and wait for the graph "{gid}"')
+def step_gr_reload(context, gid):
+    context.page.reload(wait_until="commit")
+    _graph(context, gid)
+
+
+@then('the graph "{gid}" draws {n:d} arrows')
+def step_gr_n(context, gid, n):
+    assert len(_graph(context, gid)["arrows"]) == n
+
+
+@when('I press the view button of "{gid}"')
+def step_gr_view(context, gid):
+    context.page.locator(_g(gid) + " .lc-dg-viewbtn").click()
+
+
+@then('"{gid}" is a table of {n:d} rows')
+def step_gr_table(context, gid, n):
+    context.page.wait_for_function("([s, n]) => document.querySelectorAll(s + ' tbody tr').length === n && !document.querySelector(s + ' .lc-dg-graph')", arg=[_g(gid), n], timeout=8_000)
+
+
+@then('on "{gid}" the arrows "{a}" and "{b}" have two colours')
+def step_gr_ink(context, gid, a, b):
+    g = _graph(context, gid)
+    ink = {x.rsplit(" ", 1)[0]: c for x, c in zip(g["arrows"], g["ink"])}
+    assert ink[a] != ink[b] and "156, 163, 175" not in ink[a] + ink[b], ink
+
+
+@when('I open the card of the node picked in "{gid}"')
+def step_gr_card(context, gid):
+    context.page.locator(_g(gid) + " .lc-dg-ghead .lc-dg-refopen").click()
+
+
+@then('a card of "{cls}" shows "{text}"')
+def step_gr_card_is(context, cls, text):
+    context.page.wait_for_function("""([c, t]) => { const h = document.querySelector(".lc-refcard[data-ref='" + c + "']");
+      return h && (h.innerText.includes(t) || [...h.querySelectorAll('input,textarea')].some(x => x.value.includes(t))); }""", arg=[cls, text], timeout=10_000)
+
+
+@when('the graph "{gid}" has settled')
+def step_gr_settled(context, gid):
+    _graph(context, gid)
+    context.page.wait_for_function("(s) => document.querySelector(s + ' .lc-dg-graph')._lcElastic.resting()", arg=_g(gid), timeout=25_000)
+
+
+_AT = "([s, n]) => { const g = [...document.querySelectorAll(s + ' .lc-sm-node')].find(x => x.querySelector('.lc-sm-label').textContent === n); return g.getAttribute('transform').match(/-?[\\d.]+/g).map(Number); }"
+
+
+@when('I drag the node "{name}" of "{gid}"')
+def step_gr_drag(context, name, gid):
+    c = _node(context, gid, name).locator("circle")
+    c.scroll_into_view_if_needed()
+    b = c.bounding_box()
+    context.at0 = context.page.evaluate(_AT, [_g(gid), name])
+    context.sel0 = context.page.locator(_g(gid) + " .lc-dg-gitem.lc-dg-selected").inner_text()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    context.page.mouse.move(x, y)
+    context.page.mouse.down()
+    context.page.mouse.move(x + 90, y + 10, steps=5)
+    context.at1 = context.page.evaluate(_AT, [_g(gid), name])
+    context.page.mouse.up()
+
+
+@then('the node "{name}" of "{gid}" followed the hand and no other row was picked')
+def step_gr_dragged(context, name, gid):
+    assert context.at1[0] - context.at0[0] > 70, (context.at0, context.at1)
+    assert context.page.locator(_g(gid) + " .lc-dg-gitem.lc-dg-selected").inner_text() == context.sel0
+    assert context.page.locator(_g(gid) + " .lc-sm-dim").count() == 0
+
+
+@when('a swap lands from "{a}" to "{b}"')
+def step_gr_lands(context, a, b):
+    step_gr_settled(context, "swaps_graph")
+    context.at0 = context.page.evaluate(_AT, [_g("swaps_graph"), "ana"])
+    context.page.evaluate("([a, b]) => window.lcSetDataset('swaps', window.lcDatasets.swaps.concat([{ what: 'Tea', by: a, taken_by: b, price: 2, unit: 'dollars' }]))", [a, b])
+    context.at1 = context.page.evaluate(_AT, [_g("swaps_graph"), "ana"])
+
+
+@then('the graph "{gid}" draws an arrow "{arrow}" and "{name}" did not jump')
+def step_gr_landed(context, gid, arrow, name):
+    assert arrow in _graph(context, gid)["arrows"], _graph(context, gid)
+    assert all(abs(x - y) < 12 for x, y in zip(context.at0, context.at1)), (context.at0, context.at1)
+
+
+@when('a graph grid of "{src}" is written with by="{by}"')
+def step_gr_write(context, src, by):
+    context.page.evaluate("""([src, by]) => { const h = document.createElement('div'); h.innerHTML = `<p class="datagrid" source="${src}" view="graph" by="${by}" id="odd_graph"><a href="#">odd</a></p>`;
+      document.querySelector("[data-lc-id='swaps_graph']").before(h); window.lcScanElement(h); }""", [src, by])
+
+
+@then('it says "{text}" and is a table of {n:d} rows')
+def step_gr_says(context, text, n):
+    context.page.wait_for_function("([t, n]) => { const g = document.querySelector(\"[data-lc-id='odd_graph']\"); return g && g.innerText.includes(t) && g.querySelectorAll('tbody tr').length === n; }", arg=[text, n], timeout=10_000)

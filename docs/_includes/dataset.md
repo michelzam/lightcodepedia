@@ -179,6 +179,23 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-cmove.lc-dg-off { color: #cbd5e1; }
 .lc-dg-cmove-none { display: inline-block; width: 1em; }
 .lc-dg-card-dragging { opacity: .4; }
+/* 🕸 A GRID AS A GRAPH (Michel, 2026-12-24, "Go elastic graph"): each row a link */
+.lc-dg-graph { position: relative; border: 1px solid #e2e8f0; border-radius: 10px; background: #fafafa; overflow: hidden; }
+.lc-dg-graph svg { display: block; width: 100%; }
+.lc-dg-graph .lc-sm-edge { stroke: #9ca3af; }
+.lc-dg-gbar { display: flex; flex-wrap: wrap; align-items: center; gap: .35em; padding: 2.4em 0 .5em; font-size: .88em; color: #475569; }
+.lc-dg-titled .lc-dg-gbar { padding-top: .5em; }
+.lc-dg-gpick { border: 1px solid #cbd5e1; background: #fff; color: #0b4f99; font: inherit; padding: .2em .6em; border-radius: 999px; cursor: pointer; min-height: 2em; }
+.lc-dg-gpick:hover, .lc-dg-gpick:focus-visible { border-color: #0066cc; outline: 2px solid #0066cc; outline-offset: 1px; }
+.lc-dg-gnote { color: #64748b; font-size: .85em; margin: .4em 0 0; }
+.lc-dg-ghead { font-weight: 600; margin: .6em 0 .3em; font-size: .9em; }
+.lc-dg-glist { max-height: 13em; overflow-y: auto; padding: 2px; }
+.lc-dg-gitem { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15em .7em; width: 100%; text-align: left; font: inherit; font-size: .9em; color: inherit;
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: .4em .6em; margin-bottom: .3em; cursor: pointer; }
+.lc-dg-gitem[hidden] { display: none; }
+.lc-dg-gitem small { color: #64748b; font-size: .92em; }
+.lc-dg-gitem:hover, .lc-dg-gitem:focus-visible { border-color: #0066cc; outline: none; }
+.lc-dg-gitem.lc-dg-selected { border-color: #0066cc; box-shadow: 0 0 0 1px #0066cc; }
 /* EMPTY COLUMNS FOLD (Michel, 2026-12-22: "[multiple] empty columns could be folded by default and
    unfolded on hovering, so we can see data", "Go folded columns"): while another column holds
    cards, each empty one is a thin strip, its name upright; hover, a tap, the keyboard or a card
@@ -2217,6 +2234,15 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     var viewAttr = (el.getAttribute("view") || "").trim().toLowerCase();
     var byBoth = (el.getAttribute("by") || "").split(",").map(function (x) { return x.trim(); });
     var byAttr = byBoth[0] || "", rowsAttr = byBoth[1] || "";   /* by="columns, rows": a second field makes the matrix */
+    /* 🕸 AS A GRAPH (Michel, 2026-12-24: "a new view kind to a data grid: graph, where each row can be
+       a link between 2 nodes", "collapse the links with their count or other configurable aggregate"):
+       view="graph" by="start, end"; links= what an arrow says: count (the default), sum(price),
+       avg, min, max, or rows — one arrow per row */
+    var graphSaid = viewAttr === "graph", linksAttr = (el.getAttribute("links") || "count").trim();
+    var linkSum = function (t) {
+      var m = /^(sum|avg|min|max)\s*\(\s*([\w-]+)\s*\)$/i.exec(t);
+      return m ? { fn: m[1].toLowerCase(), col: m[2] } : { fn: /^rows$/i.test(t) ? "rows" : "count", col: "", odd: !/^(rows|count(\s*\(\s*\*?\s*\))?)$/i.test(t) };
+    };
     /* ▥ A CARD'S OWN BUTTONS AND FOLD (Michel, 2026-12-09, the Spring 2027 teaser: "a
        one-click + Add to my résumé", "expandable details", "no separate oversized form"):
        verbs="add:➕ Add to my résumé, drop:✕ Remove" — a verb of the class's state, a
@@ -2303,7 +2329,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     if (el.getAttribute("visible")) wrap.setAttribute("visible", el.getAttribute("visible"));
     if (el.getAttribute("chips")) wrap.setAttribute("chips", el.getAttribute("chips"));
     /* GATE 2 — the column settings this part declares, for the page's one check (cells.md) */
-    (function () { var c = {}; ["sort", "columns", "dates", "locked", "compute", "databars"].forEach(function (k) { var v = el.getAttribute(k); if (v && !(k === "databars" && /^(true|1|on|yes)$/i.test(v.trim()))) c[k] = v; }); if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
+    (function () { var c = {}; ["sort", "columns", "dates", "locked", "compute", "databars"].forEach(function (k) { var v = el.getAttribute(k); if (v && !(k === "databars" && /^(true|1|on|yes)$/i.test(v.trim()))) c[k] = v; }); if (viewAttr === "graph") { if (el.getAttribute("by")) c.by = el.getAttribute("by"); var lk = linkSum(linksAttr); if (lk.col) c.links = lk.col; } if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
 
     el.parentNode.replaceChild(wrap, el);
     el = wrap;
@@ -2338,6 +2364,11 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     var viewKey = "lc_view:" + location.pathname + "#" + (el.getAttribute("data-lc-id") || el.getAttribute("data-bind") || "");
     var colView = viewAttr === "columns";
     try { var vk = localStorage.getItem(viewKey); if (vk) colView = vk === "columns"; } catch (e) {}
+    var graphView = graphSaid;
+    if (graphSaid) { colView = false; try { graphView = localStorage.getItem(viewKey) !== "rows"; } catch (e) {} }
+    var gMine = {};   /* the reader's own start, end and number, kept beside the view */
+    if (graphSaid) try { gMine = JSON.parse(localStorage.getItem(viewKey + ":graph") || "{}") || {}; } catch (e) {}
+    var gBox = null, gDraw = null, gNode = null;   /* the drawing outlives a repaint: nodes glide, never jump */
     var dragKey = null;
     /* WHICH FIELD, when the class has several (Michel, 2026-12-06: "when a grid has multiple
        states and enums, a long press/tap on that button should offer to choose between which.
@@ -2794,14 +2825,16 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         } else colVals.forEach(function (v) { sorted.forEach(function (r) { if ((r[byF] == null ? "" : String(r[byF])) === v) grouped.push(r); }); });
         sorted = grouped;
       }
-      var total = sorted.length, pp = colsOn ? (total || 1) : (perPage || total || 1);
+      var G = graphSaid ? graphOf() : null, graphOn = !!G && !G.why;
+      var picks = graphOn ? ".lc-dg-gitem" : colsOn ? ".lc-dg-card" : "tbody tr";   /* what shows a row here */
+      var total = sorted.length, pp = colsOn || graphOn ? (total || 1) : (perPage || total || 1);
       var pages = Math.max(1, Math.ceil(total / pp));
       /* an empty list made 0 / 0 a page number that stuck, and no row ever
          showed again — the page is always a number, the first one at worst */
       page = Math.min(page || 0, pages - 1);
       var slice = sorted.slice(page * pp, (page + 1) * pp);
 
-      var boxed = !colsOn && !!(height || el._lcH);   /* a grid without height= scrolls once the reader sized it */
+      var boxed = !colsOn && !graphOn && !!(height || el._lcH);   /* a grid without height= scrolls once the reader sized it */
       var html = (boxed ? "<div class='lc-dg-scroll' style='max-height:" + (el._lcH || height) + "px'>" : "")
         + "<table class='lc-dg-table'><thead><tr>"
         + (gut ? "<th class='lc-dg-gut' aria-label='actions'></th>" : "")
@@ -2875,6 +2908,209 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         + (resizeOk ? "<div class='lc-dg-vgrip' title='drag to resize — double-click: back to its height'></div>" : "");
 
       if (colsOn) html = rowF ? matrixHtml() : boardHtml();
+      if (graphOn) html = graphHtml();
+      else if (G && graphView && G.why) html = "<p class='lc-dg-say' role='status'>🕸 " + esc(G.why) + "</p>" + html;
+      /* 🕸 THE GRAPH: a node per value met in the start or the end column, once (an object when the
+         column is a reference), an arrow per pair and direction with its number; drawn by the
+         elastic engine the sitemap uses. A row with no start or no end draws no arrow: it is counted under. */
+      function gField(c) { return model && model.fields ? model.fields[c] : null; }
+      function gName(c) { return window.lcPrettifyKey ? window.lcPrettifyKey(c) : c; }
+      function gVal(row, c) { var v = row[c]; return v == null ? "" : String(v).trim(); }
+      function gKey(c, v) { var f = gField(c); return f && f.ref && !f.part ? "o:" + f.ref + ":" + v : "v:" + v; }
+      function gNums() {   /* the columns that can be added up */
+        return gAll().filter(function (c) {
+          if (c === "id" || c === "obj") return false;
+          var f = gField(c); if (f && (f.ref || f.enum)) return false;
+          if (f && f.t) return f.t === "int" || f.t === "float";
+          var some = false;
+          return data.every(function (r) { var v = r[c]; if (v == null || v === "") return true; some = true; return !isNaN(Number(v)); }) && some;
+        });
+      }
+      function gAll() {
+        return model ? (model.order || Object.keys(model.fields)).filter(function (c) { var f = model.fields[c]; return f && !f.hidden; })
+          : Object.keys(data[0] || {}).filter(function (c) { return c.charAt(0) !== "_" && c !== "obj"; });
+      }
+      function gEnds(a, b) {   /* the columns that can be an end: a reference, a list of values, or a text that comes back */
+        var nums = gNums();
+        return gAll().filter(function (c) {
+          if (c === a || c === b) return true;
+          if (c === "id" || nums.indexOf(c) >= 0) return false;
+          var f = gField(c); if (f && f.part) return false;
+          if (f && (f.ref || f.enum && f.enum.length)) return true;
+          if (f && f.t && f.t !== "str") return false;
+          var seen = {}, n = 0, d = 0;
+          data.forEach(function (r) { var v = gVal(r, c); if (!v) return; n++; if (!seen[v]) { seen[v] = 1; d++; } });
+          return d > 0 && d < n;
+        });
+      }
+      function graphOf() {
+        if (!graphView) return { why: "rows" };
+        var all = gAll(), has = function (c) { return c && all.indexOf(c) >= 0; };
+        var a = has(gMine.from) ? gMine.from : byAttr, b = has(gMine.to) ? gMine.to : rowsAttr;
+        if (!data.length) return { why: "no row yet: nothing to draw" };
+        if (!a || !b) return { why: "a graph needs two columns, where each row starts and where it ends: by=\"start, end\"" };
+        if (!has(a) || !has(b)) return { why: "no column " + (has(a) ? b : a) + " here: the rows are shown as a table" };
+        var L = linkSum(gMine.links || linksAttr);
+        if (L.col && !has(L.col)) L = { fn: "count", col: "" };
+        var g = { from: a, to: b, L: L, links: [], nodes: {}, loose: { a: 0, b: 0 }, of: [] }, at = {};
+        var node = function (c, v, i) {
+          var k = gKey(c, v), n = g.nodes[k] || (g.nodes[k] = { id: k, c: c, v: v, rows: [], deg: 0 });
+          if (n.rows[n.rows.length - 1] !== i) n.rows.push(i);
+          return n;
+        };
+        /* the rows that draw an arrow come first: the one picked on opening is one of them */
+        sorted = sorted.filter(function (r) { return gVal(r, a) && gVal(r, b); }).concat(sorted.filter(function (r) { return !gVal(r, a) || !gVal(r, b); }));
+        sorted.forEach(function (r, i) {
+          var va = gVal(r, a), vb = gVal(r, b), na = va && node(a, va, i), nb = vb && node(b, vb, i);
+          if (!va || !vb) { g.loose[va ? "b" : "a"]++; return; }
+          var k = JSON.stringify([na.id, nb.id].concat(L.fn === "rows" ? [i] : [])), l = at[k];
+          if (!l) { l = at[k] = { id: k, s: na.id, t: nb.id, rows: [] }; g.links.push(l); }
+          l.rows.push(i); na.deg++; nb.deg++; g.of[i] = l;
+        });
+        /* past 150 nodes nobody reads a graph and a phone struggles: the most linked are drawn, and it is said */
+        var ids = Object.keys(g.nodes); g.all = ids.length;
+        if (ids.length > 150) ids.sort(function (x, y) { return g.nodes[y].deg - g.nodes[x].deg; }).slice(150).forEach(function (k) { delete g.nodes[k]; });
+        g.links = g.links.filter(function (l) { return g.nodes[l.s] && g.nodes[l.t]; });
+        g.links.forEach(function (l) {
+          var ns = !L.col ? [] : l.rows.map(function (i) { return sorted[i][L.col]; }).filter(function (v) { return v != null && v !== "" && !isNaN(Number(v)); }).map(Number);
+          var sum = ns.reduce(function (x, y) { return x + y; }, 0);
+          l.val = !L.col ? l.rows.length : !ns.length ? null : L.fn === "sum" ? sum : L.fn === "avg" ? sum / ns.length : Math[L.fn].apply(null, ns);
+          l.said = l.val == null ? "–" : String(Math.round(l.val * 100) / 100);
+        });
+        return g;
+      }
+      function gLook(n) {   /* how a node looks: its object's name, or its value in its column's dress */
+        var f = gField(n.c), out = { title: n.v, icon: "", color: "" };
+        if (f && f.ref && !f.part) {
+          var o = ((window.lcDatasets || {})[f.ref] || []).filter(function (r) { return String(r.obj) === n.v; })[0], rm = (window.lcModels || {})[f.ref];
+          var name = o && (o.name || o[window.lcRefLabel(f.ref)]), doc = window.lcDocOf ? window.lcDocOf(f.ref) : null;
+          if (name) out.title = String(name);
+          out.icon = (doc && doc.icon) || "";
+          if (o && rm && rm.state && rm.sdress && rm.sdress[o[rm.state]]) out.color = rm.sdress[o[rm.state]].color || "";
+        } else {
+          var d = f && (f.state ? model.sdress && model.sdress[n.v] : f.dress && f.dress[n.v]);
+          if (d) { out.icon = d.icon || ""; out.color = d.color || ""; }
+        }
+        return out;
+      }
+      function gColor(l) {   /* the rows' own colour — their state, else a dressed value — when they all wear the same */
+        var c = [model && model.state].concat(cols).filter(function (c) { var f = c && gField(c); return f && c !== G.from && c !== G.to && (f.state ? model.sdress : f.dress && Object.keys(f.dress).length); })[0];
+        if (!c) return "";
+        var dress = gField(c).state ? model.sdress : gField(c).dress, v = gVal(sorted[l.rows[0]], c);
+        if (!l.rows.every(function (i) { return gVal(sorted[i], c) === v; })) return "";
+        var col = dress[v] && dress[v].color;
+        return col && window.CSS && CSS.supports("color", col) ? "color-mix(in srgb, " + col + " 75%, #334155)" : "";
+      }
+      function gSaid(L) { return L.fn === "rows" ? "one by one" : L.fn === "count" ? "how many" : { sum: "sum", avg: "average", min: "lowest", max: "highest" }[L.fn] + " of " + gName(L.col).toLowerCase(); }
+      function graphHtml() {
+        var pick = function (k, label, aria) { return "<button type='button' class='lc-dg-gpick' data-g='" + k + "' aria-haspopup='true' aria-label='" + esc(aria + ": " + label) + "'>" + esc(label) + " ▾</button>"; };
+        var n = G.loose, note = [];
+        if (n.b) note.push(n.b + " with no " + gName(G.to).toLowerCase() + ", not drawn");
+        if (n.a) note.push(n.a + " with no " + gName(G.from).toLowerCase() + ", not drawn");
+        if (G.all > 150) note.push("the 150 most linked of " + G.all + " are drawn — 🔎 filter to see the others");
+        if (!gMine.links && linkSum(linksAttr).odd) note.push("⚠ links=\"" + linksAttr + "\" is not count, rows, sum(…), avg(…), min(…) or max(…): counted");
+        return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the links' aria-label='filter the links'></div>" : "")
+          + "<div class='lc-dg-gbar'>" + pick("from", gName(G.from), "starts at") + "<span aria-hidden='true'>→</span>" + pick("to", gName(G.to), "ends at")
+          + "<button type='button' class='lc-dg-gpick' data-g='swap' title='swap start and end' aria-label='swap start and end'>⇄</button>"
+          + "<span>·</span>" + pick("links", gSaid(G.L), "each arrow says") + "</div>"
+          + "<div class='lc-dg-gslot'></div>"
+          + (note.length ? "<p class='lc-dg-gnote'>" + esc(note.join(" · ")) + "</p>" : "")
+          + "<p class='lc-dg-ghead' aria-live='polite'></p><div class='lc-dg-glist'>" + sorted.map(function (r, i) {
+              var shown = cols.filter(function (c) { return c !== G.from && c !== G.to; }), bits = shown.map(function (c) {
+                var f = gField(c), v = r[c];
+                if (v == null || v === "") return "";
+                return f && f.state ? window.lcStateLook(model, v).label : f && f.dress ? window.lcEnumLook(f, v).label : f && f.t === "datetime" ? window.lcTimeShort(v) : fText(r, c);
+              }).filter(Boolean);
+              return "<button type='button' class='lc-dg-gitem' data-row='" + i + "' hidden><b>" + esc(bits[0] || r.obj || "row " + (i + 1)) + "</b>" + bits.slice(1, 6).map(function (b) { return "<small>" + esc(b) + "</small>"; }).join("") + "</button>";
+            }).join("") + "</div>";
+      }
+      function graphPaint() {
+        if (!gBox) {
+          gBox = document.createElement("div"); gBox.className = "lc-dg-graph";
+          gBox.setAttribute("role", "group");
+        }
+        gBox.setAttribute("aria-label", "graph: " + gName(G.from) + " to " + gName(G.to));
+        bodyEl.querySelector(".lc-dg-gslot").replaceWith(gBox);
+        if (!gDraw) gDraw = window.lcElastic(gBox, { height: height || 380, onePull: true, gather: true,
+          onNode: function (n) { gBox._lcPick(n.id, null); }, onEdge: function (e) { gBox._lcPick(null, e.id); }, onBack: function () { gBox._lcPick(null, null); } });
+        var most = Math.max.apply(null, [1].concat(G.links.map(function (l) { return Math.abs(l.val || 0); }))), pairs = {};
+        G.looks = {};
+        Object.keys(G.nodes).forEach(function (k) { G.looks[k] = gLook(G.nodes[k]); });
+        G.links.forEach(function (l) { var p = [l.s, l.t].sort().join("\u0001"); (pairs[p] = pairs[p] || []).push(l); });
+        Object.keys(pairs).forEach(function (p) {
+          var ls = pairs[p], gap = Math.min(34, 120 / ls.length);
+          ls.forEach(function (l, i) { l.bend = l.s === l.t ? i * 14 : (i - (ls.length - 1) / 2) * gap * (l.s < l.t ? 1 : -1); });
+        });
+        gDraw.set(Object.keys(G.nodes).map(function (k) {
+          var n = G.nodes[k], lk = G.looks[k];
+          return { id: k, title: lk.title, inner: lk.icon, r: 13 + Math.min(11, 2.4 * Math.sqrt(n.deg)),
+            fill: lk.color && window.CSS && CSS.supports("color", lk.color) ? "color-mix(in srgb, " + lk.color + " 18%, #fff)" : "",
+            say: lk.title + ", " + n.rows.length + (n.rows.length === 1 ? " row" : " rows"), tip: "<strong>" + esc(lk.title) + "</strong><br>" + n.rows.length + (n.rows.length === 1 ? " row" : " rows") };
+        }), G.links.map(function (l) {
+          var one = G.L.fn === "rows", pair = G.looks[l.s].title + " → " + G.looks[l.t].title;
+          return { id: l.id, s: l.s, t: l.t, bend: l.bend, label: one ? "" : l.said, width: one ? 1.6 : 1.5 + 4 * Math.abs(l.val || 0) / most, color: gColor(l),
+            say: pair + (one ? "" : ": " + gSaid(G.L) + " " + l.said), tip: esc(pair) + (one ? "" : "<br>" + esc(gSaid(G.L)) + ": <strong>" + esc(l.said) + "</strong>") };
+        }));
+      }
+      /* the arrow of the picked row is lit and its rows are listed under; a node picked lists all of its own */
+      function graphSync() {
+        var items = bodyEl.querySelectorAll(".lc-dg-gitem"), sel = bodyEl.querySelector(".lc-dg-gitem.lc-dg-selected");
+        var i = sel ? parseInt(sel.getAttribute("data-row"), 10) : -1, head = bodyEl.querySelector(".lc-dg-ghead");
+        if (gNode && (!G.nodes[gNode] || G.nodes[gNode].rows.indexOf(i) < 0)) gNode = null;
+        var l = G.of[i], n = gNode && G.nodes[gNode], show = n ? n.rows : l ? l.rows : i >= 0 ? [i] : [];
+        items.forEach(function (x, k) { x.hidden = show.indexOf(k) < 0; });
+        var near = !n ? [] : G.links.filter(function (x) { return x.s === gNode || x.t === gNode; });
+        gDraw.light(n ? [gNode].concat(near.map(function (x) { return x.s === gNode ? x.t : x.s; })) : l ? [l.s, l.t] : [], n ? near.map(function (x) { return x.id; }) : l ? [l.id] : [], !!n);
+        var lone = !n && !l && i >= 0 ? G.nodes[gKey(G.from, gVal(sorted[i], G.from))] || G.nodes[gKey(G.to, gVal(sorted[i], G.to))] : null;
+        head.textContent = n ? G.looks[gNode].title + " · " + show.length : l && G.looks[l.s] && G.looks[l.t] ? G.looks[l.s].title + " → " + G.looks[l.t].title + " · " + show.length : lone ? G.looks[lone.id].title + " · not drawn" : "";
+        var f = n && gField(n.c);
+        if (f && f.ref && !f.part) {   /* the node is an object: its card, as from a cell */
+          var b = document.createElement("button"); b.type = "button"; b.className = "lc-dg-refopen"; b.textContent = "☷";
+          b.title = G.looks[gNode].title + " — its card, under the grid"; b.setAttribute("aria-label", b.title);
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var pr = el.closest(".lc-dg-pair");
+            window.lcRefCard(pr && !pr.classList.contains("lc-behind") ? pr : el, { chan: lcId, cls: bindId, col: n.c, refCls: f.ref, id: n.v });
+          });
+          head.appendChild(document.createTextNode(" ")); head.appendChild(b);
+        }
+      }
+      function graphWire(trs) {
+        gBox._lcPick = function (node, link) {
+          var l = link && G.links.filter(function (x) { return x.id === link; })[0], n = node && G.nodes[node];
+          gNode = n && gNode !== node ? node : null;   /* the same node again: back to the arrow */
+          var rows = gNode ? n.rows : l ? l.rows : null, sel = bodyEl.querySelector(".lc-dg-gitem.lc-dg-selected");
+          if (rows && !(sel && rows.indexOf(parseInt(sel.getAttribute("data-row"), 10)) >= 0)) trs[rows[0]].click(); else graphSync();
+        };
+        trs.forEach(function (x) { x.addEventListener("click", function () { graphSync(); }); });
+        var mine = function (o) {
+          Object.keys(o).forEach(function (k) { gMine[k] = o[k]; });
+          try { localStorage.setItem(viewKey + ":graph", JSON.stringify(gMine)); } catch (e) {}
+          gNode = null; render(window.lcDatasets[bindId] || data);
+        };
+        bodyEl.querySelectorAll(".lc-dg-gpick").forEach(function (b) {
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var k = b.getAttribute("data-g");
+            if (k === "swap") { mine({ from: G.to, to: G.from }); return; }
+            if (!window.lcPickMenu) return;
+            var now = G.L.col ? G.L.fn + "(" + G.L.col + ")" : G.L.fn, items;
+            if (k === "links") {
+              var says = ["count"]; gNums().forEach(function (c) { says.push("sum(" + c + ")", "avg(" + c + ")"); }); says.push("rows");
+              if (says.indexOf(now) < 0) says.push(now);
+              items = says.map(function (t) { return { v: t, label: gSaid(linkSum(t)), cur: t === now }; });
+            } else items = gEnds(G.from, G.to).map(function (c) { return { v: c, label: gName(c), cur: c === G[k] }; });
+            window.lcPickMenu(b, items, function (v) {
+              if (!v) return;
+              var o = {}; o[k] = v;
+              /* the other end's own column chosen: the two swap */
+              if (k === "from" && v === G.to) o.to = G.from;
+              if (k === "to" && v === G.from) o.from = G.to;
+              mine(o);
+            });
+          });
+        });
+      }
       /* ▥ THE COLUMNS: one per value of byF, in the class's order, wearing its dress
          and its count; each row a card — the grid's columns, the first as its title;
          ‹ › move it one column (a state through its transition, an enum by value) */
@@ -3131,7 +3367,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
          (form.md, master=), nothing written in the page. A grid a card already
          follows needs none. */
       /* ▦ ⇄ ▥ the reader's switch, on every class grid with a state or an enum */
-      if (byF) corner = "<button class='lc-dg-cbtn lc-dg-viewbtn" + (colsOn ? " lc-dg-view-on" : "") + "' type='button' aria-pressed='" + colsOn + "'"
+      if (graphSaid) corner = "<button class='lc-dg-cbtn lc-dg-viewbtn" + (graphView ? " lc-dg-view-on" : "") + "' type='button' aria-pressed='" + graphView + "'"
+        + " title='" + (graphView ? "back to rows" : "as a graph") + "' aria-label='" + (graphView ? "show as rows" : "show as a graph") + "'>" + (graphView ? "▦" : "🕸") + "</button>" + corner;
+      else if (byF) corner = "<button class='lc-dg-cbtn lc-dg-viewbtn" + (colsOn ? " lc-dg-view-on" : "") + "' type='button' aria-pressed='" + colsOn + "'"
         + " title='" + (colsOn ? "back to rows" : "as columns, by " + esc(byF) + (rowF ? " and " + esc(rowF) : "")) + (byCands.length > 1 ? " — hold to choose: " + esc(byCands.join(", ")) : "") + "'"
         + " aria-label='" + (colsOn ? "show as rows" : "show as columns") + "'>" + (colsOn ? "▦" : "▥") + "</button>" + corner;
       var cardOn = !!(lcId && document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']"));
@@ -3212,6 +3450,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       var was = {};
       bodyEl.querySelectorAll(".lc-dg-card[data-key]").forEach(function (c) { was[c.getAttribute("data-key")] = c.getBoundingClientRect(); });
       bodyEl.innerHTML = html;
+      if (graphOn) graphPaint();
       /* A SCROLLING BOX IS A TAB STOP (axe scrollable-region-focusable, WCAG 2.1.1; found
          2026-12-09 on the Spring 2027 teaser's progress strip): a light grid whose rows or
          columns overflow takes focus, names itself, and the arrow keys scroll it */
@@ -3349,7 +3588,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             if (!row) return;
             /* its row is the selection first, as a pick in it would be */
             var tr = b.closest("tr, .lc-dg-card"), key = row.obj != null ? "o:" + row.obj : "i:" + b.getAttribute("data-row");
-            el.querySelectorAll(colsOn ? ".lc-dg-card" : "tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
+            el.querySelectorAll(picks).forEach(function (x) { x.classList.remove("lc-dg-selected"); });
             if (tr) tr.classList.add("lc-dg-selected");
             if (key !== selKey && lcId && window.lcMasterDetail) { selKey = key; lastPubJson = JSON.stringify(row); window.lcMasterDetail.publish(lcId, row); }
             /* under the grid — under its card pair when below or beside, in its tab when behind */
@@ -3374,7 +3613,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
                picklist is open") — the form follows as the list closes */
             var tr = cell.parentNode, key = row.obj != null ? "o:" + row.obj : "i:" + cell.getAttribute("data-row");
             var pub = key !== selKey && lcId && window.lcMasterDetail ? row : null;
-            el.querySelectorAll(colsOn ? ".lc-dg-card" : "tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
+            el.querySelectorAll(picks).forEach(function (x) { x.classList.remove("lc-dg-selected"); });
             tr.classList.add("lc-dg-selected");
             selKey = key;
             /* only the choices that keep the class's rules (📏 Rule) — and the one held now */
@@ -3397,7 +3636,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
                (2026-10-18); the repaint after the write tells the form */
             if (row) {
               var tr = sel.closest("tr");
-              el.querySelectorAll(colsOn ? ".lc-dg-card" : "tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
+              el.querySelectorAll(picks).forEach(function (x) { x.classList.remove("lc-dg-selected"); });
               if (tr) tr.classList.add("lc-dg-selected");
               var nk = row.obj != null ? "o:" + row.obj : "i:" + sel.getAttribute("data-row");
               if (nk !== selKey && lcId && window.lcMasterDetail) { selKey = nk; lastPubJson = JSON.stringify(row); window.lcMasterDetail.publish(lcId, row); }
@@ -3433,7 +3672,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
                object"); the menu lives on the page, a repaint leaves it */
             var pub = key !== selKey && lcId && window.lcMasterDetail ? row : null;
             if (pub) { selKey = key; window.lcMasterDetail.publish(lcId, pub); pub = null; }
-            el.querySelectorAll(colsOn ? ".lc-dg-card" : "tbody tr").forEach(function (x) { x.classList.remove("lc-dg-selected"); });
+            el.querySelectorAll(picks).forEach(function (x) { x.classList.remove("lc-dg-selected"); });
             tr.classList.add("lc-dg-selected");
             selKey = key;
             /* a subclass's row wears its own verbs */
@@ -3838,18 +4077,24 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       if (vb) {
         vb.addEventListener("pointerdown", function () {
           held = false;
-          if (dims.length < 2) return;
+          if (dims.length < 2 || graphSaid) return;
           holdT = setTimeout(function () { held = true; swallowNext(); chooseBy(); }, 450);
         });
         ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { vb.addEventListener(ev, function () { clearTimeout(holdT); }); });
         vb.addEventListener("contextmenu", function (e) {
-          if (dims.length < 2) return;
+          if (dims.length < 2 || graphSaid) return;
           e.preventDefault(); e.stopPropagation(); clearTimeout(holdT);
           if (!held) { held = true; swallowNext(); chooseBy(); }
         });
         vb.addEventListener("click", function (e) {
           e.stopPropagation();
           if (held) { held = false; return; }   /* the hold opened the list: the release is not a tap */
+          if (graphSaid) {
+            graphView = !graphView;
+            try { localStorage.setItem(viewKey, graphView ? "graph" : "rows"); } catch (e2) {}
+            render(window.lcDatasets[bindId] || data);
+            return;
+          }
           setView(!colsOn);
         });
       }
@@ -4170,7 +4415,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           render(window.lcDatasets[bindId] || data);
         });
       });
-      if (urlCol) {
+      if (urlCol && !graphOn) {
         el.querySelectorAll("tr[data-url]").forEach(function (tr) {
           var u = tr.getAttribute("data-url");
           if (u) tr.addEventListener("click", function () { window.open(u, "_blank", "noopener"); });
@@ -4179,7 +4424,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         /* every bound grid: clicking a row selects it (visual highlight). If the
            grid has an id it also publishes, so bound-to charts and bound forms
            can hang off it (dataset → grid → detail). */
-        var trs = el.querySelectorAll(colsOn ? ".lc-dg-card" : "tbody tr");
+        var trs = el.querySelectorAll(picks);
         function keyOf(r) { return r && r.obj != null ? "o:" + r.obj : null; }
         trs.forEach(function (tr, i) {
           tr.addEventListener("click", function () {
@@ -4240,6 +4485,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           trs.forEach(function (x) { x.classList.remove("lc-dg-selected"); });
           if (trs[i]) trs[i].classList.add("lc-dg-selected");
           selKey = keyOf(slice[i]) || "i:" + i;
+          if (graphOn) graphSync();
           if (lcId && window.lcMasterDetail) window.lcMasterDetail.publish(lcId, slice[i] || null);
           return slice[i] || null;
         }
@@ -4367,8 +4613,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         }
         /* never a grid with rows and nothing lit (Michel, 2026-10-16: "a
            line should always be selected, after a refresh, on opening") */
-        if (slice.length && !el.querySelector(colsOn ? ".lc-dg-card.lc-dg-selected" : "tbody tr.lc-dg-selected") && trs[curIndex()])
+        if (slice.length && !el.querySelector(picks + ".lc-dg-selected") && trs[curIndex()])
           trs[curIndex()].classList.add("lc-dg-selected");
+        if (graphOn) { graphWire(trs); graphSync(); }
       }
     }
 
