@@ -24,7 +24,8 @@ class Datagrid(Block):
     detail_of    = Attr(str, column="detail-of")  # the older name of master
     source       = Attr("Dataset")               # the dataset it shows, or file:path
     master       = Attr("Datagrid")              # the grid whose picked row filters this one
-    view         = Attr(str)                     # columns: the rows as cards, one column per state or enum value; graph: each row an arrow between two nodes
+    view         = Attr(str)                     # where it starts — rows, columns (cards, one column per value), crossref (two fields), graph (each row an arrow between two nodes)
+    views        = Attr(str)                     # the views its button offers — "rows, columns"; one alone: no button; all of them unless said
     by           = Attr(str, of="source")        # the state or enum the columns stand on; two fields, "columns, rows", make a crossref — or a graph's "start, end"
     links        = Attr(str, "count")            # what a graph's arrow says: count, sum(col), avg(col), min(col), max(col); rows: an arrow per row
     chips        = Attr(str)                     # the chip values shown in columns — "field: a, b; other: c"
@@ -98,6 +99,13 @@ class Datagrid(Block):
         q = js.window.document.querySelector(".lc-query[data-lc-id='" + b + "']")
         return (q.getAttribute("data-waiting") or "") if q is not None else ""
 
+    def _table(self):
+        # seen as columns, a crossref or a graph, the page holds no table: the grid
+        # hands the one it would draw, so a check reads the same rows and heads
+        # whatever view the learner chose (2026-12-25)
+        door = getattr(self._el, "_lcAsTable", None) if self._el is not None else None
+        return Object(door()) if door is not None else self
+
     @property
     def row_count(self):
         # a grid whose query is still waiting has NO count yet: 0 would pass
@@ -119,7 +127,7 @@ class Datagrid(Block):
                 return int(api.getDisplayedRowCount())
             except Exception:
                 pass
-        n = len(self._qq("tbody tr"))
+        n = len(self._table()._qq("tbody tr"))
         if n:
             return n
         ag = self._qq(".ag-center-cols-container .ag-row")
@@ -127,7 +135,7 @@ class Datagrid(Block):
 
     @property
     def headers(self):
-        ths = [th.text.rstrip(" ↑↓") for th in self._qq("th")]
+        ths = [th.text.rstrip(" ↑↓") for th in self._table()._qq("th")]
         if ths:
             return ths
         return [h.text for h in self._qq(".ag-header-cell-text")]
@@ -136,7 +144,7 @@ class Datagrid(Block):
     def rows(self):
         cols = self.headers
         out = []
-        for tr in self._qq("tbody tr"):
+        for tr in self._table()._qq("tbody tr"):
             cells = tr._qq("td")
             out.append({cols[i]: cells[i].text if i < len(cells) else ""
                         for i in range(len(cols))})
@@ -144,7 +152,7 @@ class Datagrid(Block):
 
     def header(self, name):
         """▥ The column header named name."""
-        for th in self._qq("th"):
+        for th in self._table()._qq("th"):
             if th.text.rstrip(" ↑↓") == name:
                 return th
         return Block(None)
@@ -164,6 +172,9 @@ class Datagrid(Block):
                 if md is not None:
                     md.publish(self.id, node.data)
                 return self
+        if getattr(self._el, "_lcAsTable", None) is not None:
+            self._el._lcRow.at(n - 1)
+            return self
         rows = self._qq("tbody tr") or self._qq(".ag-row")
         if rows and 1 <= n <= len(rows):
             rows[n - 1]._el.click()

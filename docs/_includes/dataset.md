@@ -133,7 +133,6 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-cbtn.lc-dg-viewbtn { opacity: .35; }
 .lc-datagrid:hover .lc-dg-cbtn.lc-dg-viewbtn, .lc-dg-cbtn.lc-dg-viewbtn:focus-visible, .lc-dg-cbtn.lc-dg-view-on { opacity: 1; }
 .lc-dg-cbtn.lc-dg-view-on { border-color: #0066cc; color: #0066cc; background: #eff6ff; }
-.lc-dg-cbtn.lc-dg-viewbtn { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
 @media (hover: none) { .lc-dg-cbtn.lc-dg-viewbtn { opacity: .6; } }
 .lc-dg-cfind { padding: .2em 0 .5em; } .lc-dg-cfind .lc-dg-finput { max-width: 20em; }
 .lc-dg-cols { display: flex; gap: .6em; overflow-x: auto; align-items: flex-start; padding: 2.2em .1em .5em; scroll-snap-type: x proximity; }
@@ -183,10 +182,20 @@ Auto-included by docs/_layouts/default.html.
 .lc-dg-graph { position: relative; border: 1px solid #e2e8f0; border-radius: 10px; background: #fafafa; overflow: hidden; }
 .lc-dg-graph svg { display: block; width: 100%; }
 .lc-dg-graph .lc-sm-edge { stroke: #9ca3af; }
-.lc-dg-gbar { display: flex; flex-wrap: wrap; align-items: center; gap: .35em; padding: 2.4em 0 .5em; font-size: .88em; color: #475569; }
-.lc-dg-titled .lc-dg-gbar { padding-top: .5em; }
-.lc-dg-gpick { border: 1px solid #cbd5e1; background: #fff; color: #0b4f99; font: inherit; padding: .2em .6em; border-radius: 999px; cursor: pointer; min-height: 2em; }
-.lc-dg-gpick:hover, .lc-dg-gpick:focus-visible { border-color: #0066cc; outline: 2px solid #0066cc; outline-offset: 1px; }
+.lc-dg-gcap { display: block; border: 0; background: none; color: #475569; font: inherit; font-size: .85em; text-align: left; margin: 0; padding: 2.4em .1em .4em; }
+button.lc-dg-gcap { cursor: pointer; border-radius: 4px; }
+button.lc-dg-gcap:hover, button.lc-dg-gcap:focus-visible { color: #0b4f99; text-decoration: underline; }
+.lc-dg-titled .lc-dg-gcap { padding-top: .5em; }
+/* THE VIEW'S PANEL (Michel, 2026-12-25, "Go view button"): the four ways to see the rows, and what each stands on */
+.lc-dg-viewpanel { padding: .6em; width: max-content; max-width: calc(100vw - 16px); font-size: .9rem; }
+.lc-dg-vrow { display: flex; gap: .3em; }
+.lc-dg-vrow button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .1em; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #334155; font: inherit; font-size: .85em; padding: .35em .6em; min-height: 3.2em; cursor: pointer; }
+.lc-dg-vrow button i { font-style: normal; font-size: 1.35em; line-height: 1.1; }
+.lc-dg-vrow button:hover, .lc-dg-viewpanel button:focus-visible, .lc-dg-viewpanel select:focus-visible { border-color: #0066cc; outline: 2px solid #0066cc; outline-offset: 1px; }
+.lc-dg-vrow button[aria-pressed="true"] { border-color: #0066cc; background: #eff6ff; color: #0b4f99; font-weight: 600; }
+.lc-dg-vset { display: grid; grid-template-columns: auto 1fr; gap: .4em .6em; align-items: center; margin-top: .6em; color: #475569; }
+.lc-dg-vset select { font: inherit; padding: .3em .4em; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #1f2937; min-width: 0; max-width: 17em; min-height: 2.2em; }
+.lc-dg-vswap { grid-column: 2; justify-self: start; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #0b4f99; font: inherit; padding: .2em .8em; min-height: 2em; cursor: pointer; }
 .lc-dg-gnote { color: #64748b; font-size: .85em; margin: .4em 0 0; }
 .lc-dg-ghead { font-weight: 600; margin: .6em 0 .3em; font-size: .9em; }
 .lc-dg-glist { max-height: 13em; overflow-y: auto; padding: 2px; }
@@ -2238,6 +2247,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
        a link between 2 nodes", "collapse the links with their count or other configurable aggregate"):
        view="graph" by="start, end"; links= what an arrow says: count (the default), sum(price),
        avg, min, max, or rows — one arrow per row */
+    var viewsSaid = (el.getAttribute("views") || "").toLowerCase().split(",").map(function (x) { return x.trim(); }).filter(Boolean);
     var graphSaid = viewAttr === "graph", linksAttr = (el.getAttribute("links") || "count").trim();
     var linkSum = function (t) {
       var m = /^(sum|avg|min|max)\s*\(\s*([\w-]+)\s*\)$/i.exec(t);
@@ -2362,13 +2372,20 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     /* the reader's own choice of view, per page and grid, wins over the author's */
     var cardLayout = function () { try { var v = localStorage.getItem(viewKey + ":card"); return v === "beside" || v === "behind" ? v : "below"; } catch (e) { return "below"; } };
     var viewKey = "lc_view:" + location.pathname + "#" + (el.getAttribute("data-lc-id") || el.getAttribute("data-bind") || "");
-    var colView = viewAttr === "columns";
-    try { var vk = localStorage.getItem(viewKey); if (vk) colView = vk === "columns"; } catch (e) {}
-    var graphView = graphSaid;
-    if (graphSaid) { colView = false; try { graphView = localStorage.getItem(viewKey) !== "rows"; } catch (e) {} }
+    var colView = viewAttr === "columns" || viewAttr === "crossref", graphView = graphSaid;
+    /* ONE BUTTON FOR EVERY VIEW (Michel, 2026-12-25: "grid, columns, matrix and graph are alternative
+       views. A single discrete button should be able to offer the switch by default … the view switch
+       should be available"): each view the rows can take is offered on every bound grid; the author's
+       view= and by= say where it starts, views="rows, columns" narrows the offer, one alone locks it */
+    var viewBorn = graphSaid ? "graph" : colView ? (rowsAttr ? "crossref" : "columns") : "rows";
+    var mayView = function (v) { return !viewsSaid.length || viewsSaid.indexOf(v) >= 0 || v === viewBorn; };
+    var mine = function (k) { try { return localStorage.getItem(viewKey + k); } catch (e) { return null; } };
+    var vk = mine("");
+    if (vk && (mayView(vk) || vk === "columns" && mayView("crossref"))) { colView = vk === "columns"; graphView = vk === "graph"; }
     var gMine = {};   /* the reader's own start, end and number, kept beside the view */
-    if (graphSaid) try { gMine = JSON.parse(localStorage.getItem(viewKey + ":graph") || "{}") || {}; } catch (e) {}
+    try { gMine = JSON.parse(mine(":graph") || "{}") || {}; } catch (e) {}
     var gBox = null, gDraw = null, gNode = null;   /* the drawing outlives a repaint: nodes glide, never jump */
+    var keepRow = null;   /* the row picked before the view changed: the same one after */
     var dragKey = null;
     /* WHICH FIELD, when the class has several (Michel, 2026-12-06: "when a grid has multiple
        states and enums, a long press/tap on that button should offer to choose between which.
@@ -2376,7 +2393,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     var byChoice = "";
     try { byChoice = localStorage.getItem(viewKey + ":by") || ""; } catch (e) {}
     var rowsChoice = null;   /* the reader's rows: a field, "" for none, null = the author's by= */
-    try { rowsChoice = localStorage.getItem(viewKey + ":rows"); } catch (e) {}
+    if (mayView("crossref")) rowsChoice = mine(":rows");
     /* CARDS BY THEIR CHIPS (Michel, 2026-12-09: "a filter for chips … so we can choose which
        cards to show based on the chips"): 🔎 in columns shows every chip value as a toggle;
        a value switched off hides its cards. The reader's choice is kept beside the view; the
@@ -2493,6 +2510,113 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         fn._lcEl = el;
         (L[r] = L[r] || []).push(fn);
       });
+    }
+
+    var VIEWS = { rows: ["▤", "Rows"], columns: ["▥", "Columns"], crossref: ["▦", "Crossref"], graph: ["🕸", "Graph"] };
+    function viewPanel(anchor) {
+      var old = document.querySelector(".lc-dg-viewpanel"), same = old && old._lcFor === el;
+      document.querySelectorAll(".lc-dg-menu").forEach(function (m) { if (m._lcClose) m._lcClose(); else m.remove(); });
+      if (same) return;
+      var p = document.createElement("div"), pend = null;   /* pend: a graph asked for, its two ends not chosen yet */
+      p.className = "lc-dg-menu lc-dg-viewpanel"; p._lcFor = el;
+      p.setAttribute("role", "dialog"); p.setAttribute("aria-label", "how to see these rows");
+      var escP = function (t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
+      var keep = function (k, v) { try { if (v == null) localStorage.removeItem(viewKey + k); else localStorage.setItem(viewKey + k, v); } catch (e) {} };
+      var show = function () {   /* the choice made: kept for this reader on this device, and drawn */
+        keep("", graphView ? "graph" : colView ? "columns" : "rows");
+        keep(":by", byChoice || null); keep(":rows", rowsChoice); keep(":graph", JSON.stringify(gMine));
+        keepRow = el._lcRow ? el._lcRow.current() : null; gNode = null;
+        render((window.lcDatasets || {})[bindId] || lastData);
+      };
+      var to = function (v) {
+        var V = el._lcViews; pend = null;
+        if (v === "graph") {
+          var a = gMine.from || (rowsAttr ? byAttr : ""), b = gMine.to || rowsAttr;
+          if (!a || !b) { pend = { from: a, to: b }; return; }
+        }
+        graphView = v === "graph"; colView = v === "columns" || v === "crossref";
+        if (v === "columns") { rowsChoice = ""; if (V.byCands.indexOf(V.byF) < 0) byChoice = V.byCands[0]; }
+        if (v === "crossref" && V.now !== "crossref") {
+          var by = V.byF || V.dims[0];
+          rowsChoice = rowsAttr && rowsAttr !== by && V.dims.indexOf(rowsAttr) >= 0 ? rowsAttr : V.dims.filter(function (c) { return c !== by; })[0];
+        }
+        show();
+      };
+      var set = function (k, v) {
+        var V = el._lcViews;
+        if (k === "by") { if (v === V.rowF) rowsChoice = V.byF; else if (V.rowF) rowsChoice = V.rowF; byChoice = v; show(); }
+        else if (k === "rows") { byChoice = v === V.byF ? V.rowF : V.byF; rowsChoice = v; show(); }
+        else if (k === "swap" && V.now === "crossref") { byChoice = V.rowF; rowsChoice = V.byF; show(); }
+        else {
+          var o = pend || { from: V.G.from, to: V.G.to };
+          if (k === "swap") { v = o.from; o.from = o.to; o.to = v; }
+          else if (k === "links") gMine.links = v;
+          else { var other = k === "from" ? "to" : "from"; if (o[other] === v) o[other] = o[k]; o[k] = v; }
+          if (!o.from || !o.to) return;
+          gMine.from = o.from; gMine.to = o.to; pend = null; graphView = true; colView = false; show();
+        }
+      };
+      var paint = function () {
+        var V = el._lcViews, now = pend ? "graph" : V.now;
+        var opt = function (c, cur, more) { return "<option value='" + escP(c) + "'" + (c === cur ? " selected" : "") + ">" + escP(V.name(c) + (more || "")) + "</option>"; };
+        var vals = function (c) {   /* a list of values shows its first ones */
+          var f = V.model.fields[c], e = f.enum || [];
+          return (f.state ? " (state)" : "") + (e.length ? " — " + e.slice(0, 3).map(function (v) { return f.state ? window.lcStateLook(V.model, v).label : f.dress ? window.lcEnumLook(f, v).label : v; }).join(" · ") + (e.length > 3 ? " …" : "") : "");
+        };
+        var field = function (k, label, inner) { return "<label for='lc-vp-" + k + "'>" + label + "</label><select id='lc-vp-" + k + "' data-k='" + k + "'>" + inner + "</select>"; };
+        var dimsOf = function (list, cur) { return list.map(function (c) { return opt(c, cur, vals(c)); }).join(""); };
+        var swap = "<button type='button' class='lc-dg-vswap' data-k='swap'>⇄ swap</button>", rest = "";
+        if (now === "columns" && V.byCands.length > 1) rest = field("by", "columns", dimsOf(V.byCands, V.byF));
+        if (now === "crossref") rest = field("by", "columns", dimsOf(V.dims, V.byF)) + field("rows", "rows", dimsOf(V.dims, V.rowF)) + swap;
+        if (now === "graph") {
+          var o = pend || V.G, ends = function (cur, other) {
+            var g = V.pairs(other), all = function (l) { return l.map(function (c) { return opt(c, cur); }).join(""); };
+            return (cur ? "" : "<option value='' selected>choose…</option>") + (g.likely.length && g.others.length ? "<optgroup label='likely'>" + all(g.likely) + "</optgroup><optgroup label='others'>" + all(g.others) + "</optgroup>" : all(g.likely.concat(g.others)));
+          };
+          rest = field("from", "each row starts at", ends(o.from, o.to)) + field("to", "and ends at", ends(o.to, o.from));
+          if (!pend) {
+            var at = V.G.L.col ? V.G.L.fn + "(" + V.G.L.col + ")" : V.G.L.fn, says = ["count"];
+            V.nums().forEach(function (c) { says.push("sum(" + c + ")", "avg(" + c + ")"); }); says.push("rows");
+            if (says.indexOf(at) < 0) says.push(at);
+            rest += swap + field("links", "an arrow says", says.map(function (t) { return "<option value='" + escP(t) + "'" + (t === at ? " selected" : "") + ">" + escP(V.said(t)) + "</option>"; }).join(""));
+          }
+        }
+        p.innerHTML = "<div class='lc-dg-vrow' role='group' aria-label='view'>" + V.list().map(function (v) {
+          return "<button type='button' data-v='" + v + "' aria-pressed='" + (v === now) + "'><i aria-hidden='true'>" + VIEWS[v][0] + "</i>" + VIEWS[v][1] + "</button>";
+        }).join("") + "</div>" + (rest ? "<div class='lc-dg-vset'>" + rest + "</div>" : "");
+        p.querySelectorAll("[data-v]").forEach(function (b) {
+          b.addEventListener("click", function (e) {
+            e.stopPropagation(); to(b.getAttribute("data-v")); paint();
+            if (!p.querySelector(".lc-dg-vset")) { p._lcClose(true); return; }   /* nothing left to choose */
+            p.querySelector(pend ? "select" : "[aria-pressed='true']").focus();
+          });
+        });
+        p.querySelectorAll("[data-k]").forEach(function (x) {
+          var k = x.getAttribute("data-k");
+          x.addEventListener(k === "swap" ? "click" : "change", function (e) {
+            e.stopPropagation(); if (k !== "swap" && !x.value) return;
+            set(k, x.value); paint();
+            var again = p.querySelector("[data-k='" + k + "']"); if (again) again.focus();
+          });
+        });
+        /* in sight, whatever the choice made it: under the button, never past an edge */
+        var w = p.offsetWidth; p.style.left = (Math.max(8, Math.min(at0.right - w, window.innerWidth - w - 8)) + window.scrollX) + "px";
+      };
+      var at0 = anchor.getBoundingClientRect();
+      if (anchor.classList.contains("lc-dg-gcap")) at0 = { right: at0.left + 300, bottom: at0.bottom };
+      p.style.top = (at0.bottom + 4 + window.scrollY) + "px";
+      var outside = function (e) {
+        if (p.contains(e.target) || (el.contains(e.target) && e.target.closest(".lc-dg-viewbtn, .lc-dg-gcap"))) return;
+        p._lcClose();
+      };
+      var esc1 = function (e) { if (e.key === "Escape") { e.stopPropagation(); p._lcClose(true); } };
+      p._lcClose = function (back) {
+        p.remove(); document.removeEventListener("click", outside, true); document.removeEventListener("keydown", esc1, true);
+        var b = back && el.querySelector(".lc-dg-viewbtn"); if (b) b.focus();
+      };
+      document.body.appendChild(p); paint();
+      document.addEventListener("click", outside, true); document.addEventListener("keydown", esc1, true);
+      p.querySelector("[aria-pressed='true']").focus();
     }
 
     function render(data) {
@@ -2757,11 +2881,13 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           return sortAsc ? diff : -diff;
         });
       }
+      /* THE ROWS AS THE TABLE HAS THEM: what a check, a cell and next() read, whatever view is on */
+      var asRows = sorted.slice(), byCands = [];
       /* ▥ the field the columns stand on: by=, else the state, else the first enum shown */
       var byF = null, colVals = null, rowF = null, rowVals = null, dims = [];
       if (model) {
         /* every field the columns may stand on: the state, then every enum of the class, shown or not */
-        var byCands = (model.order || Object.keys(model.fields)).filter(function (c) {
+        byCands = (model.order || Object.keys(model.fields)).filter(function (c) {
           var f = model.fields[c]; return f && !f.hidden && f.enum && f.enum.length;
         });
         byCands.sort(function (a, b) { return (model.fields[b].state ? 1 : 0) - (model.fields[a].state ? 1 : 0); });
@@ -2825,7 +2951,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         } else colVals.forEach(function (v) { sorted.forEach(function (r) { if ((r[byF] == null ? "" : String(r[byF])) === v) grouped.push(r); }); });
         sorted = grouped;
       }
-      var G = graphSaid ? graphOf() : null, graphOn = !!G && !G.why;
+      var G = graphView ? graphOf() : null, graphOn = !!G && !G.why;
       var picks = graphOn ? ".lc-dg-gitem" : colsOn ? ".lc-dg-card" : "tbody tr";   /* what shows a row here */
       var total = sorted.length, pp = colsOn || graphOn ? (total || 1) : (perPage || total || 1);
       var pages = Math.max(1, Math.ceil(total / pp));
@@ -2835,7 +2961,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       var slice = sorted.slice(page * pp, (page + 1) * pp);
 
       var boxed = !colsOn && !graphOn && !!(height || el._lcH);   /* a grid without height= scrolls once the reader sized it */
-      var html = (boxed ? "<div class='lc-dg-scroll' style='max-height:" + (el._lcH || height) + "px'>" : "")
+      function tableHtml() { return (boxed ? "<div class='lc-dg-scroll' style='max-height:" + (el._lcH || height) + "px'>" : "")
         + "<table class='lc-dg-table'><thead><tr>"
         + (gut ? "<th class='lc-dg-gut' aria-label='actions'></th>" : "")
         + cols.map(function (c) {
@@ -2907,9 +3033,17 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           }).join("") + "</tbody></table>" + (boxed ? "</div>" : "")
         + (resizeOk ? "<div class='lc-dg-vgrip' title='drag to resize — double-click: back to its height'></div>" : "");
 
-      if (colsOn) html = rowF ? matrixHtml() : boardHtml();
-      if (graphOn) html = graphHtml();
-      else if (G && graphView && G.why) html = "<p class='lc-dg-say' role='status'>🕸 " + esc(G.why) + "</p>" + html;
+      }
+      /* the same table, off the page, when another view is on: a check that counts its rows or reads
+         its heads gets what the reader of the table gets (2026-12-25) */
+      el._lcAsTable = !colsOn && !graphOn ? null : function () {
+        var keep = [sorted, slice], d = document.createElement("div");
+        sorted = asRows; slice = asRows.slice(0, perPage || asRows.length);
+        try { d.innerHTML = tableHtml(); } finally { sorted = keep[0]; slice = keep[1]; }
+        return d;
+      };
+      var html = graphOn ? graphHtml() : colsOn ? (rowF ? matrixHtml() : boardHtml()) : tableHtml();
+      if (G && G.why && (graphSaid || !data.length)) html = "<p class='lc-dg-say' role='status'>🕸 " + esc(G.why) + "</p>" + html;
       /* 🕸 THE GRAPH: a node per value met in the start or the end column, once (an object when the
          column is a reference), an arrow per pair and direction with its number; drawn by the
          elastic engine the sitemap uses. A row with no start or no end draws no arrow: it is counted under. */
@@ -2943,10 +3077,25 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           return d > 0 && d < n;
         });
       }
+      /* the columns that can be ends, the likely ones apart: they meet others — two references to
+         one class, two texts that share names (by, taken_by) */
+      function gPairs(other) {
+        var ends = gEnds(G && G.from, G && G.to), vals = {};
+        ends.forEach(function (c) {
+          var f = gField(c); vals[c] = {};
+          if (f && f.ref) vals[c]["\u0001" + f.ref] = 1; else data.forEach(function (r) { var v = gVal(r, c); if (v) vals[c][v] = 1; });
+        });
+        var meet = function (a, b) { return a !== b && Object.keys(vals[a]).some(function (v) { return vals[b][v]; }); };
+        var likely = ends.filter(function (c) { return other && vals[other] ? meet(c, other) : ends.some(function (d) { return meet(c, d); }); });
+        return { likely: likely, others: ends.filter(function (c) { return likely.indexOf(c) < 0; }) };
+      }
+      function viewList() {   /* the views these rows can take, less what views= leaves out */
+        return ["rows"].concat(byCands.length ? ["columns"] : [], dims.length > 1 ? ["crossref"] : [], data.length && mayView("graph") && (graphOn || gEnds().length > 1) ? ["graph"] : []).filter(mayView);
+      }
       function graphOf() {
-        if (!graphView) return { why: "rows" };
         var all = gAll(), has = function (c) { return c && all.indexOf(c) >= 0; };
-        var a = has(gMine.from) ? gMine.from : byAttr, b = has(gMine.to) ? gMine.to : rowsAttr;
+        /* the author's pair, a graph's or a crossref's; else the reader's own: never guessed */
+        var a = has(gMine.from) ? gMine.from : rowsAttr || graphSaid ? byAttr : "", b = has(gMine.to) ? gMine.to : rowsAttr;
         if (!data.length) return { why: "no row yet: nothing to draw" };
         if (!a || !b) return { why: "a graph needs two columns, where each row starts and where it ends: by=\"start, end\"" };
         if (!has(a) || !has(b)) return { why: "no column " + (has(a) ? b : a) + " here: the rows are shown as a table" };
@@ -3003,16 +3152,14 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       }
       function gSaid(L) { return L.fn === "rows" ? "one by one" : L.fn === "count" ? "how many" : { sum: "sum", avg: "average", min: "lowest", max: "highest" }[L.fn] + " of " + gName(L.col).toLowerCase(); }
       function graphHtml() {
-        var pick = function (k, label, aria) { return "<button type='button' class='lc-dg-gpick' data-g='" + k + "' aria-haspopup='true' aria-label='" + esc(aria + ": " + label) + "'>" + esc(label) + " ▾</button>"; };
+        var say = gName(G.from) + " → " + gName(G.to) + " · " + gSaid(G.L);
         var n = G.loose, note = [];
         if (n.b) note.push(n.b + " with no " + gName(G.to).toLowerCase() + ", not drawn");
         if (n.a) note.push(n.a + " with no " + gName(G.from).toLowerCase() + ", not drawn");
         if (G.all > 150) note.push("the 150 most linked of " + G.all + " are drawn — 🔎 filter to see the others");
         if (!gMine.links && linkSum(linksAttr).odd) note.push("⚠ links=\"" + linksAttr + "\" is not count, rows, sum(…), avg(…), min(…) or max(…): counted");
         return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the links' aria-label='filter the links'></div>" : "")
-          + "<div class='lc-dg-gbar'>" + pick("from", gName(G.from), "starts at") + "<span aria-hidden='true'>→</span>" + pick("to", gName(G.to), "ends at")
-          + "<button type='button' class='lc-dg-gpick' data-g='swap' title='swap start and end' aria-label='swap start and end'>⇄</button>"
-          + "<span>·</span>" + pick("links", gSaid(G.L), "each arrow says") + "</div>"
+          + (viewList().length > 1 ? "<button type='button' class='lc-dg-gcap' aria-haspopup='dialog' title='choose the start, the end and the number'>" + esc(say) + "</button>" : "<p class='lc-dg-gcap'>" + esc(say) + "</p>")
           + "<div class='lc-dg-gslot'></div>"
           + (note.length ? "<p class='lc-dg-gnote'>" + esc(note.join(" · ")) + "</p>" : "")
           + "<p class='lc-dg-ghead' aria-live='polite'></p><div class='lc-dg-glist'>" + sorted.map(function (r, i) {
@@ -3083,33 +3230,6 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           if (rows && !(sel && rows.indexOf(parseInt(sel.getAttribute("data-row"), 10)) >= 0)) trs[rows[0]].click(); else graphSync();
         };
         trs.forEach(function (x) { x.addEventListener("click", function () { graphSync(); }); });
-        var mine = function (o) {
-          Object.keys(o).forEach(function (k) { gMine[k] = o[k]; });
-          try { localStorage.setItem(viewKey + ":graph", JSON.stringify(gMine)); } catch (e) {}
-          gNode = null; render(window.lcDatasets[bindId] || data);
-        };
-        bodyEl.querySelectorAll(".lc-dg-gpick").forEach(function (b) {
-          b.addEventListener("click", function (e) {
-            e.stopPropagation();
-            var k = b.getAttribute("data-g");
-            if (k === "swap") { mine({ from: G.to, to: G.from }); return; }
-            if (!window.lcPickMenu) return;
-            var now = G.L.col ? G.L.fn + "(" + G.L.col + ")" : G.L.fn, items;
-            if (k === "links") {
-              var says = ["count"]; gNums().forEach(function (c) { says.push("sum(" + c + ")", "avg(" + c + ")"); }); says.push("rows");
-              if (says.indexOf(now) < 0) says.push(now);
-              items = says.map(function (t) { return { v: t, label: gSaid(linkSum(t)), cur: t === now }; });
-            } else items = gEnds(G.from, G.to).map(function (c) { return { v: c, label: gName(c), cur: c === G[k] }; });
-            window.lcPickMenu(b, items, function (v) {
-              if (!v) return;
-              var o = {}; o[k] = v;
-              /* the other end's own column chosen: the two swap */
-              if (k === "from" && v === G.to) o.to = G.from;
-              if (k === "to" && v === G.from) o.from = G.to;
-              mine(o);
-            });
-          });
-        });
       }
       /* ▥ THE COLUMNS: one per value of byF, in the class's order, wearing its dress
          and its count; each row a card — the grid's columns, the first as its title;
@@ -3366,12 +3486,13 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
          under itself, the card that follows its picked row — the page's own card
          (form.md, master=), nothing written in the page. A grid a card already
          follows needs none. */
-      /* ▦ ⇄ ▥ the reader's switch, on every class grid with a state or an enum */
-      if (graphSaid) corner = "<button class='lc-dg-cbtn lc-dg-viewbtn" + (graphView ? " lc-dg-view-on" : "") + "' type='button' aria-pressed='" + graphView + "'"
-        + " title='" + (graphView ? "back to rows" : "as a graph") + "' aria-label='" + (graphView ? "show as rows" : "show as a graph") + "'>" + (graphView ? "▦" : "🕸") + "</button>" + corner;
-      else if (byF) corner = "<button class='lc-dg-cbtn lc-dg-viewbtn" + (colsOn ? " lc-dg-view-on" : "") + "' type='button' aria-pressed='" + colsOn + "'"
-        + " title='" + (colsOn ? "back to rows" : "as columns, by " + esc(byF) + (rowF ? " and " + esc(rowF) : "")) + (byCands.length > 1 ? " — hold to choose: " + esc(byCands.join(", ")) : "") + "'"
-        + " aria-label='" + (colsOn ? "show as rows" : "show as columns") + "'>" + (colsOn ? "▦" : "▥") + "</button>" + corner;
+      var viewNow = graphOn ? "graph" : colsOn ? (rowF ? "crossref" : "columns") : "rows";
+      el._lcViews = { now: viewNow, list: viewList, byF: byF, rowF: rowF, byCands: byCands, dims: dims, G: graphOn ? G : null, model: model,
+        pairs: gPairs, nums: gNums, said: function (t) { return gSaid(linkSum(t)); }, name: gName };
+      if (viewList().length > 1) {
+        var viewSay = "view: " + viewNow + (graphOn ? ", " + gName(G.from) + " → " + gName(G.to) : colsOn ? ", by " + gName(byF) + (rowF ? " and " + gName(rowF) : "") : "") + " — tap to change";
+        corner = "<button class='lc-dg-cbtn lc-dg-viewbtn" + (viewNow !== "rows" ? " lc-dg-view-on" : "") + "' type='button' aria-haspopup='dialog' title='" + esc(viewSay) + "' aria-label='" + esc(viewSay) + "'>" + VIEWS[viewNow][0] + "</button>" + corner;
+      }
       var cardOn = !!(lcId && document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']"));
       var cardWritten = lcId && !cardOn && document.querySelector(".lc-form[data-bound='" + lcId + "']:not(.lc-dg-ondemand-card)");
       if (model && lcId && !cardWritten)
@@ -4034,70 +4155,15 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           g.addEventListener("pointercancel", up);
         });
       });
-      var vb = el.querySelector(".lc-dg-viewbtn");
-      var setView = function (on, by) {
-        colView = on;
-        if (by) byChoice = by;
-        try { localStorage.setItem(viewKey, colView ? "columns" : "rows"); if (by) localStorage.setItem(viewKey + ":by", by); } catch (e2) {}
-        render(window.lcDatasets[bindId] || data);
-      };
-      /* a hold (or a right click) lists the fields the columns may stand on; "—" is rows */
-      /* …then the fields the rows may stand on: two fields make a matrix */
-      var setRows = function (c) { rowsChoice = c; try { localStorage.setItem(viewKey + ":rows", c); } catch (e2) {} };
-      var pretty = function (c) { return window.lcPrettifyKey ? window.lcPrettifyKey(c) : c; };
-      var chooseBy = function () {
-        if (!window.lcPickMenu) return;
-        window.lcPickMenu(vb, (rowF ? dims : byCands).map(function (c) {
-          var f = model.fields[c], vals = (f.enum || []).slice(0, 4).map(function (v) {
-            return f.state ? window.lcStateLook(model, v).label : (f.dress ? window.lcEnumLook(f, v).label : v); }).join(" · ");
-          return { v: c, label: "▥ " + (window.lcPrettifyKey ? window.lcPrettifyKey(c) : c) + (f.state ? " (state)" : "") + " — " + vals + ((f.enum || []).length > 4 ? " …" : ""), cur: colsOn && c === byF };
-        }).concat(byF ? dims.filter(function (c) { return c !== byF; }).map(function (c) {
-          return { v: "rows:" + c, label: "▤ rows: " + pretty(c), cur: colsOn && c === rowF };
-        }) : []).concat(rowF ? [{ v: "swap:", label: "⇄ swap columns and rows", cur: false }, { v: "rows:", label: "▤ no rows, columns only", cur: false }] : []), function (c) {
-          if (!c) { setView(false); return; }
-          var was = byF, wasRow = rowF;
-          if (c === "swap:") { setRows(was); setView(true, wasRow); return; }
-          if (c.indexOf("rows:") === 0) {
-            setRows(c.slice(5));
-            /* columns alone stand on a state or an enum, never on a long list of references */
-            setView(true, c === "rows:" && byCands.indexOf(was) < 0 ? byCands[0] || was : was);
-            return;
-          }
-          if (c === wasRow) setRows(was);
-          setView(true, c);
-        });
-      };
-      var held = false, holdT = null;
       /* the release after a hold sends a click: swallowed, or it would close the list it opened */
       var swallowNext = function () {
         var sw = function (e) { e.stopPropagation(); e.preventDefault(); window.removeEventListener("click", sw, true); };
         window.addEventListener("click", sw, true);
         setTimeout(function () { window.removeEventListener("click", sw, true); }, 900);
       };
-      if (vb) {
-        vb.addEventListener("pointerdown", function () {
-          held = false;
-          if (dims.length < 2 || graphSaid) return;
-          holdT = setTimeout(function () { held = true; swallowNext(); chooseBy(); }, 450);
-        });
-        ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { vb.addEventListener(ev, function () { clearTimeout(holdT); }); });
-        vb.addEventListener("contextmenu", function (e) {
-          if (dims.length < 2 || graphSaid) return;
-          e.preventDefault(); e.stopPropagation(); clearTimeout(holdT);
-          if (!held) { held = true; swallowNext(); chooseBy(); }
-        });
-        vb.addEventListener("click", function (e) {
-          e.stopPropagation();
-          if (held) { held = false; return; }   /* the hold opened the list: the release is not a tap */
-          if (graphSaid) {
-            graphView = !graphView;
-            try { localStorage.setItem(viewKey, graphView ? "graph" : "rows"); } catch (e2) {}
-            render(window.lcDatasets[bindId] || data);
-            return;
-          }
-          setView(!colsOn);
-        });
-      }
+      el.querySelectorAll(".lc-dg-viewbtn, button.lc-dg-gcap").forEach(function (b) {
+        b.addEventListener("click", function (e) { e.stopPropagation(); viewPanel(b); });
+      });
       if (colsOn) {
         var moveTo = function (row, to, anchor, on, then) {
           on = on || byF;
@@ -4426,6 +4492,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
            can hang off it (dataset → grid → detail). */
         var trs = el.querySelectorAll(picks);
         function keyOf(r) { return r && r.obj != null ? "o:" + r.obj : null; }
+        if (keepRow) { var kr = slice.indexOf(keepRow); if (kr >= 0) selKey = keyOf(keepRow) || "i:" + kr; keepRow = null; }
         trs.forEach(function (tr, i) {
           tr.addEventListener("click", function () {
             pendingNew = null;   /* a row picked by hand: ＋'s row is no longer followed */
@@ -4452,7 +4519,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         el._lcSelectRow = function (text) {
           var t = String(text == null ? "" : text).toLowerCase();
           for (var i = 0; i < trs.length; i++) {
-            if (trs[i].textContent.toLowerCase().indexOf(t) < 0) continue;
+            /* a card or an arrow's line shows less than the row: the row's own words count */
+            if ((trs[i].textContent + (el._lcAsTable ? " " + cols.map(function (c) { return fText(slice[i], c); }).join(" ") : "")).toLowerCase().indexOf(t) < 0) continue;
             trs.forEach(function (x) { x.classList.remove("lc-dg-selected"); });
             trs[i].classList.add("lc-dg-selected");
             selKey = keyOf(slice[i]) || "i:" + i;
@@ -4481,6 +4549,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           for (var k in a) if (Object.prototype.hasOwnProperty.call(b, k) && String(b[k]) !== String(a[k])) return false;
           return true;
         }
+        var line = el._lcAsTable ? asRows.slice(0, perPage || asRows.length) : slice;   /* first, next: the table's order, in every view */
+        function pickLine(k) { var r = line[k], i = slice.indexOf(r); if (i >= 0) return pick(i); selKey = keyOf(r) || selKey; if (lcId && window.lcMasterDetail) window.lcMasterDetail.publish(lcId, r); return r; }
         function pick(i) {
           trs.forEach(function (x) { x.classList.remove("lc-dg-selected"); });
           if (trs[i]) trs[i].classList.add("lc-dg-selected");
@@ -4510,16 +4580,17 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             return true;
           },
           next: function () {
-            var k = curIndex();
+            var k = line.indexOf(slice[curIndex()]);
             if (touched) {
               var j = -1;
-              for (var i = 0; i < slice.length && j < 0; i++) if (sameRow(touched, slice[i])) j = i;
+              for (var i = 0; i < line.length && j < 0; i++) if (sameRow(touched, line[i])) j = i;
               k = j >= 0 ? j + 1 : k;
               touched = null;
             } else k = k + 1;
-            if (k >= slice.length) return null;
-            return pick(k);
-          }
+            if (k >= line.length) return null;
+            return pickLine(k);
+          },
+          at: function (k) { return line[k] ? pickLine(k) : null; }
         };
         /* ➕ New just made one: it is the row nobody had before — select it,
            show it, and the bound card follows */

@@ -686,11 +686,11 @@ Feature: Component gallery behaviors
     Then only the column "home" lights up
     When I drop it on the column "home"
     Then the grid "families_cols" shows the columns "asked, met, home" holding " | Nguyen | Alvarez, Diallo"
-    When I tap ▥ on the grid "tickets_grid"
+    When I show "tickets_grid" as "Columns"
     Then the grid "tickets_grid" shows a column per channel, "—" first
     When I press › on the first card of the column "email" in "tickets_grid"
     Then the tickets list keeps "call" for that ticket
-    When I tap ▦ on the grid "tickets_grid"
+    When I show "tickets_grid" as "Rows"
     Then the grid "tickets_grid" shows rows again
 
   Scenario: ▥ empty columns fold to thin strips — hover, focus or a dragged card opens one, a card landing unfolds it
@@ -728,15 +728,17 @@ Feature: Component gallery behaviors
   Scenario: 🕸 the reader chooses the ends and the number, and it is kept
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
-    And I choose "sum of price" for "links" on the graph "swaps_graph"
+    And I open the views of "swaps_graph"
+    And I set "links" to "sum of price" in the views
     Then the graph "swaps_graph" has the nodes "ana, ben, cleo, dev, eli" and the arrows "ana>ben 3, ben>ana 20, cleo>ana 100, dev>ben 12, ana>cleo 10, dev>cleo 40"
-    When I choose "Unit" for "from" on the graph "swaps_graph"
-    And I press swap on the graph "swaps_graph"
+    When I set "from" to "Unit" in the views
+    And I press swap in the views
     And I reload the page and wait for the graph "swaps_graph"
     Then the graph "swaps_graph" has the nodes "ana, ben, cleo, dollars, energy, knowledge, minutes" and the arrows "ben>energy 3, ana>dollars 20, ben>dollars 12, ana>knowledge 100, cleo>knowledge 40, cleo>minutes 10"
-    When I choose "one by one" for "links" on the graph "swaps_graph"
+    When I open the views of "swaps_graph"
+    And I set "links" to "one by one" in the views
     Then the graph "swaps_graph" draws 7 arrows
-    When I press the view button of "swaps_graph"
+    When I show "swaps_graph" as "Rows"
     Then "swaps_graph" is a table of 9 rows
 
   Scenario: 🕸 nodes that are objects wear their names, arrows add up and take their rows' colour
@@ -813,15 +815,14 @@ Feature: Component gallery behaviors
     And in "rooms_crossref" the cell "Old gym" × "Cosy" says "1", and "Corner café" × "Costs nothing" is empty
     When I tap the mark "Old gym" × "Cosy" in "rooms_crossref" and open its card
     Then that card says "it echoes"
-    When I hold ▥ on the grid "rooms_crossref"
-    And I choose "swap" in the pick list
+    When I open the views of "rooms_crossref"
+    And I press swap in the views
     Then the crossref "rooms_crossref" reads "Old gym, Library, Corner café" across and "Cosy, Holds 40, Costs nothing" down
     And no part of the page says a setting names no column
-    When I hold ▥ on the grid "tickets_grid"
-    And I choose "rows: Priority" in the pick list
+    When I show "tickets_grid" as "Crossref"
+    And I set "rows" to "Priority" in the views
     Then the grid "tickets_grid" is a crossref
-    When I hold ▥ on the grid "tickets_grid"
-    And I choose "no rows" in the pick list
+    When I show "tickets_grid" as "Columns"
     Then the grid "tickets_grid" is no crossref
     When I drag the first ticket of "tickets_crossref" to another priority and another channel
     Then that ticket keeps both
@@ -832,19 +833,48 @@ Feature: Component gallery behaviors
     And I wait for the page to be interactive
     Then the crossref "tickets_crossref" scrolls in its box, its row names staying in sight
 
-  Scenario: ▥ held, a grid with several enums or states lets the reader choose which one the columns stand on
+  Scenario: ▥ a grid with several enums or states lets the reader choose which one the columns stand on
     Michel, 2026-12-06: "when a grid has multiple states and enums, a long press/tap on that button should offer
     to choose between which. Example: Touches".
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
-    And I hold ▥ on the grid "tickets_grid"
-    Then the list offers "Channel" and "Priority"
-    When I pick "Priority" in that list
+    And I show "tickets_grid" as "Columns"
+    Then the views offer "Channel, Priority" for "by"
+    When I set "by" to "Priority" in the views
     Then the grid "tickets_grid" shows the columns "—, ⚪ 1, 🟡 3, 🔥 5" by their labels
     And every card of the grid "tickets_grid" wears its channel as a chip, not as a line
-    When I tap ▦ on the grid "tickets_grid"
+    When I show "tickets_grid" as "Rows"
     Then the grid "tickets_grid" shows rows again
-    And the grid "family_grid" wears ▥ that a hold does not open
+    When I show "family_grid" as "Columns"
+    Then the views are closed: nothing was left to choose
+
+  Scenario: 👁 one button offers the views a grid can take, and a check reads the same rows in each
+    Michel, 2026-12-25: "grid, columns, matrix and graph are alternative views. A single discrete button should be
+    able to offer the switch by default … The graph has no default pair of columns but can let the end user select
+    them"; "Go view button".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the views of "tickets_grid" are "Rows, Columns, Crossref, Graph"
+    And the views of "tickets_two" are "Rows, Columns"
+    And the grid "tickets_locked" has no view button
+    And in every view of "tickets_grid" a check reads the same count, heads and rows
+    When I pick the row 2 of "tickets_grid"
+    And I show "tickets_grid" as "Columns"
+    Then the row picked in "tickets_grid" is still the second
+
+  Scenario: 🕸 a list with no pair of its own asks for both ends, the likely ones first, then remembers
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And a plain grid of "swaps" stands on the page
+    And I show "plain_swaps" as "Graph"
+    Then the views offer "By, Taken By, Unit" for "from" and "plain_swaps" is still a table
+    When I set "from" to "By" in the views
+    And I set "to" to "Taken By" in the views
+    Then the graph "plain_swaps" has the nodes "ana, ben, cleo, dev, eli" and the arrows "ana>ben 1, ben>ana 2, cleo>ana 1, dev>ben 1, ana>cleo 1, dev>cleo 1"
+    When I press Escape in the views
+    And I show "plain_swaps" as "Rows"
+    And I show "plain_swaps" as "Graph"
+    Then the graph "plain_swaps" draws 6 arrows
 
   Scenario: An enum dressed like a state — the grid shows the emoji, the list keeps the value, a number stays a number
     Michel, 2026-12-06, "go enums": "let's use the enums a bit like states, with the format

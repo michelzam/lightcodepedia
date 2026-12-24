@@ -1632,15 +1632,6 @@ def step_cols_drop(context, col):
     context.page.wait_for_timeout(1200)
 
 
-@when('I tap ▥ on the grid "{gid}"')
-@when('I tap ▦ on the grid "{gid}"')
-def step_cols_toggle(context, gid):
-    b = context.page.locator(_g(gid) + " .lc-dg-viewbtn")
-    b.scroll_into_view_if_needed()
-    b.click()
-    context.page.wait_for_timeout(600)
-
-
 @then('the grid "{gid}" shows a column per channel, "—" first')
 def step_cols_channels(context, gid):
     got = [g[0] for g in _cols_state(context, gid)]
@@ -1670,47 +1661,10 @@ def step_cols_rows(context, gid):
     context.page.evaluate("() => { try { Object.keys(localStorage).filter(k => k.indexOf('lc_view:') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} }")
 
 
-# ── ▥ held: which field (2026-12-06) ──
-@when('I hold ▥ on the grid "{gid}"')
-def step_cols_hold(context, gid):
-    b = context.page.locator(_g(gid) + " .lc-dg-viewbtn")
-    b.scroll_into_view_if_needed()
-    box = b.bounding_box()
-    context.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    context.page.mouse.down()
-    context.page.wait_for_timeout(650)
-    context.page.mouse.up()
-    context.page.wait_for_timeout(300)
-
-
-@then('the list offers "{a}" and "{b}"')
-def step_cols_offers_fields(context, a, b):
-    txt = context.page.evaluate("() => [...document.querySelectorAll('.lc-dg-refmenu')].map(m => m.innerText).join('\\n')")
-    assert a in txt and b in txt, txt
-    n = context.page.locator(".lc-dg-col").count()
-    assert context.page.locator("[data-lc-id='tickets_grid'] .lc-dg-col").count() == 0, "the release toggled the view"
-
-
-@when('I pick "{label}" in that list')
-def step_cols_pick_field(context, label):
-    context.page.locator(".lc-dg-refmenu button.lc-dg-verb").filter(has_text=label).first.click()
-    context.page.wait_for_timeout(700)
-
-
 @then('the grid "{gid}" shows the columns "{labels}" by their labels')
 def step_cols_labels(context, gid, labels):
     got = context.page.evaluate("(s) => [...document.querySelectorAll(s + ' .lc-dg-col .lc-dg-col-head .lc-dg-chip')].map(c => c.textContent.trim())", _g(gid))
     assert got == [x.strip() for x in labels.split(",")], got
-
-
-@then('the grid "{gid}" wears ▥ that a hold does not open')
-def step_cols_single(context, gid):
-    step_cols_hold(context, gid)
-    assert context.page.locator(".lc-dg-refmenu").count() == 0, "a list opened for a single field"
-    # its release was a tap: back to rows for the next scenario
-    if context.page.locator(_g(gid) + " .lc-dg-col").count():
-        context.page.locator(_g(gid) + " .lc-dg-viewbtn").click()
-    context.page.evaluate("() => { try { Object.keys(localStorage).filter(k => k.indexOf('lc_view:') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} }")
 
 
 # ── ☷ a referenced object's card (2026-12-07) ──
@@ -2381,7 +2335,10 @@ def step_gr_arrow(context, pair, gid):
     # the arrow's own line, at its number: a real click, where a finger lands
     p = context.page.evaluate("""([s, a, b]) => { const l = [...document.querySelectorAll(s + ' .lc-sm-link')].find(x => x.getAttribute('aria-label').startsWith(a + ' → ' + b));
       document.querySelector(s).scrollIntoView({ block: 'center' });
-      const h = l.querySelector('.lc-sm-hit'), q = h.getPointAtLength(h.getTotalLength() * .4).matrixTransform(h.getScreenCTM()); return [q.x, q.y]; }""", [_g(gid), a, b])
+      const h = l.querySelector('.lc-sm-hit');
+      /* where no other arrow crosses it: the layout is never twice the same */
+      for (let k = .2; k < .85; k += .05) { const q = h.getPointAtLength(h.getTotalLength() * k).matrixTransform(h.getScreenCTM()); if (l.contains(document.elementFromPoint(q.x, q.y))) return [q.x, q.y]; }
+      return null; }""", [_g(gid), a, b])
     context.page.mouse.click(*p)
 
 
@@ -2407,19 +2364,6 @@ def step_gr_pick(context, text, gid):
     context.page.locator(_g(gid) + " .lc-dg-gitem:visible", has_text=text).click()
 
 
-@when('I choose "{label}" for "{knob}" on the graph "{gid}"')
-def step_gr_choose(context, label, knob, gid):
-    _graph(context, gid)
-    context.page.locator(_g(gid) + f" .lc-dg-gpick[data-g='{knob}']").click()
-    context.page.locator(".lc-dg-refmenu").get_by_text(label, exact=True).first.click()
-    context.page.wait_for_timeout(300)
-
-
-@when('I press swap on the graph "{gid}"')
-def step_gr_swap(context, gid):
-    context.page.locator(_g(gid) + " .lc-dg-gpick[data-g='swap']").click()
-
-
 @when('I reload the page and wait for the graph "{gid}"')
 def step_gr_reload(context, gid):
     context.page.reload(wait_until="commit")
@@ -2429,11 +2373,6 @@ def step_gr_reload(context, gid):
 @then('the graph "{gid}" draws {n:d} arrows')
 def step_gr_n(context, gid, n):
     assert len(_graph(context, gid)["arrows"]) == n
-
-
-@when('I press the view button of "{gid}"')
-def step_gr_view(context, gid):
-    context.page.locator(_g(gid) + " .lc-dg-viewbtn").click()
 
 
 @then('"{gid}" is a table of {n:d} rows')
@@ -2513,3 +2452,132 @@ def step_gr_write(context, src, by):
 @then('it says "{text}" and is a table of {n:d} rows')
 def step_gr_says(context, text, n):
     context.page.wait_for_function("([t, n]) => { const g = document.querySelector(\"[data-lc-id='odd_graph']\"); return g && g.innerText.includes(t) && g.querySelectorAll('tbody tr').length === n; }", arg=[text, n], timeout=10_000)
+
+
+# 👁 one button, four views ───────────────────────────────────────────
+_VP = ".lc-dg-viewpanel"
+
+
+@when('I open the views of "{gid}"')
+def step_vp_open(context, gid):
+    if context.page.evaluate("(g) => { const p = document.querySelector('.lc-dg-viewpanel'); return !!p && p._lcFor === document.querySelector(g); }", _g(gid)):
+        return
+    context.page.keyboard.press("Escape")
+    b = context.page.locator(_g(gid) + " .lc-dg-viewbtn")
+    b.wait_for(timeout=20_000)
+    b.scroll_into_view_if_needed()
+    b.click()
+    context.page.wait_for_selector(_VP, timeout=5_000)
+
+
+@when('I show "{gid}" as "{view}"')
+def step_vp_show(context, gid, view):
+    step_vp_open(context, gid)
+    context.page.locator(_VP + " .lc-dg-vrow button", has_text=view).click()
+    context.page.wait_for_timeout(500)
+
+
+@when('I set "{knob}" to "{label}" in the views')
+def step_vp_set(context, knob, label):
+    sel = context.page.locator(_VP + f" select[data-k='{knob}']")
+    v = sel.evaluate("(s, l) => [...s.options].find(o => o.textContent === l || o.textContent.startsWith(l + ' ')).value", label)
+    sel.select_option(value=v)
+    context.page.wait_for_timeout(500)
+
+
+@when("I press swap in the views")
+def step_vp_swap(context):
+    context.page.locator(_VP + " .lc-dg-vswap").click()
+    context.page.wait_for_timeout(500)
+
+
+@when("I press Escape in the views")
+def step_vp_esc(context):
+    context.page.keyboard.press("Escape")
+    assert context.page.locator(_VP).count() == 0
+    assert context.page.evaluate("() => document.activeElement.classList.contains('lc-dg-viewbtn')"), "the button takes the focus back"
+
+
+def _vp_options(context, knob):
+    return context.page.evaluate("(k) => [...document.querySelectorAll('.lc-dg-viewpanel select[data-k=' + k + '] option')].filter(o => o.value).map(o => o.textContent.split(' — ')[0].replace(' (state)', ''))", knob)
+
+
+@then('the views offer "{names}" for "{knob}"')
+def step_vp_offer(context, names, knob):
+    assert _vp_options(context, knob) == _split(names), _vp_options(context, knob)
+
+
+@then('the views offer "{names}" for "{knob}" and "{gid}" is still a table')
+def step_vp_offer_table(context, names, knob, gid):
+    step_vp_offer(context, names, knob)
+    assert context.page.locator(_g(gid) + " tbody tr").count() > 0 and context.page.locator(_g(gid) + " .lc-dg-graph").count() == 0
+
+
+@then("the views are closed: nothing was left to choose")
+def step_vp_closed(context):
+    assert context.page.locator(_VP).count() == 0
+    context.page.evaluate("() => Object.keys(localStorage).filter(k => k.startsWith('lc_view:')).forEach(k => localStorage.removeItem(k))")
+
+
+@then('the views of "{gid}" are "{names}"')
+def step_vp_names(context, gid, names):
+    step_vp_open(context, gid)
+    got = context.page.evaluate("() => [...document.querySelectorAll('.lc-dg-viewpanel .lc-dg-vrow button')].map(b => b.lastChild.textContent)")
+    context.page.keyboard.press("Escape")
+    assert got == _split(names), got
+
+
+@then('the grid "{gid}" has no view button')
+def step_vp_none(context, gid):
+    context.page.wait_for_selector(_g(gid) + " tbody tr", timeout=20_000)
+    assert context.page.locator(_g(gid) + " .lc-dg-viewbtn").count() == 0
+
+
+def _read(context, gid):
+    """what a check's own Python reads of the grid, through the class a check gets"""
+    return context.page.evaluate("""async (g) => { const m = await window.lcPageRuntime();
+      m.runPython("import js\\n_g = Datagrid(js.document.querySelector(\\"[data-lc-id='" + g + "']\\"))\\njs.window._lcRead = str([_g.row_count, _g.headers, _g.rows])");
+      return window._lcRead; }""", gid)
+
+
+@then('in every view of "{gid}" a check reads the same count, heads and rows')
+def step_vp_same(context, gid):
+    want = _read(context, gid)
+    assert want.startswith("[3, ") and "Login fails" in want, want
+    for v in ("Columns", "Crossref", "Graph"):
+        step_vp_show(context, gid, v)
+        if v == "Graph":
+            step_vp_set(context, "from", "Channel")
+            step_vp_set(context, "to", "Priority")
+            assert context.page.locator(_g(gid) + " .lc-dg-graph").count() == 1
+        assert context.page.locator(_g(gid) + " .lc-dg-table").count() == 0, v
+        assert _read(context, gid) == want, (v, want, _read(context, gid))
+        for n, t in ((2, "Invoice copy"), (1, "Login fails")):   # a check picks a row by its place in the table
+            context.page.evaluate("""async ([g, n]) => (await window.lcPageRuntime()).runPython("import js\\nDatagrid(js.document.querySelector(\\"[data-lc-id='" + g + "']\\")).select(" + n + ")")""", [gid, n])
+            assert t in _picked(context, gid), (v, n, _picked(context, gid))
+    step_vp_show(context, gid, "Rows")
+
+
+def _picked(context, gid):
+    return context.page.evaluate("(g) => JSON.stringify(document.querySelector(g)._lcRow.current())", _g(gid))
+
+
+@when('I pick the row {n:d} of "{gid}"')
+def step_vp_pick(context, n, gid):
+    context.page.locator(_g(gid) + " tbody tr").nth(n - 1).locator("td").last.click()
+    context.page.keyboard.press("Escape")
+    context.picked = _picked(context, gid)
+
+
+@then('the row picked in "{gid}" is still the second')
+def step_vp_still(context, gid):
+    assert _picked(context, gid) == context.picked
+    n = context.page.locator(_g(gid) + " .lc-dg-card.lc-dg-selected").count()
+    assert n == 1, n
+
+
+@when('a plain grid of "{src}" stands on the page')
+def step_vp_plain(context, src):
+    context.page.wait_for_selector(_g("swaps_graph"), timeout=20_000)
+    context.page.evaluate("""(src) => { const h = document.createElement('div'); h.innerHTML = `<p class="datagrid" source="${src}" id="plain_swaps"><a href="#">plain</a></p>`;
+      document.querySelector("[data-lc-id='swaps_graph']").before(h); window.lcScanElement(h); }""", src)

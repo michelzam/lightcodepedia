@@ -662,6 +662,36 @@ Feature: A class wears a dataset
 ```
 {: .feature #class_source_proof visible="true" status="pending" tags="model" }
 
+## 👁 One button, four views
+
+The same rows can be seen four ways, and one discreet button in the grid's
+corner offers them. It wears the icon of the view that is on; tap it:
+
+| View | Offered when | What the reader picks |
+|---|---|---|
+| ▤ **Rows** | always | nothing |
+| ▥ **Columns** | the class has a state or an enum | the one the columns stand on |
+| ▦ **Crossref** | two of these, or references to other classes | the columns and the rows, ⇄ swap |
+| 🕸 **Graph** | two columns can be the ends of a link | where each row starts and ends, ⇄, what an arrow says |
+
+Nothing to write: every grid with a `source=` has it, unless rows are all it
+can show. The reader's choice is kept on their device, and a check reads the
+same rows whatever view is on. For you, the author:
+
+- **`view=`** and **`by=`** say where it starts: `view="columns" by="stage"`,
+  `view="crossref" by="columns, rows"`, `view="graph" by="start, end"`;
+- **`views="rows, columns"`** offers only those; **`views="rows"`** takes the
+  button away.
+
+A graph is never guessed: with no pair of yours, the reader chooses both ends,
+the likely ones first — two texts that share names, two references to one class.
+
+[the tickets, rows or columns only](#)
+{: .datagrid source="Ticket" views="rows, columns" #tickets_two }
+
+[the tickets, rows and nothing else](#)
+{: .datagrid source="Ticket" views="rows" #tickets_locked }
+
 ## ▥ A grid as columns
 
 `view="columns"` shows a class's rows as cards, one column per value of a
@@ -685,12 +715,7 @@ keeps its columns open.
 
 The cards glide to their new place. Everything else is the grid's: a tap
 selects (the card that follows the grid follows), ＋ adds, ☷ shows the card,
-🔎 filters the cards. Any grid on a class with a state or an enum wears
-**▥** in its corner: the reader's switch between rows and columns, kept per
-page. When the class has several — a state and enums, or two enums, like the
-tickets above — **hold ▥** (or right-click it): a list names each one with its
-first values — every one of the class, even those the grid leaves out of its
-columns — the columns stand on the one you pick, and **—** goes back to rows.
+🔎 filters the cards. The reader changes the view with one button, below.
 
 [the families, as columns](#)
 {: .datagrid source="Family" view="columns" by="stage" #families_cols }
@@ -778,7 +803,7 @@ class Moment(Object, source="moments"):
 
 ### ▦ Two fields: a crossref
 
-**`by="criterion, room"`** names two fields: the first makes the columns, the
+**`view="crossref" by="criterion, room"`** names two fields: the first makes the columns, the
 second the rows, and a cell holds what stands at the crossing. Each may be a
 state, an enum, or a **reference** to another class: its objects then become
 the heads, by name. With **one field left** in `columns=` a cell is a small
@@ -831,14 +856,12 @@ class RoomRating(Object, source="room_ratings"):
 {: .model }
 
 [which room for the open house?](#)
-{: .datagrid source="RoomRating" view="columns" by="criterion, room" columns="criterion, room, rating" sort="-room.seats" #rooms_crossref }
+{: .datagrid source="RoomRating" view="crossref" by="criterion, room" columns="criterion, room, rating" sort="-room.seats" #rooms_crossref }
 
 [the tickets, by priority and channel](#)
-{: .datagrid source="Ticket" view="columns" by="priority, channel" columns="ticket, priority, channel" col_width="11em" #tickets_crossref }
+{: .datagrid source="Ticket" view="crossref" by="priority, channel" columns="ticket, priority, channel" col_width="11em" #tickets_crossref }
 
-The reader chooses too: **hold ▥** on any class grid and the list offers the
-columns, then **▤ rows**, then **⇄ swap** and **no rows** — kept for this
-reader. A tap on a mark or a card selects it, and ☷ opens its card, to read
+The reader chooses both fields too, and swaps them, from the view's button. A tap on a mark or a card selects it, and ☷ opens its card, to read
 the reason or change the value. Dragging a card to another cell changes both
 fields, each by its own rule; a reference never changes by a drop. The rows
 follow the grid's `sort=` when they are references; `sort="room.name"` reads
@@ -926,9 +949,8 @@ class Flight(Object, source="graph_flights"):
 [the seats between towns](#)
 {: .datagrid source="Flight" view="graph" by="start, finish" links="sum(seats)" height="320" #flights_graph }
 
-The line above the graph belongs to the reader: another start, another end,
-**⇄** swap, another number, kept for this reader on this device. **▦** goes
-back to rows. The graph only shows; the rows are changed in the table, the
+The line above the graph says how to read it. Tap it, or the view's button, for
+another start, another end, **⇄** or another number. The graph only shows; the rows are changed in the table, the
 form, or by their verbs. Past some forty nodes it becomes a hairball: 🔎
 filter it, or use a crossref, which takes the same pair.
 
@@ -1035,6 +1057,7 @@ Feature: A default can be a function
 | `.datagrid` | `height="…"` | px | A scrolling table with a sticky header instead of pages — wins over `rows` |
 | `.datagrid` | `url` column | URL string | Hidden column; makes rows clickable links |
 | `.datagrid` | UTC stamp cells | `…T…Z` strings | Print in the reader's local time, UTC on hover (data unchanged) |
+| `.datagrid` | `views="…"` | `rows, columns, crossref, graph` | The views its corner button offers; all it can take unless said; one alone: no button |
 | `.datagrid` | `view="graph"` + `by="start, end"` | two columns | Each row a link between two nodes — see [A grid as a graph](#-a-grid-as-a-graph) |
 | `.datagrid` | `links="…"` | `count` · `sum(col)` · `avg(col)` · `min(col)` · `max(col)` · `rows` | What a graph's arrow says; `rows` draws one arrow per row |
 | `.datagrid` | `sort="…"` | column name | The order the table opens in, ascending, words compared case-insensitively; a header click still re-sorts |
