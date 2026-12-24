@@ -9,6 +9,7 @@ Neither its own component nor a knob: a page never names it.
                         edges {id, s, t (node ids), cls, tree, bend, label, width, color, say}
                         — called again with new rows, the nodes that stay glide from where they are
   g.light(nodeIds, edgeIds, dim)   the ones chosen; dim greys the rest
+  g.only(nodeIds, {edgeId: {label, width}})   a moment of the map, for ▶ play; g.only() shows all
 {%- endcomment -%}
 
 <style>
@@ -28,6 +29,7 @@ Neither its own component nor a knob: a page never names it.
 .lc-sm-lit .lc-sm-num { fill: #0b4f9e; }
 .lc-sm-node.lc-sm-lit circle { stroke: #0066cc !important; stroke-width: 3; }
 .lc-sm-dim { opacity: .22; }
+.lc-sm-later { visibility: hidden; }
 .lc-sm-tip { position: absolute; background: #1e1e2e; color: #cdd6f4; padding: .4em .7em; border-radius: 6px; font-size: .78em; line-height: 1.45; max-width: 200px; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .15s; }
 .lc-sm-tip.on { opacity: 1; }
 </style>
@@ -231,6 +233,18 @@ Neither its own component nor a knob: a page never names it.
           e.g.classList.toggle("lc-sm-lit", on); e.g.classList.toggle("lc-sm-dim", !!dim && !on);
           if (e.num) { e.num.classList.toggle("lc-sm-dim", !!dim && !on); }
         });
+      },
+      /* ▶ only these, everything staying where it is: nodeIds, and {edge id: {label, width}}; no argument shows all */
+      only: function (nIds, es) {
+        nodes.forEach(function (n) { n.g.classList.toggle("lc-sm-later", !!nIds && nIds.indexOf(n.id) < 0); });
+        edges.forEach(function (e) {
+          var on = es ? es[e.id] : { label: e.label, width: e.full || e.width };
+          e.full = e.full || e.width;
+          e.g.classList.toggle("lc-sm-later", !on);
+          if (e.num) { e.num.classList.toggle("lc-sm-later", !on); if (on) e.num.textContent = on.label; }
+          if (on) { e.width = on.width; e.line.style.strokeWidth = on.width; }
+        });
+        draw();
       },
       resting: function () { return !raf; }
     };

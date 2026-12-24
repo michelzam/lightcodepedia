@@ -24,16 +24,19 @@ class Datagrid(Block):
     detail_of    = Attr(str, column="detail-of")  # the older name of master
     source       = Attr("Dataset")               # the dataset it shows, or file:path
     master       = Attr("Datagrid")              # the grid whose picked row filters this one
-    view         = Attr(str)                     # where it starts — rows, columns (cards, one column per value), crossref (two fields), graph (each row an arrow between two nodes)
+    view         = Attr(str)                     # where it starts — rows, columns (cards, one column per value), crossref (two fields), graph (each row an arrow between two nodes), chart (a bar per value)
     views        = Attr(str)                     # the views its button offers — "rows, columns"; one alone: no button; all of them unless said
-    by           = Attr(str, of="source")        # the state or enum the columns stand on; two fields, "columns, rows", make a crossref — or a graph's "start, end"
-    links        = Attr(str, "count")            # what a graph's arrow says: count, sum(col), avg(col), min(col), max(col); rows: an arrow per row
+    by           = Attr(str, of="source")        # the state or enum the columns stand on; two fields, "columns, rows", make a crossref — or a graph's "start, end", or the field a chart draws a bar for
+    measure      = Attr(str, "count")            # what a graph's arrow or a chart's bar says: count, sum(col), avg(col), min(col), max(col); rows: an arrow per row
+    type         = Attr(str)                     # a chart's look: bar or line; a line over dates, bars otherwise, unless said
+    play         = Attr(str)                     # ▶ the rows come in by date, in any view: a column, a number of seconds, or both — "day, 20"; false: no button
     chips        = Attr(str)                     # the chip values shown in columns — "field: a, b; other: c"
     verbs        = Attr(str)                     # the state's verbs as buttons on a card — "meet:🤝 Meet, adopt"
     fold         = Attr(str, of="source")        # fields behind a card's details fold, comma-separated
     col_width    = Attr(str)                     # a column's width in columns view — "12em"
     labels       = Attr(bool, True)              # a card's lines name their field; false: the value alone
     stack        = Attr(bool)                    # columns view, each column a full-width row, the first on top
+    lines        = Attr(int)                     # stacked rows at most this many cards high, the rest sideways
     indent       = Attr(str)                     # stacked rows step in, % of the width a row: "left, right" as numbers — "6, 6" a funnel, "-6, -6" a tree
     databars     = Attr(str, of="source")        # columns with a bar behind each number; true: every number
 
@@ -102,7 +105,7 @@ class Datagrid(Block):
     def _table(self):
         # seen as columns, a crossref or a graph, the page holds no table: the grid
         # hands the one it would draw, so a check reads the same rows and heads
-        # whatever view the learner chose (2026-12-25)
+        # whatever view the learner chose (2026-12-24)
         door = getattr(self._el, "_lcAsTable", None) if self._el is not None else None
         return Object(door()) if door is not None else self
 

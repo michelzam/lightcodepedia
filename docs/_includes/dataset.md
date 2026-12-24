@@ -186,8 +186,8 @@ Auto-included by docs/_layouts/default.html.
 button.lc-dg-gcap { cursor: pointer; border-radius: 4px; }
 button.lc-dg-gcap:hover, button.lc-dg-gcap:focus-visible { color: #0b4f99; text-decoration: underline; }
 .lc-dg-titled .lc-dg-gcap { padding-top: .5em; }
-/* THE VIEW'S PANEL (Michel, 2026-12-25, "Go view button"): the four ways to see the rows, and what each stands on */
-.lc-dg-viewpanel { padding: .6em; width: max-content; max-width: calc(100vw - 16px); font-size: .9rem; }
+/* THE VIEW'S PANEL (Michel, 2026-12-24, "Go view button"): the four ways to see the rows, and what each stands on */
+.lc-dg-menu.lc-dg-viewpanel { padding: .6em; width: max-content; max-width: calc(100vw - 16px); font-size: .9rem; }
 .lc-dg-vrow { display: flex; gap: .3em; }
 .lc-dg-vrow button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .1em; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #334155; font: inherit; font-size: .85em; padding: .35em .6em; min-height: 3.2em; cursor: pointer; }
 .lc-dg-vrow button i { font-style: normal; font-size: 1.35em; line-height: 1.1; }
@@ -196,6 +196,22 @@ button.lc-dg-gcap:hover, button.lc-dg-gcap:focus-visible { color: #0b4f99; text-
 .lc-dg-vset { display: grid; grid-template-columns: auto 1fr; gap: .4em .6em; align-items: center; margin-top: .6em; color: #475569; }
 .lc-dg-vset select { font: inherit; padding: .3em .4em; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #1f2937; min-width: 0; max-width: 17em; min-height: 2.2em; }
 .lc-dg-vswap { grid-column: 2; justify-self: start; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #0b4f99; font: inherit; padding: .2em .8em; min-height: 2em; cursor: pointer; }
+/* ▥ stacked layers at most lines= high: the rest is reached sideways */
+.lc-dg-stack.lc-dg-lined .lc-dg-col-body { display: block; overflow-x: auto; }
+.lc-dg-lane { display: grid; gap: .45em; grid-template-columns: repeat(auto-fill, minmax(var(--lc-col-w, 13em), 1fr)); min-width: 100%; width: calc(var(--lc-per, 1) * (var(--lc-col-w, 13em) + .45em)); }
+/* ▶ play: a row not there yet; one that just came */
+.lc-dg-table tr.lc-dg-later { visibility: collapse; }
+.lc-dg-card.lc-dg-later, .lc-dg-gitem.lc-dg-later { display: none; }
+.lc-dg-mx .lc-dg-card.lc-dg-later { display: inline-block; visibility: hidden; }
+.lc-dg-mx div.lc-dg-card.lc-dg-later { display: block; }
+@keyframes lc-dg-come { from { background: #bfdbfe; opacity: .3; } }
+.lc-dg-came { animation: lc-dg-come .6s ease-out; }
+.lc-dg-cbtn.lc-dg-playbtn { opacity: .35; }
+.lc-datagrid:hover .lc-dg-cbtn.lc-dg-playbtn, .lc-dg-cbtn.lc-dg-playbtn:focus-visible, .lc-dg-cbtn.lc-dg-playing { opacity: 1; }
+.lc-dg-cbtn.lc-dg-playing { width: auto; border-radius: 999px; padding: 0 .7em; white-space: nowrap; border-color: #0066cc; background: #0066cc; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (hover: none) { .lc-dg-cbtn.lc-dg-playbtn:not(.lc-dg-playing) { opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .lc-dg-came { animation: none; } }
+.lc-dg-cview { border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; padding: .3em; }
 .lc-dg-gnote { color: #64748b; font-size: .85em; margin: .4em 0 0; }
 .lc-dg-ghead { font-weight: 600; margin: .6em 0 .3em; font-size: .9em; }
 .lc-dg-glist { max-height: 13em; overflow-y: auto; padding: 2px; }
@@ -2245,10 +2261,20 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     var byAttr = byBoth[0] || "", rowsAttr = byBoth[1] || "";   /* by="columns, rows": a second field makes the matrix */
     /* 🕸 AS A GRAPH (Michel, 2026-12-24: "a new view kind to a data grid: graph, where each row can be
        a link between 2 nodes", "collapse the links with their count or other configurable aggregate"):
-       view="graph" by="start, end"; links= what an arrow says: count (the default), sum(price),
-       avg, min, max, or rows — one arrow per row */
+       view="graph" by="start, end"; measure= what an arrow says: count (the default), sum(price),
+       avg, min, max, or rows — one arrow per row. A chart's bars say the same measure */
     var viewsSaid = (el.getAttribute("views") || "").toLowerCase().split(",").map(function (x) { return x.trim(); }).filter(Boolean);
-    var graphSaid = viewAttr === "graph", linksAttr = (el.getAttribute("links") || "count").trim();
+    var graphSaid = viewAttr === "graph", chartSaid = viewAttr === "chart", measureAttr = (el.getAttribute("measure") || "count").trim();
+    var typeAttr = (el.getAttribute("type") || "").trim().toLowerCase();   /* 📊 a chart's bars or line */
+    /* ▶ PLAY (Michel, 2026-12-24: "add a play button when there is a timestamp or date column to animate
+       it … in all views, including the graph one"): the rows come in one after another, by a date they
+       hold, in whatever view is on. play="day" names the column, play="20" the seconds, "false" none */
+    var playSaid = { on: true, col: "", secs: 0 }, playing = null;
+    (el.getAttribute("play") || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) {
+      if (/^(false|0|off|no)$/i.test(x)) playSaid.on = false;
+      else if (/^\d+(\.\d+)?$/.test(x)) playSaid.secs = +x;
+      else if (!/^(true|on|yes)$/i.test(x)) playSaid.col = x;
+    });
     var linkSum = function (t) {
       var m = /^(sum|avg|min|max)\s*\(\s*([\w-]+)\s*\)$/i.exec(t);
       return m ? { fn: m[1].toLowerCase(), col: m[2] } : { fn: /^rows$/i.test(t) ? "rows" : "count", col: "", odd: !/^(rows|count(\s*\(\s*\*?\s*\))?)$/i.test(t) };
@@ -2272,6 +2298,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
        narrows downwards (a funnel), negative widens downwards (a Christmas tree, the last row
        the widest), 0 stays; one number is both sides */
     var stackOn = /^(true|1|on|yes)$/i.test((el.getAttribute("stack") || "").trim());
+    /* lines="2": a stacked layer is at most two cards high, the rest sideways (Michel, 2026-12-24:
+       "Maybe lines="1" could also enter in this dynamic customization?") — his to start, the reader's to change */
+    var linesOn = Math.max(0, parseInt(el.getAttribute("lines") || "", 10) || 0);
     var indents = (el.getAttribute("indent") || "").split(",").map(function (x) { return parseFloat(x) || 0; });
     if (indents.length < 2) indents[1] = indents[0];
     /* the two insets of row i of n; past 60 % in all, every step shrinks alike: the narrowest row stays readable */
@@ -2339,7 +2368,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     if (el.getAttribute("visible")) wrap.setAttribute("visible", el.getAttribute("visible"));
     if (el.getAttribute("chips")) wrap.setAttribute("chips", el.getAttribute("chips"));
     /* GATE 2 — the column settings this part declares, for the page's one check (cells.md) */
-    (function () { var c = {}; ["sort", "columns", "dates", "locked", "compute", "databars"].forEach(function (k) { var v = el.getAttribute(k); if (v && !(k === "databars" && /^(true|1|on|yes)$/i.test(v.trim()))) c[k] = v; }); if (viewAttr === "graph") { if (el.getAttribute("by")) c.by = el.getAttribute("by"); var lk = linkSum(linksAttr); if (lk.col) c.links = lk.col; } if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
+    (function () { var c = {}; ["sort", "columns", "dates", "locked", "compute", "databars"].forEach(function (k) { var v = el.getAttribute(k); if (v && !(k === "databars" && /^(true|1|on|yes)$/i.test(v.trim()))) c[k] = v; }); if (viewAttr === "graph") { if (el.getAttribute("by")) c.by = el.getAttribute("by"); var lk = linkSum(measureAttr); if (lk.col) c.measure = lk.col; } if (Object.keys(c).length) wrap.setAttribute("data-lc-cols", JSON.stringify(c)); })();
 
     el.parentNode.replaceChild(wrap, el);
     el = wrap;
@@ -2372,18 +2401,21 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     /* the reader's own choice of view, per page and grid, wins over the author's */
     var cardLayout = function () { try { var v = localStorage.getItem(viewKey + ":card"); return v === "beside" || v === "behind" ? v : "below"; } catch (e) { return "below"; } };
     var viewKey = "lc_view:" + location.pathname + "#" + (el.getAttribute("data-lc-id") || el.getAttribute("data-bind") || "");
-    var colView = viewAttr === "columns" || viewAttr === "crossref", graphView = graphSaid;
-    /* ONE BUTTON FOR EVERY VIEW (Michel, 2026-12-25: "grid, columns, matrix and graph are alternative
+    var colView = viewAttr === "columns" || viewAttr === "crossref", graphView = graphSaid, chartView = chartSaid;
+    /* ONE BUTTON FOR EVERY VIEW (Michel, 2026-12-24: "grid, columns, matrix and graph are alternative
        views. A single discrete button should be able to offer the switch by default … the view switch
        should be available"): each view the rows can take is offered on every bound grid; the author's
        view= and by= say where it starts, views="rows, columns" narrows the offer, one alone locks it */
-    var viewBorn = graphSaid ? "graph" : colView ? (rowsAttr ? "crossref" : "columns") : "rows";
+    var viewBorn = graphSaid ? "graph" : chartSaid ? "chart" : colView ? (rowsAttr ? "crossref" : "columns") : "rows";
     var mayView = function (v) { return !viewsSaid.length || viewsSaid.indexOf(v) >= 0 || v === viewBorn; };
     var mine = function (k) { try { return localStorage.getItem(viewKey + k); } catch (e) { return null; } };
     var vk = mine("");
-    if (vk && (mayView(vk) || vk === "columns" && mayView("crossref"))) { colView = vk === "columns"; graphView = vk === "graph"; }
-    var gMine = {};   /* the reader's own start, end and number, kept beside the view */
-    try { gMine = JSON.parse(mine(":graph") || "{}") || {}; } catch (e) {}
+    if (vk && (mayView(vk) || vk === "columns" && mayView("crossref"))) { colView = vk === "columns"; graphView = vk === "graph"; chartView = vk === "chart"; }
+    /* the reader's own start and end, a chart's own field and look, a stack's layout: kept beside the view */
+    var mineObj = function (k) { try { return JSON.parse(mine(k) || "{}") || {}; } catch (e) { return {}; } };
+    var gMine = mineObj(":graph"), cMine = mineObj(":chart"), lMine = mineObj(":layout"), measureMine = mine(":measure") || "", playMine = mine(":play") || "";
+    if (mayView("columns")) { if ("stack" in lMine) stackOn = !!lMine.stack; if ("lines" in lMine) linesOn = +lMine.lines || 0; }
+    var chartDraw = null, chartWatch = null;
     var gBox = null, gDraw = null, gNode = null;   /* the drawing outlives a repaint: nodes glide, never jump */
     var keepRow = null;   /* the row picked before the view changed: the same one after */
     var dragKey = null;
@@ -2512,7 +2544,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       });
     }
 
-    var VIEWS = { rows: ["▤", "Rows"], columns: ["▥", "Columns"], crossref: ["▦", "Crossref"], graph: ["🕸", "Graph"] };
+    var VIEWS = { rows: ["▤", "Rows"], columns: ["▥", "Columns"], crossref: ["▦", "Crossref"], graph: ["🕸", "Graph"], chart: ["📊", "Chart"] };
     function viewPanel(anchor) {
       var old = document.querySelector(".lc-dg-viewpanel"), same = old && old._lcFor === el;
       document.querySelectorAll(".lc-dg-menu").forEach(function (m) { if (m._lcClose) m._lcClose(); else m.remove(); });
@@ -2523,8 +2555,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       var escP = function (t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
       var keep = function (k, v) { try { if (v == null) localStorage.removeItem(viewKey + k); else localStorage.setItem(viewKey + k, v); } catch (e) {} };
       var show = function () {   /* the choice made: kept for this reader on this device, and drawn */
-        keep("", graphView ? "graph" : colView ? "columns" : "rows");
+        keep("", graphView ? "graph" : chartView ? "chart" : colView ? "columns" : "rows");
         keep(":by", byChoice || null); keep(":rows", rowsChoice); keep(":graph", JSON.stringify(gMine));
+        keep(":chart", JSON.stringify(cMine)); keep(":layout", JSON.stringify(lMine)); keep(":measure", measureMine || null); keep(":play", playMine || null);
         keepRow = el._lcRow ? el._lcRow.current() : null; gNode = null;
         render((window.lcDatasets || {})[bindId] || lastData);
       };
@@ -2534,7 +2567,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           var a = gMine.from || (rowsAttr ? byAttr : ""), b = gMine.to || rowsAttr;
           if (!a || !b) { pend = { from: a, to: b }; return; }
         }
-        graphView = v === "graph"; colView = v === "columns" || v === "crossref";
+        graphView = v === "graph"; chartView = v === "chart"; colView = v === "columns" || v === "crossref";
         if (v === "columns") { rowsChoice = ""; if (V.byCands.indexOf(V.byF) < 0) byChoice = V.byCands[0]; }
         if (v === "crossref" && V.now !== "crossref") {
           var by = V.byF || V.dims[0];
@@ -2547,26 +2580,42 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (k === "by") { if (v === V.rowF) rowsChoice = V.byF; else if (V.rowF) rowsChoice = V.rowF; byChoice = v; show(); }
         else if (k === "rows") { byChoice = v === V.byF ? V.rowF : V.byF; rowsChoice = v; show(); }
         else if (k === "swap" && V.now === "crossref") { byChoice = V.rowF; rowsChoice = V.byF; show(); }
+        else if (k === "stack") { stackOn = v === "1"; lMine.stack = stackOn ? 1 : 0; show(); }
+        else if (k === "lines") { linesOn = +v; lMine.lines = linesOn; show(); }
+        else if (k === "measure") { measureMine = v; show(); }
+        else if (k === "bar") { cMine.by = v; delete cMine.type; show(); }
+        else if (k === "type") { cMine.type = v; show(); }
+        else if (k === "play") { playMine = v; playStop(); show(); }
         else {
           var o = pend || { from: V.G.from, to: V.G.to };
           if (k === "swap") { v = o.from; o.from = o.to; o.to = v; }
-          else if (k === "links") gMine.links = v;
           else { var other = k === "from" ? "to" : "from"; if (o[other] === v) o[other] = o[k]; o[k] = v; }
           if (!o.from || !o.to) return;
-          gMine.from = o.from; gMine.to = o.to; pend = null; graphView = true; colView = false; show();
+          gMine.from = o.from; gMine.to = o.to; pend = null; graphView = true; colView = chartView = false; show();
         }
       };
       var paint = function () {
         var V = el._lcViews, now = pend ? "graph" : V.now;
         var opt = function (c, cur, more) { return "<option value='" + escP(c) + "'" + (c === cur ? " selected" : "") + ">" + escP(V.name(c) + (more || "")) + "</option>"; };
         var vals = function (c) {   /* a list of values shows its first ones */
-          var f = V.model.fields[c], e = f.enum || [];
+          var f = V.model.fields[c] || {}, e = f.enum || [];
           return (f.state ? " (state)" : "") + (e.length ? " — " + e.slice(0, 3).map(function (v) { return f.state ? window.lcStateLook(V.model, v).label : f.dress ? window.lcEnumLook(f, v).label : v; }).join(" · ") + (e.length > 3 ? " …" : "") : "");
         };
         var field = function (k, label, inner) { return "<label for='lc-vp-" + k + "'>" + label + "</label><select id='lc-vp-" + k + "' data-k='" + k + "'>" + inner + "</select>"; };
         var dimsOf = function (list, cur) { return list.map(function (c) { return opt(c, cur, vals(c)); }).join(""); };
         var swap = "<button type='button' class='lc-dg-vswap' data-k='swap'>⇄ swap</button>", rest = "";
-        if (now === "columns" && V.byCands.length > 1) rest = field("by", "columns", dimsOf(V.byCands, V.byF));
+        var plain = function (list, cur) { return list.map(function (x) { return "<option value='" + escP(x[0]) + "'" + (String(x[0]) === String(cur) ? " selected" : "") + ">" + escP(x[1]) + "</option>"; }).join(""); };
+        var measures = function (at, one) {   /* what an arrow or a bar says: how many, or a number column summed or averaged */
+          var says = ["count"]; V.nums().forEach(function (c) { says.push("sum(" + c + ")", "avg(" + c + ")"); }); if (one) says.push("rows");
+          if (says.indexOf(at) < 0) says.push(at);
+          return plain(says.map(function (t) { return [t, V.said(t)]; }), at);
+        };
+        var asText = function (L) { return L.col ? L.fn + "(" + L.col + ")" : L.fn; };
+        if (now === "columns") rest = (V.byCands.length > 1 ? field("by", "columns", dimsOf(V.byCands, V.byF)) : "")
+          + field("stack", "laid out", plain([["0", "side by side"], ["1", "as stacked layers"]], stackOn ? 1 : 0))
+          + (stackOn ? field("lines", "a layer shows", plain([["0", "all its cards"], ["1", "1 line of cards"], ["2", "2 lines of cards"], ["3", "3 lines of cards"]].concat(linesOn > 3 ? [[linesOn, linesOn + " lines of cards"]] : []), linesOn)) : "");
+        if (now === "chart") rest = field("bar", V.C.date ? "one point per" : "one bar per", V.chartBy.map(function (c) { return opt(c, V.C.by, V.model && !V.dates[c] ? vals(c) : ""); }).join(""))
+          + field("measure", "its height", measures(asText(V.C.L))) + field("type", "drawn as", plain([["bar", "bars"], ["line", "a line"]], V.C.type));
         if (now === "crossref") rest = field("by", "columns", dimsOf(V.dims, V.byF)) + field("rows", "rows", dimsOf(V.dims, V.rowF)) + swap;
         if (now === "graph") {
           var o = pend || V.G, ends = function (cur, other) {
@@ -2575,12 +2624,10 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           };
           rest = field("from", "each row starts at", ends(o.from, o.to)) + field("to", "and ends at", ends(o.to, o.from));
           if (!pend) {
-            var at = V.G.L.col ? V.G.L.fn + "(" + V.G.L.col + ")" : V.G.L.fn, says = ["count"];
-            V.nums().forEach(function (c) { says.push("sum(" + c + ")", "avg(" + c + ")"); }); says.push("rows");
-            if (says.indexOf(at) < 0) says.push(at);
-            rest += swap + field("links", "an arrow says", says.map(function (t) { return "<option value='" + escP(t) + "'" + (t === at ? " selected" : "") + ">" + escP(V.said(t)) + "</option>"; }).join(""));
+            rest += swap + field("measure", "an arrow says", measures(asText(V.G.L), true));
           }
         }
+        if (!pend && playSaid.on && V.playCols.length > 1) rest += field("play", "▶ follows", V.playCols.map(function (c) { return opt(c, V.playCol); }).join(""));
         p.innerHTML = "<div class='lc-dg-vrow' role='group' aria-label='view'>" + V.list().map(function (v) {
           return "<button type='button' data-v='" + v + "' aria-pressed='" + (v === now) + "'><i aria-hidden='true'>" + VIEWS[v][0] + "</i>" + VIEWS[v][1] + "</button>";
         }).join("") + "</div>" + (rest ? "<div class='lc-dg-vset'>" + rest + "</div>" : "");
@@ -2619,8 +2666,19 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       p.querySelector("[aria-pressed='true']").focus();
     }
 
+    var playEnd = function () {};   /* this paint's way back to every row */
+    function playStop() { if (!playing) return; cancelAnimationFrame(playing.raf); playing = null; el.removeAttribute("data-play"); bodyEl.style.minHeight = ""; playEnd(); }
+    var owed = false;
     function render(data) {
       lastData = data;
+      /* A CELL BEING TYPED IS NEVER REDRAWN UNDER THE FINGERS (2026-12-24: "Ana at 10:30" was saved as
+         "10:" when the table's rows arrived mid-word — a classmate's change does the same): the
+         redraw waits for the cell to close. Open with nothing typed yet, there is nothing to lose:
+         it is redrawn, and the same cell opened again */
+      var openTd = el.querySelector("td.lc-dg-typing"), reopen = null;
+      if (openTd && openTd.textContent !== openTd._lcWas) { owed = true; return; }
+      if (openTd) reopen = openTd._lcRowIs;
+      owed = false;
       watchRefs((window.lcModels || {})[bindId]);
       /* the class's own icon and words on the grid's title (Michel, 2026-10-17:
          "replacing the grid generic emoji") */
@@ -2952,15 +3010,16 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         sorted = grouped;
       }
       var G = graphView ? graphOf() : null, graphOn = !!G && !G.why;
-      var picks = graphOn ? ".lc-dg-gitem" : colsOn ? ".lc-dg-card" : "tbody tr";   /* what shows a row here */
-      var total = sorted.length, pp = colsOn || graphOn ? (total || 1) : (perPage || total || 1);
+      var C = chartView && data.length ? chartOf() : null, chartOn = !!C, listed = graphOn || chartOn;   /* a drawing, its rows listed under it */
+      var picks = listed ? ".lc-dg-gitem" : colsOn ? ".lc-dg-card" : "tbody tr";   /* what shows a row here */
+      var total = sorted.length, pp = colsOn || listed ? (total || 1) : (perPage || total || 1);
       var pages = Math.max(1, Math.ceil(total / pp));
       /* an empty list made 0 / 0 a page number that stuck, and no row ever
          showed again — the page is always a number, the first one at worst */
       page = Math.min(page || 0, pages - 1);
       var slice = sorted.slice(page * pp, (page + 1) * pp);
 
-      var boxed = !colsOn && !graphOn && !!(height || el._lcH);   /* a grid without height= scrolls once the reader sized it */
+      var boxed = !colsOn && !listed && !!(height || el._lcH);   /* a grid without height= scrolls once the reader sized it */
       function tableHtml() { return (boxed ? "<div class='lc-dg-scroll' style='max-height:" + (el._lcH || height) + "px'>" : "")
         + "<table class='lc-dg-table'><thead><tr>"
         + (gut ? "<th class='lc-dg-gut' aria-label='actions'></th>" : "")
@@ -3035,14 +3094,14 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
 
       }
       /* the same table, off the page, when another view is on: a check that counts its rows or reads
-         its heads gets what the reader of the table gets (2026-12-25) */
-      el._lcAsTable = !colsOn && !graphOn ? null : function () {
+         its heads gets what the reader of the table gets (2026-12-24) */
+      el._lcAsTable = !colsOn && !listed ? null : function () {
         var keep = [sorted, slice], d = document.createElement("div");
         sorted = asRows; slice = asRows.slice(0, perPage || asRows.length);
         try { d.innerHTML = tableHtml(); } finally { sorted = keep[0]; slice = keep[1]; }
         return d;
       };
-      var html = graphOn ? graphHtml() : colsOn ? (rowF ? matrixHtml() : boardHtml()) : tableHtml();
+      var html = graphOn ? graphHtml() : chartOn ? chartHtml() : colsOn ? (rowF ? matrixHtml() : boardHtml()) : tableHtml();
       if (G && G.why && (graphSaid || !data.length)) html = "<p class='lc-dg-say' role='status'>🕸 " + esc(G.why) + "</p>" + html;
       /* 🕸 THE GRAPH: a node per value met in the start or the end column, once (an object when the
          column is a reference), an arrow per pair and direction with its number; drawn by the
@@ -3068,7 +3127,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         var nums = gNums();
         return gAll().filter(function (c) {
           if (c === a || c === b) return true;
-          if (c === "id" || nums.indexOf(c) >= 0) return false;
+          if (c === "id" || nums.indexOf(c) >= 0 || dayCols().indexOf(c) >= 0) return false;
           var f = gField(c); if (f && f.part) return false;
           if (f && (f.ref || f.enum && f.enum.length)) return true;
           if (f && f.t && f.t !== "str") return false;
@@ -3090,7 +3149,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         return { likely: likely, others: ends.filter(function (c) { return likely.indexOf(c) < 0; }) };
       }
       function viewList() {   /* the views these rows can take, less what views= leaves out */
-        return ["rows"].concat(byCands.length ? ["columns"] : [], dims.length > 1 ? ["crossref"] : [], data.length && mayView("graph") && (graphOn || gEnds().length > 1) ? ["graph"] : []).filter(mayView);
+        return viewList.is = viewList.is || ["rows"].concat(byCands.length ? ["columns"] : [], dims.length > 1 ? ["crossref"] : [], data.length && mayView("graph") && (graphOn || gEnds().length > 1) ? ["graph"] : [], data.length && mayView("chart") && chartBys().length ? ["chart"] : []).filter(mayView);
       }
       function graphOf() {
         var all = gAll(), has = function (c) { return c && all.indexOf(c) >= 0; };
@@ -3099,7 +3158,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (!data.length) return { why: "no row yet: nothing to draw" };
         if (!a || !b) return { why: "a graph needs two columns, where each row starts and where it ends: by=\"start, end\"" };
         if (!has(a) || !has(b)) return { why: "no column " + (has(a) ? b : a) + " here: the rows are shown as a table" };
-        var L = linkSum(gMine.links || linksAttr);
+        var L = linkSum(measureMine || measureAttr);
         if (L.col && !has(L.col)) L = { fn: "count", col: "" };
         var g = { from: a, to: b, L: L, links: [], nodes: {}, loose: { a: 0, b: 0 }, of: [] }, at = {};
         var node = function (c, v, i) {
@@ -3121,13 +3180,16 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (ids.length > 150) ids.sort(function (x, y) { return g.nodes[y].deg - g.nodes[x].deg; }).slice(150).forEach(function (k) { delete g.nodes[k]; });
         g.links = g.links.filter(function (l) { return g.nodes[l.s] && g.nodes[l.t]; });
         g.links.forEach(function (l) {
-          var ns = !L.col ? [] : l.rows.map(function (i) { return sorted[i][L.col]; }).filter(function (v) { return v != null && v !== "" && !isNaN(Number(v)); }).map(Number);
-          var sum = ns.reduce(function (x, y) { return x + y; }, 0);
-          l.val = !L.col ? l.rows.length : !ns.length ? null : L.fn === "sum" ? sum : L.fn === "avg" ? sum / ns.length : Math[L.fn].apply(null, ns);
-          l.said = l.val == null ? "–" : String(Math.round(l.val * 100) / 100);
+          l.val = measured(L, l.rows); l.said = saidNum(l.val);
         });
         return g;
       }
+      function measured(L, rows) {
+        var ns = !L.col ? [] : rows.map(function (i) { return sorted[i][L.col]; }).filter(function (v) { return v != null && v !== "" && !isNaN(Number(v)); }).map(Number);
+        var sum = ns.reduce(function (x, y) { return x + y; }, 0);
+        return !L.col ? rows.length : !ns.length ? null : L.fn === "sum" ? sum : L.fn === "avg" ? sum / ns.length : Math[L.fn].apply(null, ns);
+      }
+      function saidNum(v) { return v == null ? "–" : String(Math.round(v * 100) / 100); }
       function gLook(n) {   /* how a node looks: its object's name, or its value in its column's dress */
         var f = gField(n.c), out = { title: n.v, icon: "", color: "" };
         if (f && f.ref && !f.part) {
@@ -3147,9 +3209,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (!c) return "";
         var dress = gField(c).state ? model.sdress : gField(c).dress, v = gVal(sorted[l.rows[0]], c);
         if (!l.rows.every(function (i) { return gVal(sorted[i], c) === v; })) return "";
-        var col = dress[v] && dress[v].color;
-        return col && window.CSS && CSS.supports("color", col) ? "color-mix(in srgb, " + col + " 75%, #334155)" : "";
+        return inkOf(dress[v] && dress[v].color);
       }
+      function inkOf(col) { return col && window.CSS && CSS.supports("color", col) ? "color-mix(in srgb, " + col + " 75%, #334155)" : ""; }
       function gSaid(L) { return L.fn === "rows" ? "one by one" : L.fn === "count" ? "how many" : { sum: "sum", avg: "average", min: "lowest", max: "highest" }[L.fn] + " of " + gName(L.col).toLowerCase(); }
       function graphHtml() {
         var say = gName(G.from) + " → " + gName(G.to) + " · " + gSaid(G.L);
@@ -3157,19 +3219,167 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (n.b) note.push(n.b + " with no " + gName(G.to).toLowerCase() + ", not drawn");
         if (n.a) note.push(n.a + " with no " + gName(G.from).toLowerCase() + ", not drawn");
         if (G.all > 150) note.push("the 150 most linked of " + G.all + " are drawn — 🔎 filter to see the others");
-        if (!gMine.links && linkSum(linksAttr).odd) note.push("⚠ links=\"" + linksAttr + "\" is not count, rows, sum(…), avg(…), min(…) or max(…): counted");
+        if (!measureMine && linkSum(measureAttr).odd) note.push("⚠ measure=\"" + measureAttr + "\" is not count, rows, sum(…), avg(…), min(…) or max(…): counted");
         return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the links' aria-label='filter the links'></div>" : "")
           + (viewList().length > 1 ? "<button type='button' class='lc-dg-gcap' aria-haspopup='dialog' title='choose the start, the end and the number'>" + esc(say) + "</button>" : "<p class='lc-dg-gcap'>" + esc(say) + "</p>")
           + "<div class='lc-dg-gslot'></div>"
           + (note.length ? "<p class='lc-dg-gnote'>" + esc(note.join(" · ")) + "</p>" : "")
-          + "<p class='lc-dg-ghead' aria-live='polite'></p><div class='lc-dg-glist'>" + sorted.map(function (r, i) {
-              var shown = cols.filter(function (c) { return c !== G.from && c !== G.to; }), bits = shown.map(function (c) {
+          + rowsUnder([G.from, G.to]);
+      }
+      function rowsUnder(but) {   /* every row, hidden until its arrow or its bar is picked */
+        return "<p class='lc-dg-ghead' aria-live='polite'></p><div class='lc-dg-glist'>" + sorted.map(function (r, i) {
+              var shown = cols.filter(function (c) { return but.indexOf(c) < 0; }), bits = shown.map(function (c) {
                 var f = gField(c), v = r[c];
                 if (v == null || v === "") return "";
                 return f && f.state ? window.lcStateLook(model, v).label : f && f.dress ? window.lcEnumLook(f, v).label : f && f.t === "datetime" ? window.lcTimeShort(v) : fText(r, c);
               }).filter(Boolean);
               return "<button type='button' class='lc-dg-gitem' data-row='" + i + "' hidden><b>" + esc(bits[0] || r.obj || "row " + (i + 1)) + "</b>" + bits.slice(1, 6).map(function (b) { return "<small>" + esc(b) + "</small>"; }).join("") + "</button>";
             }).join("") + "</div>";
+      }
+      /* ▶ THE DATES THE ROWS HOLD: a datetime of the class, a column whose every value reads as an ISO
+         date, or the table's own stamp of the last change — two different ones at least */
+      function rawOf(r) {   /* a class's row as its table keeps it, stamps and all */
+        var m = (window.lcModels || {})[bindId], src = m && m.src && (window.lcDatasets || {})[m.src];
+        if (!src || r.id == null) return r;
+        if (!rawOf.at) { rawOf.at = {}; src.forEach(function (x) { if (x.id != null) rawOf.at[x.id] = x; }); }
+        return rawOf.at[r.id] || r;
+      }
+      function dayOf(r, c) { var v = r[c]; if (v == null && c.charAt(0) === "_") v = rawOf(r)[c]; return v == null ? "" : String(v).trim(); }
+      function dayCols() {
+        if (dayCols.is) return dayCols.is;
+        return dayCols.is = gAll().concat(["_created_at", "_changed_at"]).filter(function (c) {
+          var some = 0;
+          return data.every(function (r) { var v = dayOf(r, c); if (!v) return true; some++; return /^\d{4}-\d\d-\d\d([T ]\d\d:\d\d.*)?$/.test(v) && !isNaN(msOf(v)); }) && some > 0;
+        });
+      }
+      function msOf(v) { return Date.parse(v.length === 10 ? v + "T00:00" : v.replace(" ", "T")); }
+      function dayName(ms, unit) {   /* on the reader's own clock */
+        var d = new Date(ms), mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()], two = function (n) { return (n < 10 ? "0" : "") + n; };
+        return unit === "year" ? String(d.getFullYear()) : unit === "month" ? mon + " " + d.getFullYear() : mon + " " + d.getDate() + (unit === "time" ? " " + two(d.getHours()) + ":" + two(d.getMinutes()) : "");
+      }
+      function dateName(c) { return c === "_changed_at" ? "last change" : c === "_created_at" ? "created" : window.lcPrettifyKey ? window.lcPrettifyKey(c) : c; }
+      /* 📊 THE CHART: the rows gathered by one field — a bar each, in the class's order, wearing its
+         value's color — or by day, month or year when that field is a date; its height is the measure */
+      function chartBys() {
+        if (chartBys.is) return chartBys.is;
+        var all = gAll(), said = !graphSaid && all.indexOf(byAttr) >= 0 ? byAttr : "";
+        var ends = gEnds(said).filter(function (c) { return dayCols().indexOf(c) < 0; });
+        ends.sort(function (a, b) { return (gField(b) && gField(b).state ? 1 : 0) - (gField(a) && gField(a).state ? 1 : 0) || (gField(b) && gField(b).enum ? 1 : 0) - (gField(a) && gField(a).enum ? 1 : 0); });
+        return chartBys.is = ends.concat(dayCols().filter(function (c) { return c.charAt(0) !== "_"; }));
+      }
+      function chartOf() {
+        var can = chartBys(), first = [cMine.by, chartSaid ? byAttr : "", byChoice, byAttr].concat(can).filter(function (c) { return c && can.indexOf(c) >= 0; })[0];
+        if (!first) return null;
+        var L = linkSum(measureMine || measureAttr);
+        if (L.fn === "rows" || L.col && gAll().indexOf(L.col) < 0) L = { fn: "count", col: "" };
+        var c = { by: first, L: L, bars: [], of: [], date: dayCols().indexOf(first) >= 0, cut: 0 }, at = {};
+        c.type = cMine.type || (/^(bar|line)$/.test(typeAttr) && first === byAttr ? typeAttr : c.date ? "line" : "bar");
+        var bar = function (id, label, color) { return at[id] || (c.bars.push(at[id] = { id: id, label: label, color: color || "", rows: [] }), at[id]); };
+        if (c.date) {
+          var ms = sorted.map(function (r) { var v = dayOf(r, first); return v ? msOf(v) : null; }), some = ms.filter(function (x) { return x != null; });
+          var a = new Date(Math.min.apply(null, some)), z = new Date(Math.max.apply(null, some)), days = (z - a) / 864e5;
+          var unit = days <= 31 ? "day" : days <= 1100 ? "month" : "year", y = a.getFullYear(), m = unit === "year" ? 0 : a.getMonth(), d = unit === "day" ? a.getDate() : 1;
+          var idOf = function (t) { return [t.getFullYear()].concat(unit === "year" ? [] : [t.getMonth()], unit === "day" ? [t.getDate()] : []).join("-"); };
+          for (var t = new Date(y, m, d), g = 0; t <= z && g < 200; g++) {   /* every day between, an empty one too */
+            bar("d:" + idOf(t), dayName(+t, unit)); t = unit === "day" ? new Date(y, m, d + g + 1) : unit === "month" ? new Date(y, m + g + 1, 1) : new Date(y + g + 1, 0, 1);
+          }
+          c.unit = unit; c.loose = 0;
+          sorted.forEach(function (r, i) { if (ms[i] == null) { c.loose++; return; } var b = at["d:" + idOf(new Date(ms[i]))]; if (b) { b.rows.push(i); c.of[i] = b; } });
+        } else {
+          var f = gField(first), look = function (v) { return v === "" ? { title: "—", icon: "", color: "" } : gLook({ c: first, v: v }); };
+          (f && (f.enum || f.state && model.states) || []).forEach(function (v) { v = String(v); var k = look(v); bar("v:" + v, (k.icon ? k.icon + " " : "") + k.title, inkOf(k.color)); });
+          var known = c.bars.length;
+          sorted.forEach(function (r, i) { var v = gVal(r, first), k = at["v:" + v] ? null : look(v), b = at["v:" + v] || bar("v:" + v, (known && k.icon ? k.icon + " " : "") + k.title, inkOf(k.color)); b.rows.push(i); c.of[i] = b; });
+          if (!known) {   /* names in no order of their own: the highest first, thirty at most */
+            c.bars.sort(function (p, q) { var x = measured(L, p.rows), y = measured(L, q.rows); return (y == null ? -Infinity : y) - (x == null ? -Infinity : x) || (p.label < q.label ? -1 : 1); });
+            if (c.bars.length > 30) { c.cut = c.bars.length; c.bars = c.bars.slice(0, 30); }
+          }
+        }
+        return c;
+      }
+      function chartSay(b, rows) {   /* one bar, its rows so far */
+        var v = measured(C.L, rows); if (C.date && !rows.length && C.L.fn !== "count" && C.L.fn !== "sum") v = null; else if (v == null && C.L.fn === "sum") v = 0;
+        return { id: b.id, label: b.label, color: b.color, val: v, said: saidNum(v), say: b.label + " — " + gSaid(C.L) + ": " + saidNum(v) + (C.L.col ? " (" + rows.length + (rows.length === 1 ? " row)" : " rows)") : "") };
+      }
+      function chartHtml() {
+        var say = gSaid(C.L).replace(/^./, function (x) { return x.toUpperCase(); }) + " by " + (C.date ? C.unit : gName(C.by).toLowerCase()), note = [];
+        if (C.loose) note.push(C.loose + " with no " + gName(C.by).toLowerCase() + ", not drawn");
+        if (C.cut) note.push("the 30 highest of " + C.cut + " are drawn — 🔎 filter to see the others");
+        if (chartSaid && byAttr && C.by !== byAttr && !cMine.by) note.push("⚠ by=\"" + byAttr + "\" cannot make bars here");
+        if (!measureMine && (linkSum(measureAttr).odd || linkSum(measureAttr).col && gAll().indexOf(linkSum(measureAttr).col) < 0)) note.push("⚠ measure=\"" + measureAttr + "\" is not count, sum(…), avg(…), min(…) or max(…) of a column here: counted");
+        return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the rows' aria-label='filter the rows'></div>" : "")
+          + (viewList().length > 1 ? "<button type='button' class='lc-dg-gcap' aria-haspopup='dialog' title='choose the bars and their height'>" + esc(say) + "</button>" : "<p class='lc-dg-gcap'>" + esc(say) + "</p>")
+          + "<div class='lc-dg-cview'></div>" + (note.length ? "<p class='lc-dg-gnote'>" + esc(note.join(" · ")) + "</p>" : "") + rowsUnder([C.by]);
+      }
+      function chartPaint() {
+        var box = bodyEl.querySelector(".lc-dg-cview");
+        var all = C.bars.map(function (b) { return chartSay(b, b.rows); }), vs = all.map(function (b) { return b.val || 0; });
+        /* a play of averages may pass the final ones: the scale holds every moment */
+        if (C.L.fn !== "count" && C.L.fn !== "sum") sorted.forEach(function (r) { var n = Number(r[C.L.col]); if (r[C.L.col] !== "" && r[C.L.col] != null && !isNaN(n)) vs.push(n); });
+        else if (C.L.fn === "sum") C.bars.forEach(function (b) { var up = 0, dn = 0; b.rows.forEach(function (i) { var n = Number(sorted[i][C.L.col]) || 0; if (n > 0) up += n; else dn += n; }); if (dn) vs.push(up, dn); });
+        chartDraw = window.lcChartView(box, all, { type: C.type, dates: C.date, whole: C.L.fn === "count", height: height || 260, say: "chart: " + gSaid(C.L) + " by " + gName(C.by),
+          top: Math.max.apply(null, vs), low: Math.min.apply(null, vs),
+          onPick: function (id) {
+            var b = C.bars.filter(function (x) { return x.id === id; })[0], trs = bodyEl.querySelectorAll(".lc-dg-gitem"), sel = bodyEl.querySelector(".lc-dg-gitem.lc-dg-selected");
+            if (b && b.rows.length && !(sel && b.rows.indexOf(+sel.getAttribute("data-row")) >= 0)) trs[b.rows[0]].click(); else chartSync();
+          } });
+        var w0 = box.clientWidth;
+        if (chartWatch) chartWatch.disconnect();
+        chartWatch = new ResizeObserver(function () { if (box.isConnected && box.clientWidth && box.clientWidth !== w0) { chartPaint(); chartSync(); if (playing) playPaint(); } });
+        chartWatch.observe(box);
+      }
+      function chartSync() {   /* the picked row's bar is lit, its rows listed */
+        var items = bodyEl.querySelectorAll(".lc-dg-gitem"), sel = bodyEl.querySelector(".lc-dg-gitem.lc-dg-selected"), i = sel ? +sel.getAttribute("data-row") : -1, b = C.of[i];
+        items.forEach(function (x, k) { x.hidden = b ? b.rows.indexOf(k) < 0 : k !== i; });
+        chartDraw.light(b ? b.id : "");
+        bodyEl.querySelector(".lc-dg-ghead").textContent = b ? b.label + " · " + b.rows.length + (C.bars.indexOf(b) < 0 ? " · not drawn" : "") : i >= 0 ? "not drawn" : "";
+      }
+      /* ▶ ONE MOMENT OF THE PLAY, in the view that is on: the rows that had come by then — the others
+         keep their place in the page and in what a check reads */
+      function playPaint() {
+        var now = playing ? playing.at : null, here = [], els = bodyEl.querySelectorAll(picks);
+        slice.forEach(function (r, i) {
+          var v = playCol ? dayOf(r, playCol) : "", on = now == null || !v || msOf(v) <= now, x = els[i];
+          if (on) here.push(i);
+          if (!x) return;
+          if (on && playing && x.classList.contains("lc-dg-later") && !(playing.first)) x.classList.add("lc-dg-came");
+          if (!playing) x.classList.remove("lc-dg-came");
+          x.classList.toggle("lc-dg-later", !on);
+        });
+        var has = {}; here.forEach(function (i) { has[i] = 1; });
+        var some = function (rows) { return rows.filter(function (i) { return has[i]; }); };
+        if (graphOn) {
+          var most = Math.max.apply(null, [1].concat(G.links.map(function (l) { return Math.abs(l.val || 0); }))), es = {}, ns = {};
+          G.links.forEach(function (l) {
+            var rs = some(l.rows); if (!rs.length) return;
+            var v = measured(G.L, rs), one = G.L.fn === "rows";
+            es[l.id] = { label: one ? "" : saidNum(v), width: one ? 1.6 : 1.5 + 4 * Math.min(1, Math.abs(v || 0) / most) };
+          });
+          Object.keys(G.nodes).forEach(function (k) { if (some(G.nodes[k].rows).length) ns[k] = 1; });
+          if (playing) gDraw.only(Object.keys(ns), es); else gDraw.only();
+        } else if (chartOn) {
+          chartDraw.set(C.bars.map(function (b, k) {
+            var s = chartSay(b, some(b.rows));
+            if (playing && C.date && !some(b.rows).length && C.bars.slice(k).every(function (x) { return !some(x.rows).length; })) s.val = null;   /* a day not there yet: the line stops before it */
+            return s;
+          }));
+        } else if (colsOn) {
+          var n = function (c, v) { return here.filter(function (i) { return (slice[i][c] == null ? "" : String(slice[i][c])) === v; }).length; };
+          bodyEl.querySelectorAll(".lc-dg-col, .lc-dg-mx th[data-val]").forEach(function (x) {
+            var b = x.querySelector(".lc-dg-col-n"); if (b) b.textContent = n(x.getAttribute("scope") === "row" ? rowF : byF, x.getAttribute("data-val"));
+          });
+        }
+        var btn = bodyEl.querySelector(".lc-dg-playbtn");
+        if (btn) {
+          btn.classList.toggle("lc-dg-playing", !!playing);
+          btn.textContent = playing ? "■ " + dayName(playing.at, playing.unit) : "▶";
+          btn.title = playing ? "stop, and show every row" : "play the rows one after another, by " + dateName(playCol).toLowerCase() + (playLoose ? " — " + playLoose + " without one stay in sight" : "");
+          btn.setAttribute("aria-label", btn.title);
+        }
+      }
+      function playTimes() {
+        var seen = {}; slice.forEach(function (r) { var v = dayOf(r, playCol); if (v) seen[msOf(v)] = v; });
+        return Object.keys(seen).map(Number).sort(function (a, b) { return a - b; });
       }
       function graphPaint() {
         if (!gBox) {
@@ -3341,7 +3551,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         var shown = cols.filter(function (c) { return c !== byF; });
         var colH = height || el._lcH;
         return findHtml()
-          + "<div class='lc-dg-cols" + (stackOn ? " lc-dg-stack" : "") + "' role='list' style='"
+          + "<div class='lc-dg-cols" + (stackOn ? " lc-dg-stack" + (linesOn ? " lc-dg-lined" : "") : "") + "' role='list' style='"
             + (/^[\d.]+(em|rem|px|%)$/.test(colWidth) ? "--lc-col-w:" + colWidth + ";" : "")
             + (stackOn && colH ? "max-height:" + colH + "px;overflow-y:auto;" : "")
             + "'>" + colVals.map(function (v, nth) {
@@ -3350,7 +3560,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             var none = !rows.length && !stackOn && sorted.length;   /* another column has the cards */
             return "<section class='lc-dg-col" + (none ? " lc-dg-col-empty' tabindex='0" : "") + "' data-val='" + esc(v) + "' role='listitem' aria-label='" + esc(look.label + ", " + rows.length) + "'" + (stackOn ? " style='--lc-in-l:" + insets(nth, colVals.length)[0] + ";--lc-in-r:" + insets(nth, colVals.length)[1] + "'" : "") + ">"
               + "<header class='lc-dg-col-head'><span class='lc-dg-chip' style='" + (look.style || "") + "'>" + esc(look.label) + "</span><b class='lc-dg-col-n'>" + rows.length + "</b></header>"
-              + "<div class='lc-dg-col-body'" + (colH && !stackOn ? " style='max-height:" + colH + "px'" : "") + ">" + rows.map(function (r) { return cardOf(r, shown); }).join("") + "</div></section>";
+              + "<div class='lc-dg-col-body'" + (colH && !stackOn ? " style='max-height:" + colH + "px'" : "") + ">" + (stackOn && linesOn ? "<div class='lc-dg-lane' style='--lc-per:" + Math.max(1, Math.ceil(rows.length / linesOn)) + "'>" : "") + rows.map(function (r) { return cardOf(r, shown); }).join("") + (stackOn && linesOn ? "</div>" : "") + "</div></section>";
           }).join("") + "</div>";
       }
       function cardOf(row, shown) {
@@ -3486,11 +3696,16 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
          under itself, the card that follows its picked row — the page's own card
          (form.md, master=), nothing written in the page. A grid a card already
          follows needs none. */
-      var viewNow = graphOn ? "graph" : colsOn ? (rowF ? "crossref" : "columns") : "rows";
-      el._lcViews = { now: viewNow, list: viewList, byF: byF, rowF: rowF, byCands: byCands, dims: dims, G: graphOn ? G : null, model: model,
-        pairs: gPairs, nums: gNums, said: function (t) { return gSaid(linkSum(t)); }, name: gName };
+      var viewNow = graphOn ? "graph" : chartOn ? "chart" : colsOn ? (rowF ? "crossref" : "columns") : "rows";
+      var playCols = playSaid.on ? dayCols().filter(function (c) { var a = {}, n = 0; data.forEach(function (r) { var v = dayOf(r, c); if (v && !a[v]) { a[v] = 1; n++; } }); return n > 1; }) : [];
+      var playCol = [playMine, playSaid.col].concat(playCols).filter(function (c) { return c && playCols.indexOf(c) >= 0; })[0] || "";
+      var playLoose = playCol ? slice.filter(function (r) { return !dayOf(r, playCol); }).length : 0;
+      if (!playCol) playStop();
+      el._lcViews = { C: C, chartBy: chartBys(), dates: dayCols().reduce(function (o, c) { o[c] = 1; return o; }, {}), playCols: playCols, playCol: playCol, now: viewNow, list: viewList, byF: byF, rowF: rowF, byCands: byCands, dims: dims, G: graphOn ? G : null, model: model,
+        pairs: gPairs, nums: gNums, said: function (t) { return gSaid(linkSum(t)); }, name: function (c) { return c.charAt(0) === "_" ? dateName(c) : gName(c); } };
+      if (playCol) corner = "<button class='lc-dg-cbtn lc-dg-playbtn' type='button'>▶</button>" + corner;
       if (viewList().length > 1) {
-        var viewSay = "view: " + viewNow + (graphOn ? ", " + gName(G.from) + " → " + gName(G.to) : colsOn ? ", by " + gName(byF) + (rowF ? " and " + gName(rowF) : "") : "") + " — tap to change";
+        var viewSay = "view: " + viewNow + (graphOn ? ", " + gName(G.from) + " → " + gName(G.to) : chartOn ? ", " + gSaid(C.L) + " by " + gName(C.by) : colsOn ? ", by " + gName(byF) + (rowF ? " and " + gName(rowF) : "") : "") + " — tap to change";
         corner = "<button class='lc-dg-cbtn lc-dg-viewbtn" + (viewNow !== "rows" ? " lc-dg-view-on" : "") + "' type='button' aria-haspopup='dialog' title='" + esc(viewSay) + "' aria-label='" + esc(viewSay) + "'>" + VIEWS[viewNow][0] + "</button>" + corner;
       }
       var cardOn = !!(lcId && document.querySelector(".lc-dg-ondemand[data-for='" + lcId + "']"));
@@ -3572,12 +3787,36 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       bodyEl.querySelectorAll(".lc-dg-card[data-key]").forEach(function (c) { was[c.getAttribute("data-key")] = c.getBoundingClientRect(); });
       bodyEl.innerHTML = html;
       if (graphOn) graphPaint();
+      if (chartOn) chartPaint(); else if (chartWatch) { chartWatch.disconnect(); chartWatch = null; }
+      playEnd = playPaint;
+      if (playCol) {
+        playPaint();   /* a repaint in the middle of a play stays at its moment */
+        bodyEl.querySelector(".lc-dg-playbtn").addEventListener("click", function (e) {
+          e.stopPropagation();
+          if (playing) { playStop(); return; }
+          var ts = playTimes(); if (ts.length < 2) return;
+          bodyEl.style.minHeight = bodyEl.offsetHeight + "px";   /* the page under it never jumps */
+          var secs = (playSaid.secs || Math.max(3, Math.min(10, ts.length * 0.6))) * (window.lcChartPlayScale || 1), t0 = null, k = 0;
+          var span = ts[ts.length - 1] - ts[0], timed = ts.some(function (t) { var d = new Date(t); return d.getHours() || d.getMinutes(); });
+          playing = { at: ts[0], first: true, unit: timed && span < 60 * 864e5 ? "time" : span > 330 * 864e5 ? "month" : "day" };
+          el.setAttribute("data-play", "playing"); playPaint(); playing.first = false;
+          var step = function (t) {
+            if (!playing || !el.isConnected) return;
+            if (t0 === null) t0 = t;
+            var j = Math.min(ts.length, Math.floor((t - t0) / (secs * 1000) * ts.length));
+            if (j >= ts.length) { playStop(); el.setAttribute("data-play", "played"); return; }
+            if (j !== k) { k = j; playing.at = ts[k]; playEnd(); }
+            playing.raf = requestAnimationFrame(step);
+          };
+          playing.raf = requestAnimationFrame(step);
+        });
+      }
       /* A SCROLLING BOX IS A TAB STOP (axe scrollable-region-focusable, WCAG 2.1.1; found
          2026-12-09 on the Spring 2027 teaser's progress strip): a light grid whose rows or
          columns overflow takes focus, names itself, and the arrow keys scroll it */
       (function armScroll() {
         var arm = function () {
-          bodyEl.querySelectorAll(".lc-dg-scroll, .lc-dg-cols").forEach(function (sc) {
+          bodyEl.querySelectorAll(".lc-dg-scroll, .lc-dg-cols, .lc-dg-lined .lc-dg-col-body").forEach(function (sc) {
             var over = sc.scrollWidth > sc.clientWidth + 1 || sc.scrollHeight > sc.clientHeight + 1;
             if (over && !sc.hasAttribute("tabindex")) {
               sc.setAttribute("tabindex", "0");
@@ -3650,7 +3889,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           var was = "";
           var open = function () {
             if (td.isContentEditable) return;
-            was = td.textContent;
+            was = td._lcWas = td.textContent;
+            var wr = sorted[parseInt(td.getAttribute("data-row"), 10)];
+            td._lcRowIs = { obj: wr && wr.obj, sig: sigOf(wr), col: td.getAttribute("data-col") };
             td.setAttribute("contenteditable", "true");
             td.classList.add("lc-dg-typing");
             td.focus();
@@ -3667,6 +3908,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
                and the autosave only woke on a change (Michel, 2026-10-21:
                "given the default values, I do have data in that row, the row
                is not saved") — a change renders by itself */
+            if (owed) setTimeout(function () { if (owed && lastData) render(lastData); }, 0);
             if (!changing && dbR) setTimeout(function () {
               var ch = window.lcDatasetChanges(dbSrc);
               if (ch && ch.n && !el.querySelector(".lc-dg-typing")) window.lcSetDataset(dbSrc, window.lcDatasets[dbSrc] || []);
@@ -3676,6 +3918,12 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             if (!td.isContentEditable) return;
             var row = sorted[parseInt(td.getAttribute("data-row"), 10)];
             var col = td.getAttribute("data-col"), txt = (td.textContent || "").trim();
+            /* rows read again while it was open: the same row among the new ones, by name, else by what it holds */
+            if (row && owed && lastData && lastData.indexOf(row) < 0) {
+              var held = sigOf(row);
+              row = lastData.filter(function (r) { return row.obj != null && String(r.obj) === String(row.obj); })[0]
+                || lastData.filter(function (r) { return sigOf(r) === held; })[0] || row;
+            }
             changing = !!row && String(row[col] == null ? "" : row[col]) !== txt;
             shut();
             changing = false;
@@ -4481,7 +4729,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           render(window.lcDatasets[bindId] || data);
         });
       });
-      if (urlCol && !graphOn) {
+      if (urlCol && !listed) {
         el.querySelectorAll("tr[data-url]").forEach(function (tr) {
           var u = tr.getAttribute("data-url");
           if (u) tr.addEventListener("click", function () { window.open(u, "_blank", "noopener"); });
@@ -4555,7 +4803,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           trs.forEach(function (x) { x.classList.remove("lc-dg-selected"); });
           if (trs[i]) trs[i].classList.add("lc-dg-selected");
           selKey = keyOf(slice[i]) || "i:" + i;
-          if (graphOn) graphSync();
+          if (graphOn) graphSync(); else if (chartOn) chartSync();
           if (lcId && window.lcMasterDetail) window.lcMasterDetail.publish(lcId, slice[i] || null);
           return slice[i] || null;
         }
@@ -4625,7 +4873,16 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             if (first && !first.isContentEditable) first.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
             break;
           }
-        } else typeNew = null;
+        } else {
+          typeNew = null;
+          if (reopen) {
+            var again = [].slice.call(el.querySelectorAll("td.lc-dg-typed")).filter(function (td) { return td.getAttribute("data-col") === reopen.col; });
+            var isIt = function (td) { return sorted[parseInt(td.getAttribute("data-row"), 10)] || {}; };
+            var same = again.filter(function (td) { return reopen.obj != null && String(isIt(td).obj) === String(reopen.obj); })[0]
+              || again.filter(function (td) { return sigOf(isIt(td)) === reopen.sig; })[0];
+            if (same && !same.isContentEditable) same.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+          }
+        }
         /* the selection survives a republish: a model's verb repaints the
            whole table, and the row you were on must stay lit (Michel,
            2026-08-22: "the datagrid does not show the selected row") */
@@ -4687,6 +4944,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (slice.length && !el.querySelector(picks + ".lc-dg-selected") && trs[curIndex()])
           trs[curIndex()].classList.add("lc-dg-selected");
         if (graphOn) { graphWire(trs); graphSync(); }
+        if (chartOn) { trs.forEach(function (x) { x.addEventListener("click", chartSync); }); chartSync(); }
       }
     }
 

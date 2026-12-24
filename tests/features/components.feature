@@ -729,14 +729,14 @@ Feature: Component gallery behaviors
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
     And I open the views of "swaps_graph"
-    And I set "links" to "sum of price" in the views
+    And I set "measure" to "sum of price" in the views
     Then the graph "swaps_graph" has the nodes "ana, ben, cleo, dev, eli" and the arrows "ana>ben 3, ben>ana 20, cleo>ana 100, dev>ben 12, ana>cleo 10, dev>cleo 40"
     When I set "from" to "Unit" in the views
     And I press swap in the views
     And I reload the page and wait for the graph "swaps_graph"
     Then the graph "swaps_graph" has the nodes "ana, ben, cleo, dollars, energy, knowledge, minutes" and the arrows "ben>energy 3, ana>dollars 20, ben>dollars 12, ana>knowledge 100, cleo>knowledge 40, cleo>minutes 10"
     When I open the views of "swaps_graph"
-    And I set "links" to "one by one" in the views
+    And I set "measure" to "one by one" in the views
     Then the graph "swaps_graph" draws 7 arrows
     When I show "swaps_graph" as "Rows"
     Then "swaps_graph" is a table of 9 rows
@@ -846,15 +846,16 @@ Feature: Component gallery behaviors
     When I show "tickets_grid" as "Rows"
     Then the grid "tickets_grid" shows rows again
     When I show "family_grid" as "Columns"
+    And I show "family_grid" as "Rows"
     Then the views are closed: nothing was left to choose
 
   Scenario: 👁 one button offers the views a grid can take, and a check reads the same rows in each
-    Michel, 2026-12-25: "grid, columns, matrix and graph are alternative views. A single discrete button should be
+    Michel, 2026-12-24: "grid, columns, matrix and graph are alternative views. A single discrete button should be
     able to offer the switch by default … The graph has no default pair of columns but can let the end user select
     them"; "Go view button".
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
-    Then the views of "tickets_grid" are "Rows, Columns, Crossref, Graph"
+    Then the views of "tickets_grid" are "Rows, Columns, Crossref, Graph, Chart"
     And the views of "tickets_two" are "Rows, Columns"
     And the grid "tickets_locked" has no view button
     And in every view of "tickets_grid" a check reads the same count, heads and rows
@@ -875,6 +876,68 @@ Feature: Component gallery behaviors
     And I show "plain_swaps" as "Rows"
     And I show "plain_swaps" as "Graph"
     Then the graph "plain_swaps" draws 6 arrows
+
+  Scenario: 📊 a grid as a chart — it counts or adds up by itself, a tap on a bar lists its rows
+    Michel, 2026-12-24: "How about a new dynamic vue: chart?", "Go".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the chart "swaps_chart" says "dollars 3, minutes 3, knowledge 2, energy 1"
+    And the chart "flights_chart" says "on time 750, late 220"
+    When I tap the bar "dollars" of "swaps_chart"
+    Then under "swaps_chart" stand the rows "Pasta night, Bike repair, A logo sketch"
+    When I open the views of "swaps_chart"
+    And I set "bar" to "Day" in the views
+    Then the chart "swaps_chart" says "Dec 1 1, Dec 2 2, Dec 3 0, Dec 4 1, Dec 5 1, Dec 6 0, Dec 7 1, Dec 8 2, Dec 9 1"
+    And "swaps_chart" is drawn as a line
+    When I set "measure" to "sum of price" in the views
+    Then the chart "swaps_chart" says "Dec 1 3, Dec 2 108, Dec 3 0, Dec 4 12, Dec 5 12, Dec 6 0, Dec 7 10, Dec 8 55, Dec 9 5"
+
+  Scenario: ▶ the rows come in by their dates, in every view, and a check still reads them all
+    Michel, 2026-12-24: "add a play button when there is a timestamp or date column to animate it … I expect
+    this to work in all views, including the graph one".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And "tickets_grid" has no play button, its rows hold no date
+    And I play "swaps_chart" up to "Dec 5"
+    Then the chart "swaps_chart" says "dollars 3, minutes 0, knowledge 1, energy 1"
+    And a check still counts 9 rows in "swaps_chart"
+    When I stop "swaps_chart"
+    Then the chart "swaps_chart" says "dollars 3, minutes 3, knowledge 2, energy 1"
+    When I show "swaps_chart" as "Rows"
+    And I play "swaps_chart" up to "Dec 5"
+    Then 5 rows are in sight in "swaps_chart"
+    And a check still counts 9 rows in "swaps_chart"
+    When I play "swaps_graph" up to "Dec 5"
+    Then the graph "swaps_graph" shows the arrows "ana>ben 1, ben>ana 2, cleo>ana 1, dev>ben 1" and not the node "eli"
+    When I stop "swaps_graph"
+    Then the graph "swaps_graph" draws 6 arrows
+    When the tickets get a day each
+    And I show "tickets_dated" as "Columns"
+    And I play "tickets_dated" up to "Dec 2"
+    Then 2 cards are in sight in "tickets_dated", and its heads count 2
+    When I show "tickets_dated" as "Crossref"
+    Then the play of "tickets_dated" goes on in the new view
+    When the play of "tickets_dated" ends
+    Then 3 cards are in sight in "tickets_dated", and its heads count 3
+
+  Scenario: ▥ the reader stacks the columns and says how high a layer is
+    Michel, 2026-12-24: "Maybe lines="1" could also enter in this dynamic customization?"
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I am on a narrow screen
+    And I show "tickets_grid" as "Columns"
+    And I set "stack" to "as stacked layers" in the views
+    Then the layer "email" of "tickets_grid" is 2 cards high
+    When I set "lines" to "1 line of cards" in the views
+    Then the layer "email" of "tickets_grid" is 1 card high
+
+  Scenario: What is typed in a cell survives rows that arrive in the middle of it
+    Found 2026-12-24: "Ana at 10:30" was saved as "10:" — the grid redrew under the open cell, as a
+    classmate's live change does.
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I type "Login fails again" in the first ticket of "tickets_grid", its rows arriving again halfway
+    Then the first ticket of the list is "Login fails again"
 
   Scenario: An enum dressed like a state — the grid shows the emoji, the list keeps the value, a number stays a number
     Michel, 2026-12-06, "go enums": "let's use the enums a bit like states, with the format

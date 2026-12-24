@@ -2544,7 +2544,7 @@ def _read(context, gid):
 def step_vp_same(context, gid):
     want = _read(context, gid)
     assert want.startswith("[3, ") and "Login fails" in want, want
-    for v in ("Columns", "Crossref", "Graph"):
+    for v in ("Columns", "Crossref", "Graph", "Chart"):
         step_vp_show(context, gid, v)
         if v == "Graph":
             step_vp_set(context, "from", "Channel")
@@ -2581,3 +2581,144 @@ def step_vp_plain(context, src):
     context.page.wait_for_selector(_g("swaps_graph"), timeout=20_000)
     context.page.evaluate("""(src) => { const h = document.createElement('div'); h.innerHTML = `<p class="datagrid" source="${src}" id="plain_swaps"><a href="#">plain</a></p>`;
       document.querySelector("[data-lc-id='swaps_graph']").before(h); window.lcScanElement(h); }""", src)
+
+
+# ── 📊 a grid as a chart, ▶ play, ▥ lines (2026-12-24) ──────────────────────
+
+def _bars(context, gid):
+    return context.page.evaluate("""(g) => [...document.querySelectorAll(g + " .lc-cv-bar")].map(b =>
+      b.getAttribute("aria-label").split(" — ")[0] + " " + b.getAttribute("data-value")).join(", ")""", _g(gid))
+
+
+@then('the chart "{gid}" says "{want}"')
+def step_cv_says(context, gid, want):
+    context.page.wait_for_selector(_g(gid) + " .lc-cv-bar", timeout=20_000)
+    context.page.wait_for_timeout(300)
+    assert _bars(context, gid) == want, _bars(context, gid)
+
+
+@when('I tap the bar "{name}" of "{gid}"')
+def step_cv_tap(context, name, gid):
+    context.page.locator(_g(gid) + f" .lc-cv-bar[data-bar='v:{name}']").click()
+
+
+@then('under "{gid}" stand the rows "{names}"')
+def step_cv_rows(context, gid, names):
+    got = context.page.evaluate("(g) => [...document.querySelectorAll(g + ' .lc-dg-gitem')].filter(x => x.offsetHeight).map(x => x.querySelector('b').textContent).join(', ')", _g(gid))
+    assert got == names, got
+
+
+@then('"{gid}" is drawn as a line')
+def step_cv_line(context, gid):
+    d = context.page.evaluate("(g) => { const p = document.querySelector(g + ' .lc-dg-cview path'); return p ? p.getAttribute('d') : ''; }", _g(gid))
+    assert d.count("L") == 8 and context.page.locator(_g(gid) + " rect.lc-cv-mark").count() == 0, d
+
+
+@when('"{gid}" has no play button, its rows hold no date')
+def step_play_none(context, gid):
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-viewbtn", timeout=20_000)
+    assert context.page.locator(_g(gid) + " .lc-dg-playbtn").count() == 0
+
+
+@when('I play "{gid}" up to "{day}"')
+def step_play(context, gid, day):
+    context.page.keyboard.press("Escape")
+    context.page.evaluate("() => { window.lcChartPlayScale = 3; }")
+    b = context.page.locator(_g(gid) + " .lc-dg-playbtn")
+    b.scroll_into_view_if_needed()
+    b.click()
+    context.page.wait_for_function("([g, d]) => document.querySelector(g + ' .lc-dg-playbtn').textContent === '■ ' + d", arg=[_g(gid), day], timeout=30_000)
+
+
+@when('I stop "{gid}"')
+def step_play_stop(context, gid):
+    context.page.locator(_g(gid) + " .lc-dg-playbtn").click()
+    assert context.page.locator(_g(gid) + " .lc-dg-playbtn").inner_text() == "▶"
+
+
+@then('a check still counts {n:d} rows in "{gid}"')
+def step_play_check(context, n, gid):
+    got = _read(context, gid)
+    assert got.startswith(f"[{n}, "), got
+
+
+def _in_sight(context, gid, sel):
+    return context.page.evaluate("""([g, s]) => [...document.querySelectorAll(g + " " + s)].filter(x => { const c = getComputedStyle(x);
+      return c.visibility === "visible" && c.display !== "none"; }).length""", [_g(gid), sel])
+
+
+@then('{n:d} rows are in sight in "{gid}"')
+def step_play_rows(context, n, gid):
+    assert _in_sight(context, gid, "tbody tr") == n, _in_sight(context, gid, "tbody tr")
+
+
+@then('the graph "{gid}" shows the arrows "{arrows}" and not the node "{name}"')
+def step_play_graph(context, gid, arrows, name):
+    got = context.page.evaluate("""(g) => { const e = document.querySelector(g + " .lc-dg-graph"), nm = {};
+      const seen = x => getComputedStyle(x).visibility === "visible";
+      const nodes = [...e.querySelectorAll(".lc-sm-node")].filter(seen).map(n => n.querySelector(".lc-sm-label").textContent);
+      const links = [...e.querySelectorAll(".lc-sm-link")], nums = [...e.querySelectorAll(".lc-sm-num")];
+      return { nodes, arrows: links.map((l, i) => [l, nums[i]]).filter(p => seen(p[0])).map(p => p[0].dataset.from.slice(2) + ">" + p[0].dataset.to.slice(2) + " " + p[1].textContent) }; }""", _g(gid))
+    assert sorted(got["arrows"]) == sorted(a.strip() for a in arrows.split(",")), got
+    assert name not in got["nodes"] and "dev" in got["nodes"], got
+
+
+@when("the tickets get a day each")
+def step_dated(context):
+    context.page.evaluate("""() => { const T = window.lcDatasets.Ticket.map((r, i) => Object.assign({}, r, { day: "2026-12-0" + (i + 1) }));
+      window.lcModels.TicketDated = JSON.parse(JSON.stringify(window.lcModels.Ticket)); const m = window.lcModels.TicketDated;
+      m.src = ""; m.fields.day = { t: "str" }; if (m.order) m.order.push("day");
+      window.lcSetDataset("TicketDated", T);
+      const h = document.createElement("div"); h.innerHTML = `<p class="datagrid" source="TicketDated" id="tickets_dated"><a href="#">dated</a></p>`;
+      document.querySelector("[data-lc-id=tickets_locked]").before(h); window.lcScanElement(h); }""")
+    context.page.wait_for_selector(_g("tickets_dated") + " .lc-dg-playbtn", timeout=15_000)
+
+
+@then('{n:d} cards are in sight in "{gid}", and its heads count {k:d}')
+def step_play_cards(context, n, gid, k):
+    heads = context.page.evaluate("(g) => [...document.querySelectorAll(g + ' .lc-dg-col .lc-dg-col-n, ' + g + ' .lc-dg-mx thead .lc-dg-col-n')].reduce((a, b) => a + (+b.textContent), 0)", _g(gid))
+    assert (_in_sight(context, gid, ".lc-dg-card"), heads) == (n, k), (_in_sight(context, gid, ".lc-dg-card"), heads)
+
+
+@then('the play of "{gid}" goes on in the new view')
+def step_play_on(context, gid):
+    assert context.page.locator(_g(gid) + " .lc-dg-mx").count() == 1
+    assert context.page.locator(_g(gid) + " .lc-dg-playbtn").inner_text().startswith("■")
+    assert _in_sight(context, gid, ".lc-dg-card") in (2, 3)
+
+
+@when('the play of "{gid}" ends')
+def step_play_end(context, gid):
+    context.page.wait_for_selector(_g(gid) + "[data-play='played']", timeout=30_000)
+
+
+@when("I am on a narrow screen")
+def step_narrow(context):
+    context.page.set_viewport_size({"width": 390, "height": 800})
+    context.page.wait_for_timeout(400)
+
+
+@then('the layer "{v}" of "{gid}" is {n:d} card high')
+@then('the layer "{v}" of "{gid}" is {n:d} cards high')
+def step_layer(context, v, gid, n):
+    tops = context.page.evaluate("([g, v]) => new Set([...document.querySelectorAll(g + ' .lc-dg-col[data-val=\"' + v + '\"] .lc-dg-card')].map(c => Math.round(c.getBoundingClientRect().top))).size", [_g(gid), v])
+    assert tops == n, tops
+
+
+@when('I type "{text}" in the first ticket of "{gid}", its rows arriving again halfway')
+def step_type_through(context, text, gid):
+    cell = context.page.locator(_g(gid) + " tbody tr").first.locator("td.lc-dg-typed").first
+    cell.dblclick()
+    k = len(text) // 2
+    context.page.keyboard.type(text[:k])
+    context.page.evaluate("() => window.lcSetDataset('Ticket', window.lcDatasets.Ticket.map(r => Object.assign({}, r)))")
+    context.page.wait_for_timeout(400)
+    context.page.keyboard.type(text[k:])
+    context.page.keyboard.press("Enter")
+    context.page.wait_for_timeout(600)
+
+
+@then('the first ticket of the list is "{text}"')
+def step_type_kept(context, text):
+    got = context.page.evaluate("() => window.lcDatasets.Ticket[0].ticket")
+    assert got == text, got

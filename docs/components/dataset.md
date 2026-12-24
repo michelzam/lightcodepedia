@@ -662,24 +662,26 @@ Feature: A class wears a dataset
 ```
 {: .feature #class_source_proof visible="true" status="pending" tags="model" }
 
-## 👁 One button, four views
+## 👁 One button for every view
 
-The same rows can be seen four ways, and one discreet button in the grid's
+The same rows can be seen five ways, and one discreet button in the grid's
 corner offers them. It wears the icon of the view that is on; tap it:
 
 | View | Offered when | What the reader picks |
 |---|---|---|
 | ▤ **Rows** | always | nothing |
-| ▥ **Columns** | the class has a state or an enum | the one the columns stand on |
+| ▥ **Columns** | the class has a state or an enum | the one the columns stand on; side by side or stacked, and how high |
 | ▦ **Crossref** | two of these, or references to other classes | the columns and the rows, ⇄ swap |
 | 🕸 **Graph** | two columns can be the ends of a link | where each row starts and ends, ⇄, what an arrow says |
+| 📊 **Chart** | a state, an enum, a reference, a date or a text that comes back | one bar per what, its height, bars or a line |
 
 Nothing to write: every grid with a `source=` has it, unless rows are all it
 can show. The reader's choice is kept on their device, and a check reads the
 same rows whatever view is on. For you, the author:
 
 - **`view=`** and **`by=`** say where it starts: `view="columns" by="stage"`,
-  `view="crossref" by="columns, rows"`, `view="graph" by="start, end"`;
+  `view="crossref" by="columns, rows"`, `view="graph" by="start, end"`,
+  `view="chart" by="unit"`;
 - **`views="rows, columns"`** offers only those; **`views="rows"`** takes the
   button away.
 
@@ -773,7 +775,9 @@ percent of the width, one step a row:
 
 The steps follow the order of the values, never the number of cards; when
 they would leave the narrowest row under 40 % of the width, they all shrink
-alike. There, `col_width=` is the least width of a card.
+alike. There, `col_width=` is the least width of a card. **`lines="1"`** keeps
+each row one card high, the others reached sideways; the reader changes both,
+layout and lines, from the view's panel.
 
 ```csv
 moment,what,phase
@@ -877,16 +881,16 @@ column is one node; the nodes push apart, the links pull, and you can drag
 them. A plain list is enough, no class needed:
 
 ```csv
-what,by,taken_by,price,unit
-Morning run,ana,ben,3,energy
-Pasta night,ben,ana,8,dollars
-Loops in 30 min,cleo,ana,100,knowledge
-Bike repair,ben,ana,12,dollars
-A logo sketch,dev,ben,12,dollars
-Taste testers,ana,cleo,10,minutes
-Feedback on a poster,dev,cleo,40,knowledge
-Guitar lesson,cleo,,15,minutes
-A playlist,eli,,5,minutes
+what,by,taken_by,price,unit,day
+Morning run,ana,ben,3,energy,2026-12-01
+Pasta night,ben,ana,8,dollars,2026-12-02
+Loops in 30 min,cleo,ana,100,knowledge,2026-12-02
+Bike repair,ben,ana,12,dollars,2026-12-04
+A logo sketch,dev,ben,12,dollars,2026-12-05
+Taste testers,ana,cleo,10,minutes,2026-12-07
+Feedback on a poster,dev,cleo,40,knowledge,2026-12-08
+Guitar lesson,cleo,,15,minutes,2026-12-08
+A playlist,eli,,5,minutes,2026-12-09
 ```
 {: .dataset #swaps }
 
@@ -903,7 +907,7 @@ A playlist,eli,,5,minutes
 - **A row with no end draws no arrow**: it is counted under the graph, and the
   node it starts from still shows.
 
-**`links=`** says what an arrow tells: `count` (the default), `sum(price)`,
+**`measure=`** says what an arrow tells: `count` (the default), `sum(price)`,
 `avg(price)`, `min(price)`, `max(price)`, or `rows` for one arrow per row. Add
 up only what shares a unit: the prices above are all in dollars.
 
@@ -947,12 +951,56 @@ class Flight(Object, source="graph_flights"):
 {: .model }
 
 [the seats between towns](#)
-{: .datagrid source="Flight" view="graph" by="start, finish" links="sum(seats)" height="320" #flights_graph }
+{: .datagrid source="Flight" view="graph" by="start, finish" measure="sum(seats)" height="320" #flights_graph }
 
 The line above the graph says how to read it. Tap it, or the view's button, for
 another start, another end, **⇄** or another number. The graph only shows; the rows are changed in the table, the
 form, or by their verbs. Past some forty nodes it becomes a hairball: 🔎
 filter it, or use a crossref, which takes the same pair.
+
+## 📊 A grid as a chart
+
+`view="chart" by="unit"` gathers the rows by one field and draws a bar for
+each value. No query to write: the grid counts, or adds up.
+
+[what is traded, in how many swaps](#)
+{: .datagrid source="swaps" view="chart" by="unit" height="230" #swaps_chart }
+
+- **`by=`** is a state, an enum, a reference, a text that comes back, or a
+  **date**: then it is a line, one point a day (a month or a year when the
+  dates spread wide), the empty days included.
+- **`measure=`** is the height: `count` (the default), `sum(price)`,
+  `avg(price)`, `min(price)`, `max(price)`; the same word as on a graph.
+- **`type="line"`** or **`type="bar"`** says how it is drawn.
+- A state or an enum keeps its own order and colors, and its empty values
+  show; names and texts go from the highest down, thirty at most.
+- **Tap a bar**: its rows are listed under it; pick one and the form follows.
+
+[the seats, by status](#)
+{: .datagrid source="Flight" view="chart" by="status" measure="sum(seats)" height="230" #flights_chart }
+
+A `.chart` stays the tool for a drawing beside a grid, one that follows it, or
+a journey: see [Chart](/components/chart). This view is a look at the rows you
+already have.
+
+## ▶ Play the rows, in any view
+
+A grid whose rows hold a **date** wears **▶** beside its view's button. A tap,
+and the rows come in one after another, in the order of their dates: lines in a
+table, cards in their columns, arrows in the graph above, bars that grow. The
+button shows the date and stops the show. Change the view while it plays: it
+goes on.
+
+- The column is the first one that holds dates; **`play="day"`** names it, and
+  the view's panel offers the others.
+- Each different date gets the same time, about ten seconds in all;
+  **`play="20"`** says how many, `play="day, 20"` both, **`play="false"`** takes
+  the button away.
+- A row with no date is there from the start.
+- A grid on a live table can also follow each row's **last change**, which the
+  table stamps by itself.
+
+Nothing is changed by a play: a check, a count and the form read every row.
 
 ## 🕗 Born with a default — a value, or a function
 
@@ -1057,9 +1105,13 @@ Feature: A default can be a function
 | `.datagrid` | `height="…"` | px | A scrolling table with a sticky header instead of pages — wins over `rows` |
 | `.datagrid` | `url` column | URL string | Hidden column; makes rows clickable links |
 | `.datagrid` | UTC stamp cells | `…T…Z` strings | Print in the reader's local time, UTC on hover (data unchanged) |
-| `.datagrid` | `views="…"` | `rows, columns, crossref, graph` | The views its corner button offers; all it can take unless said; one alone: no button |
+| `.datagrid` | `views="…"` | `rows, columns, crossref, graph, chart` | The views its corner button offers; all it can take unless said; one alone: no button |
 | `.datagrid` | `view="graph"` + `by="start, end"` | two columns | Each row a link between two nodes — see [A grid as a graph](#-a-grid-as-a-graph) |
-| `.datagrid` | `links="…"` | `count` · `sum(col)` · `avg(col)` · `min(col)` · `max(col)` · `rows` | What a graph's arrow says; `rows` draws one arrow per row |
+| `.datagrid` | `view="chart"` + `by="col"` | a field, or a date | A bar per value, or a line over the days — see [A grid as a chart](#-a-grid-as-a-chart) |
+| `.datagrid` | `measure="…"` | `count` · `sum(col)` · `avg(col)` · `min(col)` · `max(col)` · `rows` | What a graph's arrow or a chart's bar says; `rows` draws one arrow per row |
+| `.datagrid` | `type="…"` | `bar`, `line` | How a chart is drawn |
+| `.datagrid` | `play="…"` | a column, seconds, `false` | ▶ the rows come in by date, in any view; there by itself when a column holds dates |
+| `.datagrid` | `lines="…"` | a number | Stacked rows at most this many cards high, the rest sideways |
 | `.datagrid` | `sort="…"` | column name | The order the table opens in, ascending, words compared case-insensitively; a header click still re-sorts |
 | `.chart` | `source="…"` | dataset id | Which dataset to plot |
 | `.chart` | `type="…"` | `bar` · `line` | Chart type |

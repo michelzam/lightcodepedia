@@ -62,6 +62,12 @@ Auto-included by docs/_layouts/default.html.
 <style>
 .lc-chart { margin: 1em 0; position: relative; }
 .lc-chart svg { display: block; width: 100%; height: auto; }
+.lc-cv-bar { cursor: pointer; outline: none; }
+.lc-cv-mark { transition: y .22s ease, height .22s ease, cy .22s ease; }
+.lc-cv-bar:hover .lc-cv-hit, .lc-cv-bar:focus-visible .lc-cv-hit { fill: rgba(0,102,204,.07); }
+.lc-cv-bar:focus-visible .lc-cv-hit { stroke: #0066cc; stroke-width: 1.5; }
+.lc-cv-lit .lc-cv-mark { stroke: #0b3a75; stroke-width: 2.5; }
+@media (prefers-reduced-motion: reduce) { .lc-cv-mark { transition: none; } }
 .lc-chart-play { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); font: inherit; font-size: .95em; font-weight: 600;
   padding: .55em 1.3em; border-radius: 99px; border: 0; background: #0066cc; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 .lc-chart-play:hover { background: #0052a3; }
@@ -819,6 +825,67 @@ Auto-included by docs/_layouts/default.html.
       requestAnimationFrame(step);
     });
   }
+
+  /* 📊 A GRID AS A CHART (Michel, 2026-12-24: "How about a new dynamic vue: chart?"): the grid counts
+     or adds up its rows, this draws the answer — bars, or a line over them. bars: {id, label, val
+     (null: nothing there), said, color, say}. top/low fix the scale, so a play moves the bars and
+     never the axis. Returns {set(bars), light(id)}. */
+  window.lcChartView = function (el, bars, o) {
+    el.textContent = "";
+    var W = Math.max(el.clientWidth || 0, 280), H = o.height || 260, n = bars.length || 1;
+    var hi = Math.max(0, o.top || 0), lo = Math.min(0, o.low || 0);
+    if (hi === lo) hi = 1;
+    var raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var step = [1, 2, 2.5, 5, 10].map(function (k) { return k * mag; }).filter(function (v) { return v >= raw * 0.999; })[0];
+    if (o.whole && step < 1) step = 1; else if (o.whole) step = Math.ceil(step);
+    hi = Math.ceil(hi / step - 1e-9) * step; lo = Math.floor(lo / step + 1e-9) * step;
+    var num = function (v) { return Math.abs(v) >= 1e6 ? +(v / 1e6).toFixed(1) + "M" : Math.abs(v) >= 1e4 ? +(v / 1e3).toFixed(1) + "k" : String(+v.toFixed(2)); };
+    var pL = 12 + 6.5 * Math.max(num(hi).length, num(lo).length), pR = 8, pT = 20, gap = (W - pL - pR) / n;
+    /* a name too long for its bar leans; past thirty points, one name in so many */
+    var cut = function (t, k) { t = String(t); return t.length > k ? t.slice(0, k - 1) + "…" : t; };
+    var longest = Math.max.apply(null, bars.map(function (b) { return Array.from(String(b.label)).length; }).concat(1));
+    var every = o.dates ? Math.max(1, Math.ceil((longest * 6.6 + 6) / gap)) : 1, lean = !o.dates && longest * 6.6 + 4 > gap;
+    var pB = lean ? 22 + Math.min(16, longest) * 4.4 : 26, cH = H - pT - pB;
+    var s = chartSVG(el, W, H), svg = s.svg, NS = s.NS;
+    svg.setAttribute("role", "group"); svg.setAttribute("aria-label", o.say || "chart");
+    var Y = function (v) { return pT + (hi - v) / (hi - lo) * cH; };
+    for (var v = lo; v <= hi + step / 2; v += step) {
+      svgEl(svg, NS, "line", { x1: pL, x2: W - pR, y1: Y(v), y2: Y(v), stroke: Math.abs(v) < step / 1e3 ? "#94a3b8" : "#e8edf3", "stroke-width": 1 });
+      svgEl(svg, NS, "text", { x: pL - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#64748b" }).textContent = num(v);
+    }
+    var bw = Math.max(3, Math.min(54, gap * 0.66)), line = o.type === "line" ? svgEl(svg, NS, "path", { fill: "none", stroke: "#0066cc", "stroke-width": 2, "stroke-linejoin": "round" }) : null;
+    var values = n <= 16 && gap > 26, parts = {};
+    bars.forEach(function (b, i) {
+      var cx = pL + gap * (i + 0.5), g = svgEl(svg, NS, "g", { "class": "lc-cv-bar", tabindex: 0, role: "button", "data-bar": b.id });
+      svgEl(g, NS, "rect", { "class": "lc-cv-hit", x: pL + gap * i, y: pT - 14, width: gap, height: cH + pB + 10, fill: "transparent" });
+      var m = line ? svgEl(g, NS, "circle", { "class": "lc-cv-mark", cx: cx, r: n > 40 ? 2.5 : 4.5, fill: b.color || "#0066cc", stroke: "#fff", "stroke-width": 1.5 })
+        : svgEl(g, NS, "rect", { "class": "lc-cv-mark", x: cx - bw / 2, width: bw, rx: 3, fill: b.color || "#0066cc" });
+      var t = values ? svgEl(g, NS, "text", { "class": "lc-cv-num", x: cx, "text-anchor": "middle", "font-size": 12, "font-weight": 600, fill: "#1f2937" }) : null;
+      if (i % every === 0) svgEl(g, NS, "text", lean ? { x: cx + 4, y: H - pB + 14, "text-anchor": "end", "font-size": 11.5, fill: "#475569", transform: "rotate(-32," + (cx + 4) + "," + (H - pB + 14) + ")" }
+        : { x: cx, y: H - pB + 17, "text-anchor": "middle", "font-size": 11.5, fill: "#475569" }).textContent = lean ? cut(b.label, 16) : b.label;
+      var tip = svgEl(g, NS, "title", {});
+      g.addEventListener("click", function () { o.onPick(b.id); });
+      g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); o.onPick(b.id); } });
+      parts[b.id] = { g: g, m: m, t: t, tip: tip, cx: cx };
+    });
+    var api = {
+      set: function (bs) {
+        var d = "", pen = false;
+        bs.forEach(function (b) {
+          var p = parts[b.id], none = b.val == null, y = Y(none ? 0 : b.val), z = Y(0);
+          if (line) { p.m.setAttribute("cy", y); d += none ? "" : (pen ? "L" : "M") + p.cx + "," + y; pen = !none; }
+          else { p.m.setAttribute("y", Math.min(y, z)); p.m.setAttribute("height", none ? 0 : Math.max(Math.abs(z - y), b.val ? 1 : 0)); }
+          p.m.style.display = none ? "none" : "";
+          if (p.t) { p.t.setAttribute("y", (b.val < 0 ? Math.max(y, z) + 14 : Math.min(y, z) - 6 - (line ? 3 : 0))); p.t.textContent = none ? "" : b.said; }
+          p.tip.textContent = b.say; p.g.setAttribute("aria-label", b.say); p.g.setAttribute("data-value", none ? "" : b.said);
+        });
+        if (line) line.setAttribute("d", d);
+      },
+      light: function (id) { Object.keys(parts).forEach(function (k) { parts[k].g.classList.toggle("lc-cv-lit", k === id); }); }
+    };
+    api.set(bars);
+    return api;
+  };
 
   /* ── boot ────────────────────────────────────────────── */
   /* code_chrome.md (loaded first, via topbar) provides the scan registry.
