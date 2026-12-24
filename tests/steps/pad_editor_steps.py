@@ -1,4 +1,7 @@
 """Steps for pad_editor.feature — the markdown pad as a painted text field."""
+import os
+import re
+
 from behave import when, then
 from playwright.sync_api import expect
 
@@ -784,3 +787,18 @@ def step_pad_stopped(context, pad_id):
     held = context.page.evaluate("(id) => document.querySelector(\"[data-lc-id='\" + id + \"']\").hasAttribute('data-lc-resizing')", pad_id)
     assert not held, "the grip still holds the pad"
     context.page.mouse.up()
+
+
+@then('completion in the "{pad_id}" pad after "{{: .{cls} " offers every setting its island declares, and "{names}"')
+def step_pad_completion_island(context, pad_id, cls, names):
+    """The list is the island's own, read from its file: written by hand here, it went stale at
+    each new setting and kept the full suite red for two days (2026-12-24)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    src = open(os.path.join(here, "..", "..", "docs", "_includes", cls + ".py"), encoding="utf-8").read()
+    attrs = []
+    for m in re.finditer(r"^    (\w+)\s*=\s*Attr\((.*)$", src, re.M):
+        col = re.search(r'column="([\w-]+)"', m.group(2).split("#")[0])
+        attrs.append(col.group(1) if col else m.group(1))
+    assert len(attrs) > 20, attrs
+    want = sorted(set(attrs) | {n.strip() for n in names.split(",")})
+    step_pad_completion_offers(context, pad_id, "{: ." + cls + " ", ", ".join(want))

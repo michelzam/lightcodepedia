@@ -3123,7 +3123,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         return model ? (model.order || Object.keys(model.fields)).filter(function (c) { var f = model.fields[c]; return f && !f.hidden; })
           : Object.keys(data[0] || {}).filter(function (c) { return c.charAt(0) !== "_" && c !== "obj"; });
       }
-      function gEnds(a, b) {   /* the columns that can be an end: a reference, a list of values, or a text that comes back */
+      function gEnds(a, b) {   /* the columns that can be an end: a reference, a list of values, a text that comes back — or that
+           meets another one: in a small market nobody took twice, and taken_by still holds by's names */
+        var holds = {}, vals = function (c) { if (!holds[c]) { holds[c] = {}; data.forEach(function (r) { var v = gVal(r, c); if (v) holds[c][v] = 1; }); } return holds[c]; };
         var nums = gNums();
         return gAll().filter(function (c) {
           if (c === a || c === b) return true;
@@ -3133,7 +3135,10 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           if (f && f.t && f.t !== "str") return false;
           var seen = {}, n = 0, d = 0;
           data.forEach(function (r) { var v = gVal(r, c); if (!v) return; n++; if (!seen[v]) { seen[v] = 1; d++; } });
-          return d > 0 && d < n;
+          return d > 0 && (d < n || gAll().some(function (o) {
+            var g = gField(o);
+            return o !== c && o !== "id" && nums.indexOf(o) < 0 && dayCols().indexOf(o) < 0 && !(g && (g.part || g.ref || g.enum || g.t && g.t !== "str")) && Object.keys(seen).some(function (v) { return vals(o)[v]; });
+          }));
         });
       }
       /* the columns that can be ends, the likely ones apart: they meet others — two references to

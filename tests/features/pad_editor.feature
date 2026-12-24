@@ -21,7 +21,7 @@ Feature: The pad types like a text field, painted
     When I type "\n{: .mdpad " at the end of the "playground" pad
     Then completion in the "playground" pad after "{: .mdpad " offers "beside, comment, decorations, demo, doctest, folded, layout, mypy, numbers, piano, replay, resize, rows, save, source, style, tools, visible"
     When I type "\n{: .datagrid " at the end of the "playground" pad
-    Then completion in the "playground" pad after "{: .datagrid " offers "autocomplete, beside, bind, by, chips, col_width, columns, compute, databars, dates, detail-of, editable, empty, filter, fold, format, height, hints, labels, layout, locked, master, reorder, resize, rows, save, sort, source, style, title, verbs, view, visible, wrap"
+    Then completion in the "playground" pad after "{: .datagrid " offers every setting its island declares, and "beside, layout, resize, style, visible"
     When I type "\n{: .server " at the end of the "playground" pad
     Then completion in the "playground" pad after "{: .server " offers "beside, exports, layout, model, pages, resize, style, visible"
 
