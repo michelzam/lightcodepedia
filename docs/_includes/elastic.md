@@ -246,7 +246,10 @@ Neither its own component nor a knob: a page never names it.
         });
         draw();
       },
-      resting: function () { return !raf; }
+      resting: function () { return !raf; },
+      /* a new height (the grid's grip under its graph, 2026-12-25): the nodes
+         spread into it, as they do into a new width */
+      height: function (h) { h = Math.max(120, Math.round(h)); if (h === H) return; H = h; svg.setAttribute("height", H); frame(); wake(0.4); }
     };
     if (opts.onBack) svg.addEventListener("click", opts.onBack);
     new ResizeObserver(function () {

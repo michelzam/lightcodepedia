@@ -1102,6 +1102,20 @@ Feature: Component gallery behaviors
       | moments_tree   | Moment     |
       | rooms_crossref | RoomRating |
 
+  Scenario Outline: ↕ A grid drawn as a graph or a chart wears the lower handle too
+    Michel, 2026-12-25 (the class market as a graph): "Could you please add a resizer even when I have a chart?"
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I drag the handle under the drawing of "<grid>" down by 150 pixels
+    Then the drawing of "<grid>" is at least 140 pixels taller
+    When I double-click the handle under "<grid>"
+    Then the drawing of "<grid>" is as tall as it was
+
+    Examples:
+      | grid        |
+      | swaps_graph |
+      | swaps_chart |
+
   Scenario: 🗂 On a phone the outline is a button, its list closed again by a choice
     Given the screen is a phone held upright
     When I navigate to "/components/accordion"

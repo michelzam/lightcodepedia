@@ -2810,3 +2810,37 @@ def step_seen_as(context, gid, view, a="", b=""):
     context.page.wait_for_function("g => (document.querySelector(`[data-lc-id='${g}']`) || {})._lcViews", arg=gid, timeout=30_000)
     got = context.page.evaluate("g => { const V = document.querySelector(`[data-lc-id='${g}']`)._lcViews; return [V.now, V.G ? V.G.from : '', V.G ? V.G.to : '']; }", gid)
     assert got == [view, a, b], got
+
+
+_DRAWN = """(gid) => { const g = document.querySelector(`[data-lc-id='${gid}']`);
+  const d = g && (g.querySelector('.lc-dg-graph svg') || g.querySelector('.lc-dg-cview svg') || g.querySelector('.lc-dg-cview'));
+  return d ? d.getBoundingClientRect().height : -1; }"""
+
+
+@when('I drag the handle under the drawing of "{gid}" down by {px:d} pixels')
+def step_drawing_down(context, gid, px):
+    context.page.wait_for_function("g => (" + _DRAWN + ")(g) > 50", arg=gid, timeout=20_000)
+    context.drawn = context.page.evaluate(_DRAWN, gid)
+    grip = context.page.locator("[data-lc-id='%s'] .lc-dg-vgrip" % gid)
+    grip.evaluate("e => e.scrollIntoView({ block: 'center' })")
+    context.page.wait_for_timeout(300)
+    b = grip.bounding_box()
+    x, y, m = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, context.page.mouse
+    m.move(x, y)
+    m.down()
+    m.move(x, y + px, steps=6)
+    m.up()
+    context.page.wait_for_timeout(400)
+
+
+@then('the drawing of "{gid}" is at least {px:d} pixels taller')
+def step_drawing_taller(context, gid, px):
+    got = context.page.evaluate(_DRAWN, gid)
+    assert got >= context.drawn + px, (context.drawn, got)
+
+
+@then('the drawing of "{gid}" is as tall as it was')
+def step_drawing_back(context, gid):
+    context.page.wait_for_timeout(400)
+    got = context.page.evaluate(_DRAWN, gid)
+    assert abs(got - context.drawn) < 4, (context.drawn, got)

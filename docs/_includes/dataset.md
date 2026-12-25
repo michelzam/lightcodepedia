@@ -3258,7 +3258,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (!measureMine && linkSum(measureAttr).odd) note.push("⚠ measure=\"" + measureAttr + "\" is not count, rows, sum(…), avg(…), min(…) or max(…): counted");
         return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the links' aria-label='filter the links'></div>" : "")
           + (viewList().length > 1 ? "<button type='button' class='lc-dg-gcap' aria-haspopup='dialog' title='choose the start, the end and the number'>" + esc(say) + "</button>" : "<p class='lc-dg-gcap'>" + esc(say) + "</p>")
-          + "<div class='lc-dg-gslot'></div>"
+          + "<div class='lc-dg-gslot'></div>" + vgripHtml()
           + (note.length ? "<p class='lc-dg-gnote'>" + esc(note.join(" · ")) + "</p>" : "")
           + rowsUnder([G.from, G.to]);
       }
@@ -3345,7 +3345,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (!measureMine && (linkSum(measureAttr).odd || linkSum(measureAttr).col && gAll().indexOf(linkSum(measureAttr).col) < 0)) note.push("⚠ measure=\"" + measureAttr + "\" is not count, sum(…), avg(…), min(…) or max(…) of a column here: counted");
         return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the rows' aria-label='filter the rows'></div>" : "")
           + (viewList().length > 1 ? "<button type='button' class='lc-dg-gcap' aria-haspopup='dialog' title='choose the bars and their height'>" + esc(say) + "</button>" : "<p class='lc-dg-gcap'>" + esc(say) + "</p>")
-          + "<div class='lc-dg-cview'></div>" + (note.length ? "<p class='lc-dg-gnote'>" + esc(note.join(" · ")) + "</p>" : "") + rowsUnder([C.by]);
+          + "<div class='lc-dg-cview'></div>" + vgripHtml() + (note.length ? "<p class='lc-dg-gnote'>" + esc(note.join(" · ")) + "</p>" : "") + rowsUnder([C.by]);
       }
       function chartPaint() {
         var box = bodyEl.querySelector(".lc-dg-cview");
@@ -3353,7 +3353,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         /* a play of averages may pass the final ones: the scale holds every moment */
         if (C.L.fn !== "count" && C.L.fn !== "sum") sorted.forEach(function (r) { var n = Number(r[C.L.col]); if (r[C.L.col] !== "" && r[C.L.col] != null && !isNaN(n)) vs.push(n); });
         else if (C.L.fn === "sum") C.bars.forEach(function (b) { var up = 0, dn = 0; b.rows.forEach(function (i) { var n = Number(sorted[i][C.L.col]) || 0; if (n > 0) up += n; else dn += n; }); if (dn) vs.push(up, dn); });
-        chartDraw = window.lcChartView(box, all, { type: C.type, dates: C.date, whole: C.L.fn === "count", height: height || 260, say: "chart: " + gSaid(C.L) + " by " + gName(C.by),
+        chartDraw = window.lcChartView(box, all, { type: C.type, dates: C.date, whole: C.L.fn === "count", height: el._lcH || height || 260, say: "chart: " + gSaid(C.L) + " by " + gName(C.by),
           top: Math.max.apply(null, vs), low: Math.min.apply(null, vs),
           onPick: function (id) {
             var b = C.bars.filter(function (x) { return x.id === id; })[0], trs = bodyEl.querySelectorAll(".lc-dg-gitem"), sel = bodyEl.querySelector(".lc-dg-gitem.lc-dg-selected");
@@ -3424,7 +3424,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         }
         gBox.setAttribute("aria-label", "graph: " + gName(G.from) + " to " + gName(G.to));
         bodyEl.querySelector(".lc-dg-gslot").replaceWith(gBox);
-        if (!gDraw) gDraw = window.lcElastic(gBox, { height: height || 380, onePull: true, gather: true,
+        if (!gDraw) gDraw = window.lcElastic(gBox, { height: el._lcH || height || 380, onePull: true, gather: true,
           onNode: function (n) { gBox._lcPick(n.id, null); }, onEdge: function (e) { gBox._lcPick(null, e.id); }, onBack: function () { gBox._lcPick(null, null); } });
         var most = Math.max.apply(null, [1].concat(G.links.map(function (l) { return Math.abs(l.val || 0); }))), pairs = {};
         G.looks = {};
@@ -3882,6 +3882,19 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       if (keepTop) { var nb = bodyEl.querySelector(".lc-dg-scroll"); if (nb) nb.scrollTop = keepTop; }
       var vg = bodyEl.querySelector(":scope > .lc-dg-vgrip");
       if (vg && window.lcDgVGrip) window.lcDgVGrip(el, vg, function () {
+        /* the graph and the chart too (Michel, 2026-12-25: "add a resizer even when I have a chart"):
+           they draw at a height they are given, so the grip hands them the new one */
+        if (graphOn || chartOn) {
+          var drawn = bodyEl.querySelector(graphOn ? ".lc-dg-graph svg" : ".lc-dg-cview");
+          if (!drawn) return null;
+          return { getBoundingClientRect: function () { return drawn.getBoundingClientRect(); },
+            style: { set height(v) {
+              var h = parseInt(v, 10) || (graphOn ? height || 380 : height || 260);
+              el._lcH = parseInt(v, 10) || 0;
+              if (graphOn) { if (gDraw) gDraw.height(h); }
+              else { chartPaint(); chartSync(); if (playing) playPaint(); }
+            } } };
+        }
         /* columns and a crossref too (Michel, 2026-12-24: "Column and crossref modes should also have the
            lower resize handle"): the crossref and stacked layers scroll as one box, side by side each column does */
         if (colsOn) {
@@ -3895,7 +3908,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         var box = bodyEl.querySelector(":scope > .lc-dg-scroll"), tb = bodyEl.querySelector(":scope > .lc-dg-table");
         if (!box && tb) { box = document.createElement("div"); box.className = "lc-dg-scroll"; tb.parentNode.insertBefore(box, tb); box.appendChild(tb); }
         return box;
-      }, "maxHeight", stackOn && colsOn && !rowF ? 0 : height);
+      }, graphOn || chartOn ? "height" : "maxHeight", graphOn ? height || 380 : chartOn ? height || 260 : stackOn && colsOn && !rowF ? 0 : height);
       if (el._lcH && stackOn && colsOn && !rowF) { var lay = bodyEl.querySelector(".lc-dg-stack"); if (lay) { lay.style.overflowY = "auto"; lay.style.maxHeight = el._lcH + "px"; } }
       if (editable) {
         el.querySelectorAll("td.lc-dg-edit").forEach(function (td) {
