@@ -303,6 +303,19 @@ html.lc-float-dragging, html.lc-float-dragging * { user-select: none !important;
 .markdown-body table { border-collapse: collapse; }
 .markdown-body table th, .markdown-body table td { border: 1px solid var(--lc-border, #e0e0e0); padding: 0.4em 0.7em; }
 .markdown-body table th { background: var(--lc-surface-2, #f3f4f6); }
+/* on a phone the page never scrolls sideways (Michel, 2026-12-25: "go phone fix"): a long word of
+   code or an address breaks, in the text and in a table's cell; a picture fits */
+@media (max-width: 640px) {
+  .markdown-body :not(pre) > code, .markdown-body td a, .markdown-body th a { overflow-wrap: anywhere; }
+  .markdown-body table th, .markdown-body table td { padding: 0.35em 0.45em; }
+  .markdown-body table :not(pre) > code { font-size: 0.8em; padding: 0.1em 0.2em; }
+  .markdown-body table:not([class]) td:has(> code) { min-width: 5.4em; box-sizing: border-box; }   /* a short word stays whole */
+  .markdown-body table:not([class]):has(th:nth-child(4)) { font-size: 0.82em; }   /* four columns: smaller letters */
+  .markdown-body table:not([class]):has(th:nth-child(4)) :not(pre) > code { font-size: 0.88em; }
+  .markdown-body table:not([class]):has(th:nth-child(4)) :is(td, th) { padding: 0.35em 0.3em; }
+  .markdown-body table:not([class]):has(th:nth-child(4)) td:has(> code) { min-width: 6em; }
+  .markdown-body p > img { max-width: 100%; }
+}
 .markdown-body > h1:first-of-type {
   font-size: 1.9em;
   margin: 0.2em 0 0.8em;

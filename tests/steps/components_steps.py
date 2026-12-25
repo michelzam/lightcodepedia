@@ -2780,3 +2780,11 @@ def step_handle_back(context, gid):
 def step_as_tall(context, gid):
     got = context.page.evaluate(_TALL, gid)
     assert abs(got["h"] - context.tall) < 3, (context.tall, got)
+
+
+@then("the page is no wider than the screen, and no word of code of {n:d} letters or fewer is cut in its tables")
+def step_phone_fits(context, n):
+    context.page.wait_for_timeout(1500)
+    got = context.page.evaluate("""(n) => ({ page: document.documentElement.scrollWidth, screen: document.documentElement.clientWidth,
+      cut: [...document.querySelectorAll('main table:not([class]) td > code')].filter(c => /^[\\w.#-]+$/.test(c.textContent) && c.textContent.length <= n && c.getClientRects().length > 1).map(c => c.textContent) })""", n)
+    assert got["page"] <= got["screen"] + 1 and not got["cut"], got

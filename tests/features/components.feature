@@ -833,6 +833,22 @@ Feature: Component gallery behaviors
     And I wait for the page to be interactive
     Then the crossref "tickets_crossref" scrolls in its box, its row names staying in sight
 
+  Scenario Outline: 📱 On a phone a page never scrolls sideways: a long word breaks, a short one stays whole
+    Michel, 2026-12-25, on the dataset page's table of settings: "go phone fix".
+    Given the screen is a phone held upright
+    When I navigate to "/<page>"
+    And I wait for the page to be interactive
+    Then the page is no wider than the screen, and no word of code of 8 letters or fewer is cut in its tables
+
+    Examples:
+      | page                      |
+      | components/dataset        |
+      | components/feature        |
+      | components/agent          |
+      | components/business_model |
+      | components/diagram        |
+      | author                    |
+
   Scenario: ▥ a grid with several enums or states lets the reader choose which one the columns stand on
     Michel, 2026-12-06: "when a grid has multiple states and enums, a long press/tap on that button should offer
     to choose between which. Example: Touches".
