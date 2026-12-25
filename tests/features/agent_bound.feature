@@ -1232,3 +1232,27 @@ Feature: The agent's bound= knob — legacy pinned, expressions added
     And I remove my own engine
     Then the desk's ring offers "groq", "openrouter", "gemini" and "anthropic"
     And nothing of my own engine is left on this device
+
+  Scenario: When my own engine cannot be reached, the desk names its real reasons
+    Michel, 2026-12-25: his Mac's row said "Load failed", blamed on an
+    ad-blocker or a stale key. For an engine of your own the reasons are
+    the server's welcome (CORS) and, from an https page, plain http.
+
+    Given I have a clean browser page
+    And my own engine "M5" at "https://mac.example.com/v1" serving "m" is saved on this device, answering first
+    And no answer gets through from "mac.example.com"
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: One.
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    And I ask the desk agent into the void "hi"
+    Then the agent says "must also let"
+    And the agent says "Access-Control-Allow-Origin"
+    And the agent never says "ad-blocker"

@@ -1212,3 +1212,13 @@ def step_remove_own(context):
 def step_own_gone(context):
     left = context.page.evaluate("() => [localStorage.getItem('lc_ai_own'), localStorage.getItem('lc_ai_key_own'), localStorage.getItem('lc_ai_first')]")
     assert left == [None, None, None], left
+
+
+@given('no answer gets through from "{host}"')
+def step_no_answer_host(context, host):
+    context.page.route("**://" + host + "/**", lambda route: route.abort("failed"))
+
+
+@then('the agent never says "{text}"')
+def step_agent_never_says(context, text):
+    expect(context.page.locator('[data-lc-id="desk"] .lc-agent-status')).not_to_contain_text(text)

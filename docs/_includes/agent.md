@@ -1423,6 +1423,20 @@ Auto-included by docs/_layouts/default.html.
          (ad-blocker, VPN, firewall) — but some providers answer errors
          without CORS headers, so a rejected key can also land here dressed
          as a network failure. Name both faces. */
+      /* YOUR OWN ENGINE fails for its own two reasons, never an ad-blocker:
+         a plain http address from an https page (Safari always blocks it),
+         or a server that does not let this site in (CORS). Say those
+         (Michel, 2026-12-25: "Load failed" under his Mac's row). */
+      if (PROVIDERS[eng.id] && PROVIDERS[eng.id].own) {
+        var origin = (location && location.origin) || 'this site';
+        var http = ownIsPlainHttp(PROVIDERS[eng.id].base) && location.protocol === 'https:';
+        return { error: "Couldn't reach " + eng.name + " (" + eng.host + "). " +
+          (http ? "This page is https and " + eng.name + " is plain http: Safari always blocks that call; Chrome lets it through once you allow insecure content for this site (the icon left of the address → Site settings → Insecure content → Allow). An https address for the server avoids it. " : "") +
+          "The server must also let " + origin + " in: answer the browser's check (OPTIONS) with Access-Control-Allow-Origin: " + origin +
+          " and allow the authorization and content-type headers. " +
+          "(" + (err.message || String(err)) + ")",
+          retriable: true };
+      }
       return { error: "Couldn't reach " + eng.host + " — no answer got through. " +
         "Often an ad-blocker, VPN or firewall on the road; if your network is fine, " +
         "the key itself may be stale or wrong (🔑 paste a fresh " + eng.key_name + "). " +
