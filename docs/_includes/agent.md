@@ -115,6 +115,14 @@ Auto-included by docs/_layouts/default.html.
 .lc-agent-ring-name small { font-weight: 400; color: #2e7d32; margin-left: 0.3em; }
 .lc-agent-ring-row input[type="password"] { flex: 1 1 10em; min-width: 8em; }
 .lc-agent-ring-held { color: #2e7d32; font-size: 0.88em; }
+.lc-agent-own { margin-top: 0.4em; border-top: 1px solid #f0f0f0; padding-top: 0.3em; }
+.lc-agent-own summary { cursor: pointer; font-size: 0.88em; color: #0058b0; }
+.lc-agent-own-form { display: flex; gap: 0.5em; align-items: center; flex-wrap: wrap; padding: 0.4em 0; }
+.lc-agent-own-form input[name="username"] { position: absolute; left: -9999px; width: 1px; height: 1px; }
+.lc-agent-own-form input[type="text"], .lc-agent-own-form input[type="url"], .lc-agent-own-form input[type="password"] { flex: 1 1 8em; min-width: 7em; }
+.lc-agent-own-msg { color: #b3261e; font-size: 0.85em; flex-basis: 100%; }
+.lc-agent-own-msg:empty { display: none; }
+.lc-agent-own-note { font-size: 0.8em; color: #555; margin: 0.2em 0 0; }
 .lc-agent-ring-first { color: #b45309; font-size: 0.85em; font-weight: 600; }
 .lc-agent-ring-row button[type="button"] { background: white; color: #555; border: 1px solid #ccc; padding: 0.3em 0.7em; border-radius: 4px; cursor: pointer; font-size: 0.82em; }
 .lc-agent-ring-row button[type="button"]:hover { border-color: #0066cc; color: #0066cc; }
@@ -434,11 +442,56 @@ Auto-included by docs/_layouts/default.html.
           if (doc['default'] && PROVIDERS[doc['default']]) DEFAULT_PROVIDER = doc['default'];
         }
       }
+      applyOwn();
       try { document.dispatchEvent(new CustomEvent('lc-providers')); } catch (e) {}
       return PROVIDERS;
     }).catch(function () { return PROVIDERS; });
     return window.lcProvidersReady;
   }
+  /* 🖥 YOUR OWN ENGINE — one per device, never in a file (Michel, 2026-12-25:
+     his Mac serves a model "only for me"). Its name, address and model live
+     in this browser (lc_ai_own); its key is held like any other engine's
+     (lc_ai_key_own), sent to that address only. It joins the ring last, so
+     ★ and fallback treat it as any engine. */
+  var OWN = 'own';
+  function readOwn() {
+    try { var o = JSON.parse(localStorage.getItem('lc_ai_own') || 'null');
+      return (o && o.base && o.model) ? o : null; } catch (e) { return null; }
+  }
+  function applyOwn() {
+    var o = readOwn();
+    if (!o) { delete PROVIDERS[OWN]; return; }
+    PROVIDERS[OWN] = { name: o.name || 'My engine', base: String(o.base).replace(/\/+$/, ''),
+                       model: o.model, models: [o.model], key_name: (o.name || 'My engine') + ' key',
+                       key_url: '', key_hint: 'sk-...', free: false, limits: null, dialect: '', own: true };
+  }
+  /* a page served over https may call https, or this computer itself */
+  function ownAddressProblem(base) {
+    if (!/^https?:\/\/[^\s\/]+/i.test(base)) return 'The address starts with https:// and names the server.';
+    if (/^http:\/\//i.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(base))
+      return 'Browsers refuse a plain http:// address from this page — give the server https:// (only this computer itself, localhost, may stay http).';
+    return '';
+  }
+  window.lcOwnEngine = {
+    get: readOwn,
+    set: function (o, key) {
+      var msg = ownAddressProblem(o.base || '');
+      if (msg) return msg;
+      try { localStorage.setItem('lc_ai_own', JSON.stringify({ name: o.name || 'My engine', base: o.base, model: o.model })); } catch (e) {}
+      applyOwn();
+      setSharedToken(OWN, key || getSharedToken(OWN));
+      setFirst(OWN);      /* the engine you just added is the one you meant */
+      return '';
+    },
+    remove: function () {
+      try { localStorage.removeItem('lc_ai_own'); } catch (e) {}
+      var star = ''; try { star = localStorage.getItem('lc_ai_first') || ''; } catch (e) {}
+      if (star === OWN) { try { localStorage.removeItem('lc_ai_first'); } catch (e) {} }
+      applyOwn();
+      setSharedToken(OWN, null);
+    }
+  };
+  applyOwn();
   loadProviders();
   /* the engines a learner can hold a key for, in the ring's order */
   function ringIds() {
@@ -1131,13 +1184,37 @@ Auto-included by docs/_layouts/default.html.
           ? '<span class="lc-agent-ring-held">✓ key saved</span>' +
             (id === star ? '<span class="lc-agent-ring-first">answers first</span>'
                          : '<button type="button" data-first="' + escapeHtml(id) + '">★ answer first</button>') +
-            '<button type="button" data-forget="' + escapeHtml(id) + '">forget</button>'
+            '<button type="button" data-forget="' + escapeHtml(id) + '">forget</button>' +
+            (pv.own ? '<button type="button" data-own-remove="1">remove engine</button>' : '')
           : '<input type="password" name="password" class="lc-agent-token" autocomplete="current-password" placeholder="' + escapeHtml(pv.key_hint || 'sk-...') + '" required aria-label="' + escapeHtml(pv.key_name || id) + '">' +
             '<button type="submit">Save</button>' +
-            (pv.key_url ? '<a class="lc-agent-help" href="' + escapeHtml(pv.key_url) + '" target="_blank" rel="noopener">get a key</a>' : '')) +
+            (pv.key_url ? '<a class="lc-agent-help" href="' + escapeHtml(pv.key_url) + '" target="_blank" rel="noopener">get a key</a>' : '') +
+            (pv.own ? '<button type="button" data-own-remove="1">remove engine</button>' : '')) +
         '</form>';
-    }).join('');
-    box.querySelectorAll('form').forEach(function (f) {
+    }).join('') + (PROVIDERS[OWN] ? '' :
+      '<details class="lc-agent-own"><summary>＋ Your own engine</summary>' +
+        '<form class="lc-agent-own-form" autocomplete="on">' +
+          '<input type="text" name="username" value="lc-own" autocomplete="username" tabindex="-1" readonly aria-label="Key account name, used by your password manager">' +
+          '<input type="text" name="own_name" placeholder="Name (My Mac)" aria-label="Engine name">' +
+          '<input type="url" name="own_base" placeholder="https://…/v1" required aria-label="Engine address (OpenAI-compatible, ends before /chat/completions)">' +
+          '<input type="text" name="own_model" placeholder="model" required aria-label="Model">' +
+          '<input type="password" name="password" autocomplete="current-password" placeholder="sk-..." required aria-label="Engine key">' +
+          '<button type="submit">Save</button>' +
+          '<span class="lc-agent-own-msg" role="status" aria-live="polite"></span>' +
+        '</form>' +
+        '<p class="lc-agent-own-note">Kept on this device only, never in a file: its address, model and key. The key is sent to that address alone.</p>' +
+      '</details>');
+    var ownForm = box.querySelector('.lc-agent-own-form');
+    if (ownForm) ownForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = function (n) { return (ownForm.querySelector('[name=' + n + ']').value || '').trim(); };
+      var msg = window.lcOwnEngine.set({ name: v('own_name'), base: v('own_base'), model: v('own_model') }, v('password'));
+      if (msg) ownForm.querySelector('.lc-agent-own-msg').textContent = msg;
+    });
+    box.querySelectorAll('[data-own-remove]').forEach(function (b) {
+      b.addEventListener('click', function () { window.lcOwnEngine.remove(); });
+    });
+    box.querySelectorAll('form:not(.lc-agent-own-form)').forEach(function (f) {
       f.addEventListener('submit', function (e) {
         e.preventDefault();
         var v = (f.querySelector('input[type=password]').value || '').trim();

@@ -1,3 +1,4 @@
+import os
 import re
 import json
 
@@ -1120,3 +1121,82 @@ def step_claude_wire(context, effort):
 @then('the question never went to "{host}"')
 def step_never_host(context, host):
     assert host not in context.asked_hosts, context.asked_hosts
+
+
+# ── 🖥 your own engine (2026-12-25) ─────────────────────────────────────────
+
+@given('every engine answers "{text}" and records what it was sent')
+def step_every_engine_sent(context, text):
+    context.sent = []
+
+    def fulfill(route):
+        r = route.request
+        context.sent.append({"host": r.url.split("/")[2], "auth": r.headers.get("authorization", ""),
+                             "body": json.loads(r.post_data or "{}")})
+        route.fulfill(status=200, content_type="application/json", body=_ok_reply(text))
+
+    context.page.route("**/chat/completions*", fulfill)
+
+
+@when("I open the desk's ring")
+def step_open_ring(context):
+    panel = context.page.locator('[data-lc-id="desk"]')
+    auth = panel.locator(".lc-agent-auth")
+    if not auth.is_visible():
+        panel.locator(".lc-agent-key").first.click()
+    expect(auth).to_be_visible(timeout=10_000)
+
+
+@when('I add my own engine "{name}" at "{base}" serving "{model}" with key "{key}"')
+def step_add_own(context, name, base, model, key):
+    panel = context.page.locator('[data-lc-id="desk"]')
+    own = panel.locator(".lc-agent-own")
+    own.locator("summary").click()
+    form = own.locator("form")
+    form.locator("[name=own_name]").fill(name)
+    form.locator("[name=own_base]").fill(base)
+    form.locator("[name=own_model]").fill(model)
+    form.locator("[name=password]").fill(key)
+    form.locator("button[type=submit]").click()
+
+
+@then('"{host}" was sent model "{model}" and key "{key}", and no other engine was asked')
+def step_own_sent(context, host, model, key):
+    assert context.sent, "no engine was asked"
+    hosts = {s["host"] for s in context.sent}
+    assert hosts == {host}, hosts
+    assert all(s["body"].get("model") == model for s in context.sent), [s["body"].get("model") for s in context.sent]
+    assert all(s["auth"] == "Bearer " + key for s in context.sent), [s["auth"] for s in context.sent]
+
+
+@then("my own engine lives on this device and nowhere in the ring file")
+def step_own_local(context):
+    own = context.page.evaluate("() => JSON.parse(localStorage.getItem('lc_ai_own') || 'null')")
+    assert own and own.get("base") and "key" not in own, own
+    ring = open(os.path.join(os.path.dirname(__file__), "..", "..", "docs", "bots", "providers.yml")).read()
+    assert own["base"] not in ring
+
+
+@then('the own engine form says "{text}"')
+def step_own_says(context, text):
+    expect(context.page.locator('[data-lc-id="desk"] .lc-agent-own-msg')).to_contain_text(text)
+
+
+@given('my own engine "{name}" at "{base}" serving "{model}" is saved on this device, answering first')
+def step_own_saved(context, name, base, model):
+    context.page.add_init_script(
+        "localStorage.setItem('lc_ai_own', %s);"
+        "localStorage.setItem('lc_ai_key_own','sk-mine');"
+        "localStorage.setItem('lc_ai_first','own');"
+        % json.dumps(json.dumps({"name": name, "base": base, "model": model})))
+
+
+@when("I remove my own engine")
+def step_remove_own(context):
+    context.page.locator('[data-lc-id="desk"] [data-own-remove]').first.click()
+
+
+@then("nothing of my own engine is left on this device")
+def step_own_gone(context):
+    left = context.page.evaluate("() => [localStorage.getItem('lc_ai_own'), localStorage.getItem('lc_ai_key_own'), localStorage.getItem('lc_ai_first')]")
+    assert left == [None, None, None], left

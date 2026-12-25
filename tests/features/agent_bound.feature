@@ -1164,3 +1164,70 @@ Feature: The agent's bound= knob — legacy pinned, expressions added
     And I wait for the page to be interactive
     And I tap the chip "Market data for my pitch" of the agent "sue"
     Then the box of the agent "sue" holds "Market data for my pitch"
+
+  # Michel, 2026-12-25: a model served from his own Mac, "only for me" —
+  # one row on the ring, kept on this device, never in a file.
+  Scenario: My own engine joins the ring on this device and answers first
+    Given I have a clean browser page
+    And keys for "gemini" and "groq" are saved on this device, "groq" answering first
+    And every engine answers "bonjour" and records what it was sent
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: One.
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    And I open the desk's ring
+    And I add my own engine "My Mac" at "https://mac.example.com/portal/v1" serving "gpt-oss-120b-MXFP4-Q8" with key "sk-mine"
+    Then the desk is connected through "mac.example.com"
+    When I ask the "desk" agent "Bonjour"
+    Then the desk shows "bonjour"
+    And "mac.example.com" was sent model "gpt-oss-120b-MXFP4-Q8" and key "sk-mine", and no other engine was asked
+    And my own engine lives on this device and nowhere in the ring file
+
+  Scenario: A plain http address for my own engine is refused, and says why
+    Browsers block a plain http:// call from an https page (mixed content),
+    so the ring says so instead of saving an engine that can never answer.
+    Only this computer itself (localhost) may stay http.
+
+    Given I have a clean browser page
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: One.
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    And I open the desk's ring
+    And I add my own engine "My Mac" at "http://203.0.113.7/portal/v1" serving "m" with key "sk-mine"
+    Then the own engine form says "give the server https://"
+    And the desk's ring offers "groq", "openrouter", "gemini" and "anthropic"
+
+  Scenario: Removing my own engine gives the ring back as it was
+    Given I have a clean browser page
+    And my own engine "My Mac" at "https://mac.example.com/v1" serving "m" is saved on this device, answering first
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: One.
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    Then the desk is connected through "mac.example.com"
+    When I open the desk's ring
+    And I remove my own engine
+    Then the desk's ring offers "groq", "openrouter", "gemini" and "anthropic"
+    And nothing of my own engine is left on this device

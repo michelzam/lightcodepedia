@@ -592,6 +592,30 @@ providers:
     free: true
 ```
 
+### 🖥 Your own engine, on this device only
+
+A model you serve yourself (on your own computer, or a server of yours)
+joins the ring without touching any file. Open the 🔑, then
+**＋ Your own engine**: a name, the address (it ends with `/v1`, where
+`/chat/completions` would follow), the model, and the key. Save, and that
+engine answers first on every desk of this browser; ★ another to change
+that, **remove engine** to take it back off.
+
+It stays on this device: the address, the model and the key live in this
+browser, not in `providers.yml`, so nobody else sees it, and the key goes to
+that address alone. Two things the server must do, or the browser refuses
+the call before it leaves:
+
+- **HTTPS.** A page served over https may not call a plain `http://`
+  address; the ring says so instead of saving it. Only this computer itself
+  (`http://localhost…`) may stay http.
+- **Allow this site.** The server answers the browser's preflight (an
+  `OPTIONS` request) with `Access-Control-Allow-Origin` for the site you
+  learn on, and allows the `authorization` and `content-type` headers.
+
+To share your engine with a class, declare it in `providers.yml` instead:
+one entry, like any other engine.
+
 ### 🧠 Claude, when the job needs judgment
 
 The free engines answer most questions well. When a role needs
