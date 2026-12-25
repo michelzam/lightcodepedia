@@ -1,15 +1,5 @@
 [
  {
-  "run": "2026-12-10T15:51Z",
-  "pages": 75,
-  "heap_max_mb": 82.4,
-  "heap_avg_mb": 18.6,
-  "dom_max": 3993,
-  "errors": 148,
-  "passed": 923,
-  "scenarios": 932
- },
- {
   "run": "2026-12-10T16:38Z",
   "pages": 75,
   "heap_max_mb": 82.4,
@@ -298,5 +288,15 @@
   "errors": 174,
   "passed": 967,
   "scenarios": 967
+ },
+ {
+  "run": "2026-12-25T01:07Z",
+  "pages": 76,
+  "heap_max_mb": 82.4,
+  "heap_avg_mb": 18.6,
+  "dom_max": 5499,
+  "errors": 184,
+  "passed": 971,
+  "scenarios": 971
  }
 ]
