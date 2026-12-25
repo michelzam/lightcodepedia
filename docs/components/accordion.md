@@ -163,15 +163,15 @@ heading as its handle.
 
 ## 🗂 A long page wears its outline
 
-A page with **three folded headings or more** — this one has four — shows them
-in its left margin, nothing to write: a thin strip of icons, each heading's
+A page with **five sections or more** — or only three, when they are folded
+headings — shows them in its left margin, nothing to write: a thin strip of icons, each heading's
 own emoji (else its number, else its first letter). **Hover** the strip and
 the names unfold; the section you are reading is lit; a **click** opens a
 section and takes you to it. On a phone, a tablet or a narrow window there is
 no margin to hover, so a **🗂** button at the bottom left opens the same list.
 
-It lists the page's own folded headings: not the panels of a fence, nor a
-heading folded inside another. It stays out of slides, reels, embedded pages
+It lists the page's own `##` headings and its folded ones: not the panels of a
+fence, nor a heading inside a tab or inside another fold. It stays out of slides, reels, embedded pages
 and print.
 
 ### 🥐 Morning

@@ -2170,7 +2170,7 @@ def step_mx_phone(context, gid):
 
 
 _OL = """() => { const n = document.querySelector('.lc-outline'); if (!n) return null;
-  const r = n.getBoundingClientRect(), t = document.querySelector('main .lc-acc-section').getBoundingClientRect(), p = document.querySelector('.lc-slides-fab');
+  const r = n.getBoundingClientRect(), t = document.querySelector('main .lc-acc-section, main h2').getBoundingClientRect(), p = document.querySelector('.lc-slides-fab');
   const names = [...n.querySelectorAll('.lc-ol-name')].filter(x => x.getClientRects().length && x.getBoundingClientRect().width > 8).map(x => x.textContent);
   return { strip: n.classList.contains('lc-ol-strip'), left: r.left, right: r.right, bottom: r.bottom, text: t.left, pill: p ? p.getBoundingClientRect().top : 1e9,
            icons: [...n.querySelectorAll('.lc-ol-icon')].map(x => x.textContent).join(' '), names }; }"""
@@ -2722,3 +2722,61 @@ def step_type_through(context, text, gid):
 def step_type_kept(context, text):
     got = context.page.evaluate("() => window.lcDatasets.Ticket[0].ticket")
     assert got == text, got
+
+
+@then('the heading "{name}" is in sight and lit in the outline')
+def step_ol_heading(context, name):
+    context.page.wait_for_function("""(n) => { const h = [...document.querySelectorAll('main h2')].find(x => x.textContent.includes(n)), r = h.getBoundingClientRect();
+      const lit = document.querySelector('.lc-outline [aria-current]');
+      return r.top >= 40 && r.top < innerHeight * .9 && lit && lit.querySelector('.lc-ol-name').textContent === n; }""", arg=name, timeout=10_000)
+
+
+_TALL = """(gid) => { const g = document.querySelector(`[data-lc-id='${gid}']`);
+  const boxes = [...g.querySelectorAll('.lc-dg-mxbox, .lc-dg-stack')], b = (boxes.length ? boxes : [...g.querySelectorAll('.lc-dg-col-body')]);
+  return { h: Math.max(...b.map(x => x.getBoundingClientRect().height)), more: Math.max(...b.map(x => x.scrollHeight - x.clientHeight)) }; }"""
+
+
+@when('the list "{cls}" is {n:d} times longer')
+def step_longer(context, cls, n):
+    context.page.wait_for_function("c => (window.lcDatasets || {})[c] && window.lcDatasets[c].length", arg=cls, timeout=30_000)
+    context.page.evaluate("""([c, n]) => { const r = window.lcDatasets[c]; let out = [];
+      for (let k = 0; k < n; k++) out = out.concat(r.map(x => Object.assign({}, x, k ? { obj: x.obj + '_' + k } : {})));
+      window.lcSetDataset(c, out); }""", [cls, n])
+    context.page.wait_for_timeout(500)
+
+
+@when('the list "{cls}" is drawn again')
+def step_again(context, cls):
+    context.page.evaluate("c => window.lcSetDataset(c, window.lcDatasets[c].map(x => Object.assign({}, x)))", cls)
+    context.page.wait_for_timeout(500)
+
+
+@when('I drag the handle under "{gid}" up by {px:d} pixels')
+def step_handle_up(context, gid, px):
+    context.tall = context.page.evaluate(_TALL, gid)["h"]
+    grip = context.page.locator("[data-lc-id='%s'] .lc-dg-vgrip" % gid)
+    grip.evaluate("e => e.scrollIntoView({ block: 'end' })")
+    context.page.wait_for_timeout(300)
+    b = grip.bounding_box()
+    x, y, m = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, context.page.mouse
+    m.move(x, y)
+    m.down()
+    m.move(x, y - px, steps=6)
+    m.up()
+
+
+@then('"{gid}" is shorter, what it no longer shows is one scroll away')
+def step_shorter(context, gid):
+    got = context.page.evaluate(_TALL, gid)
+    assert got["h"] < context.tall - 20 and got["more"] > 10, (context.tall, got)
+
+
+@when('I double-click the handle under "{gid}"')
+def step_handle_back(context, gid):
+    context.page.locator("[data-lc-id='%s'] .lc-dg-vgrip" % gid).dblclick()
+
+
+@then('"{gid}" is as tall as it was')
+def step_as_tall(context, gid):
+    got = context.page.evaluate(_TALL, gid)
+    assert abs(got["h"] - context.tall) < 3, (context.tall, got)

@@ -91,7 +91,8 @@ Auto-included by docs/_layouts/default.html.
 /* 🗂 THE PAGE'S OUTLINE (Michel, 2026-12-22: "the accordions are not that easy to navigate …
    a outline on the left margin, displayable on hover", "Go outline"): a page of three folded
    headings or more shows them as a strip of icons in the left margin, the names on hover, the
-   one being read lit. Without a mouse or without a margin it is a button above the mode pill. */
+   one being read lit. A long page has one too, folded or not (Michel, 2026-12-24: "How about that
+   index/navigator for pages?"): five sections or more. Without a mouse or without a margin it is a button above the mode pill. */
 .lc-outline { position: fixed; z-index: 900; font-size: .88rem; line-height: 1.2; }
 .lc-outline ul { list-style: none; margin: 0; padding: .3em; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden auto; max-height: calc(100vh - 200px); }
 .lc-outline li { margin: 0; padding: 0; }
@@ -113,7 +114,8 @@ Auto-included by docs/_layouts/default.html.
 .lc-ol-button li button { min-height: 44px; }
 .lc-ol-button .lc-ol-name { max-width: calc(100vw - 6em); }
 body.lc-slides-active .lc-outline, body.lc-reel-active .lc-outline, .lc-embed-mode .lc-outline, html.lc-app-mode .lc-outline { display: none; }
-.lc-acc-section { scroll-margin-top: 64px; }
+.lc-acc-section, .lc-ol-at { scroll-margin-top: 64px; }
+.lc-ol-at:focus { outline: none; }
 @media print { .lc-outline { display: none; } }
 @media (prefers-reduced-motion: reduce) { .lc-ol-strip .lc-ol-name { transition: none; } }
 
@@ -281,19 +283,32 @@ body.lc-slides-active .lc-outline, body.lc-reel-active .lc-outline, .lc-embed-mo
     outlineSoon();
   }
 
-  /* 🗂 the outline: the page's own folded headings — not one inside another section, a tab,
-     a pad's preview or a page shown in a window */
-  var OL_MIN = 3, olT = null, olNav = null, olSecs = [], olTick = false;
+  /* 🗂 the outline: the page's own sections, folded headings and plain ## ones — not one inside
+     another section, a tab, a pad's preview or a page shown in a window */
+  var OL_MIN = 3, OL_LONG = 5, olH2 = document.getElementsByTagName("h2"), olCount = -1, olSaid = "", olT = null, olNav = null, olSecs = [], olTick = false;
   function outlineSoon() { clearTimeout(olT); olT = setTimeout(outline, 200); }
   function outlineSections() {
-    return Array.prototype.filter.call(document.querySelectorAll("main .lc-acc-section"), function (w) {
-      return w.offsetParent !== null && !w.parentNode.closest(".lc-accordion, .lc-tabs, .lc-mdpad, .lc-runner-win, .lc-behind-pane");
+    var own = function (w) { return w.offsetParent !== null && !w.parentNode.closest(".lc-accordion, .lc-tabs, .lc-mdpad, .lc-runner-win, .lc-behind-pane"); };
+    var folded = Array.prototype.filter.call(document.querySelectorAll("main .lc-acc-section"), own);
+    /* the plain ones: the ## that stand side by side in the page's text, wherever its text is */
+    var plain = Array.prototype.filter.call(document.querySelectorAll("main h2:not(.accordion)"), own), homes = [];
+    plain.forEach(function (h) {
+      var at = h.parentNode; while (at.classList.contains("lc-slide")) at = at.parentNode;   /* each ## is wrapped as a slide */
+      var k = homes.filter(function (x) { return x.at === at; })[0]; if (k) k.of.push(h); else homes.push({ at: at, of: [h] });
     });
+    homes.sort(function (a, b) { return b.of.length - a.of.length; });
+    var all = folded.concat(homes.length ? homes[0].of : []);
+    if (folded.length < OL_MIN && all.length < OL_LONG) return [];
+    return all.sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
   }
   function outline() {
-    olSecs = outlineSections();
+    /* slides and the reel hide what is not on stage: the page is the same one after them */
+    if (document.body.classList.contains("lc-slides-active") || document.body.classList.contains("lc-reel-active")) return;
+    var secs = outlineSections(), said = secs.map(function (w) { return w.textContent.slice(0, 60); }).join("|");
+    if (olNav && said === olSaid && secs.length === olSecs.length && secs.every(function (w, i) { return w === olSecs[i]; })) return;
+    olSecs = secs; olSaid = said;
     if (olNav) { olNav.remove(); olNav = null; }
-    if (olSecs.length < OL_MIN) return;
+    if (!olSecs.length) return;
     olNav = document.createElement("nav");
     olNav.setAttribute("aria-label", "the page's sections");
     olNav.className = "lc-outline";
@@ -303,9 +318,10 @@ body.lc-slides-active .lc-outline, body.lc-reel-active .lc-outline, .lc-embed-mo
     var ul = document.createElement("ul");
     olSecs.forEach(function (w, i) {
       var h = w.querySelector(":scope > details > summary > h1, :scope > details > summary > h2, :scope > details > summary > h3, :scope > details > summary > h4");
+      if (/^H/.test(w.tagName)) { h = w; w.classList.add("lc-ol-at"); }
       var text = ((h || w.querySelector("summary")).textContent || "").replace(/\s+/g, " ").trim();
       /* its own emoji is its icon; else its number, else its first letter */
-      var m = /\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*/u.exec(text);
+      var m = /\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*/u.exec(text) || /^[^\p{L}\p{N}\s"'“‘«(`]+(?=\s)/u.exec(text);   /* ☷ ▥ are icons too */
       var name = m ? (text.slice(0, m.index) + text.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim() : text;
       var li = document.createElement("li"), b = document.createElement("button"), ic = document.createElement("span"), nm = document.createElement("span");
       ic.className = "lc-ol-icon"; ic.setAttribute("aria-hidden", "true"); ic.textContent = m ? m[0] : (/^\d+/.exec(text) || [text.charAt(0)])[0];
@@ -345,6 +361,9 @@ body.lc-slides-active .lc-outline, body.lc-reel-active .lc-outline, .lc-embed-mo
     olNav.querySelectorAll("li button").forEach(function (b, i) {
       if (i === at) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
     });
+    /* a long list keeps the one being read in sight, unless the reader is in it */
+    var ul = olNav.querySelector("ul"), on = ul.querySelector("[aria-current]");
+    if (on && !olNav.matches(":hover") && ul.scrollHeight > ul.clientHeight) ul.scrollTop = on.offsetTop - ul.clientHeight / 2;
   }
   /* the section just asked for stays the lit one until the reader scrolls by themselves */
   var olAsked = null;
@@ -354,6 +373,7 @@ body.lc-slides-active .lc-outline, body.lc-reel-active .lc-outline, .lc-embed-mo
     if (d) d.open = true;
     shown(false);
     olAsked = w;
+    if (!sum) { w.setAttribute("tabindex", "-1"); sum = w; }
     if (sum) sum.focus({ preventScroll: true });   /* the keyboard goes on from there, and the names fold back */
     w.scrollIntoView({ block: "start", behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     outlineCurrent();
@@ -364,9 +384,13 @@ body.lc-slides-active .lc-outline, body.lc-reel-active .lc-outline, .lc-embed-mo
   window.addEventListener("scroll", function () { if (olNav && !olTick) { olTick = true; requestAnimationFrame(outlineCurrent); } }, { passive: true });
   window.addEventListener("resize", function () { outlineShape(); });
   document.addEventListener("click", function (e) { if (olNav && !olNav.contains(e.target)) shown(false); });
+  outlineSoon();
   /* a page replaced by another (the runner): its outline goes with it */
   if (window.MutationObserver && document.querySelector("main"))
-    new MutationObserver(function () { if (olSecs.length && !olSecs[0].isConnected) { olSecs = []; outlineSoon(); } })
+    new MutationObserver(function () {
+      if (olSecs.length && !olSecs[0].isConnected) { olSecs = []; outlineSoon(); }
+      else if (olH2.length !== olCount) { olCount = olH2.length; outlineSoon(); }
+    })
       .observe(document.querySelector("main"), { childList: true, subtree: true });
 
   function upgradeTabsInline(el) {

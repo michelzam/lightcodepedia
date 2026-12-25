@@ -3020,6 +3020,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       var slice = sorted.slice(page * pp, (page + 1) * pp);
 
       var boxed = !colsOn && !listed && !!(height || el._lcH);   /* a grid without height= scrolls once the reader sized it */
+      function vgripHtml() { return resizeOk ? "<div class='lc-dg-vgrip' title='drag to resize — double-click: back to its height'></div>" : ""; }
       function tableHtml() { return (boxed ? "<div class='lc-dg-scroll' style='max-height:" + (el._lcH || height) + "px'>" : "")
         + "<table class='lc-dg-table'><thead><tr>"
         + (gut ? "<th class='lc-dg-gut' aria-label='actions'></th>" : "")
@@ -3090,7 +3091,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
                          "'>" + v + "</td>";
                 })()); }).join("") + "</tr>";
           }).join("") + "</tbody></table>" + (boxed ? "</div>" : "")
-        + (resizeOk ? "<div class='lc-dg-vgrip' title='drag to resize — double-click: back to its height'></div>" : "");
+        + vgripHtml();
 
       }
       /* the same table, off the page, when another view is on: a check that counts its rows or reads
@@ -3101,7 +3102,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         try { d.innerHTML = tableHtml(); } finally { sorted = keep[0]; slice = keep[1]; }
         return d;
       };
-      var html = graphOn ? graphHtml() : chartOn ? chartHtml() : colsOn ? (rowF ? matrixHtml() : boardHtml()) : tableHtml();
+      var html = graphOn ? graphHtml() : chartOn ? chartHtml() : colsOn ? (rowF ? matrixHtml() : boardHtml()) + vgripHtml() : tableHtml();
       if (G && G.why && (graphSaid || !data.length)) html = "<p class='lc-dg-say' role='status'>🕸 " + esc(G.why) + "</p>" + html;
       /* 🕸 THE GRAPH: a node per value met in the start or the end column, once (an object when the
          column is a reference), an arrow per pair and direction with its number; drawn by the
@@ -3851,10 +3852,21 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       if (keepTop) { var nb = bodyEl.querySelector(".lc-dg-scroll"); if (nb) nb.scrollTop = keepTop; }
       var vg = bodyEl.querySelector(":scope > .lc-dg-vgrip");
       if (vg && window.lcDgVGrip) window.lcDgVGrip(el, vg, function () {
+        /* columns and a crossref too (Michel, 2026-12-24: "Column and crossref modes should also have the
+           lower resize handle"): the crossref and stacked layers scroll as one box, side by side each column does */
+        if (colsOn) {
+          var one = bodyEl.querySelector(rowF ? ".lc-dg-mxbox" : ".lc-dg-stack");
+          if (one) { one.style.overflowY = "auto"; return one; }
+          var cs = [].slice.call(bodyEl.querySelectorAll(".lc-dg-col-body"));
+          if (!cs.length) return null;
+          return { getBoundingClientRect: function () { return cs.map(function (c) { return c.getBoundingClientRect(); }).sort(function (a, b) { return b.height - a.height; })[0]; },
+            style: { set maxHeight(v) { cs.forEach(function (c) { c.style.maxHeight = v; }); } } };
+        }
         var box = bodyEl.querySelector(":scope > .lc-dg-scroll"), tb = bodyEl.querySelector(":scope > .lc-dg-table");
         if (!box && tb) { box = document.createElement("div"); box.className = "lc-dg-scroll"; tb.parentNode.insertBefore(box, tb); box.appendChild(tb); }
         return box;
-      }, "maxHeight", height);
+      }, "maxHeight", stackOn && colsOn && !rowF ? 0 : height);
+      if (el._lcH && stackOn && colsOn && !rowF) { var lay = bodyEl.querySelector(".lc-dg-stack"); if (lay) { lay.style.overflowY = "auto"; lay.style.maxHeight = el._lcH + "px"; } }
       if (editable) {
         el.querySelectorAll("td.lc-dg-edit").forEach(function (td) {
           /* commit on blur and on Enter — never on every keystroke, or the

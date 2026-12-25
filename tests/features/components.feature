@@ -1029,19 +1029,46 @@ Feature: Component gallery behaviors
     Then of the pages "demo", only "paged_two" shows, with its question, "2 / 2"
 
 
-  Scenario: 🗂 A page of three folded headings or more wears its outline in the left margin
+  Scenario: 🗂 A page of five sections or more, or three folded ones, wears its outline in the left margin
     Michel, 2026-12-22: "the accordions are not that easy to navigate, so I wonder if a outline on the left
     margin, displayeble on hover could help"; "Go outline".
     When I navigate to "/components/accordion"
     And I wait for the page to be interactive
-    Then the outline is a strip in the left margin, its icons "🎪 🥐 🥪 🌙", clear of the text, no name shown
+    Then the outline is a strip in the left margin, its icons "👀 🛠️ 🔧 🪄 🎪 🗂 🥐 🥪 🌙 💤 🤫 ⚠️ 🏁 🔗", clear of the text, no name shown
     When I hover the outline
     Then it says "Morning" and "Evening"
     When I choose "Evening" in the outline
     Then the section "evening" is open, in sight and lit in the outline
-    When I navigate to "/components/dataset"
+    When I navigate to "/components/video"
     And I wait for the page to be interactive
     Then the page has no outline
+
+  Scenario: 🗂 A long page nobody folded has its outline too: a plain heading is reached and lit, a symbol is its icon once
+    Michel, 2026-12-24: "How about that index/navigator for pages? Can you publish it?"
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I hover the outline
+    Then it says "A grid as columns" and "Knobs"
+    When I choose "A grid as columns" in the outline
+    Then the heading "A grid as columns" is in sight and lit in the outline
+
+  Scenario Outline: ↕ A grid as columns, in layers or crossed wears the lower handle too, and keeps the height it is given
+    Michel, 2026-12-24: "Column and crossref modes should also have the lower resize handle..."
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And the list "<list>" is 4 times longer
+    And I drag the handle under "<grid>" up by 400 pixels
+    Then "<grid>" is shorter, what it no longer shows is one scroll away
+    When the list "<list>" is drawn again
+    Then "<grid>" is shorter, what it no longer shows is one scroll away
+    When I double-click the handle under "<grid>"
+    Then "<grid>" is as tall as it was
+
+    Examples:
+      | grid           | list       |
+      | families_cols  | Family     |
+      | moments_tree   | Moment     |
+      | rooms_crossref | RoomRating |
 
   Scenario: 🗂 On a phone the outline is a button, its list closed again by a choice
     Given the screen is a phone held upright
