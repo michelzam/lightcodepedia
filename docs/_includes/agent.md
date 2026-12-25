@@ -118,8 +118,13 @@ Auto-included by docs/_layouts/default.html.
 .lc-agent-own { margin-top: 0.4em; border-top: 1px solid #f0f0f0; padding-top: 0.3em; }
 .lc-agent-own summary { cursor: pointer; font-size: 0.88em; color: #0058b0; }
 .lc-agent-own-form { display: flex; gap: 0.5em; align-items: center; flex-wrap: wrap; padding: 0.4em 0; }
-.lc-agent-own-form input[name="username"] { position: absolute; left: -9999px; width: 1px; height: 1px; }
-.lc-agent-own-form input[type="text"], .lc-agent-own-form input[type="url"], .lc-agent-own-form input[type="password"] { flex: 1 1 8em; min-width: 7em; }
+/* the auth box hides every text input (the password manager's username
+   trick); the own engine's name and model are text inputs a person types in
+   — shown again here (2026-12-25: Michel saw no model box) */
+.lc-agent-auth .lc-agent-own-form input[name="own_name"], .lc-agent-auth .lc-agent-own-form input[name="own_model"] { position: static; left: auto; }
+.lc-agent-own-form input[name="own_name"], .lc-agent-own-form input[name="own_model"], .lc-agent-own-form input[name="own_base"], .lc-agent-own-form input[type="password"] { flex: 1 1 9em; min-width: 7em; padding: 0.5em 0.7em; border: 1px solid #ccc; border-radius: 4px; font-size: 0.88em; box-sizing: border-box; }
+.lc-agent-own-form input[name="own_base"] { flex-basis: 16em; }
+.lc-agent-own-http { color: #b45309; font-size: 0.8em; font-weight: 400; margin-left: 0.3em; }
 .lc-agent-own-msg { color: #b3261e; font-size: 0.85em; flex-basis: 100%; }
 .lc-agent-own-msg:empty { display: none; }
 .lc-agent-own-note { font-size: 0.8em; color: #555; margin: 0.2em 0 0; }
@@ -465,13 +470,18 @@ Auto-included by docs/_layouts/default.html.
                        model: o.model, models: [o.model], key_name: (o.name || 'My engine') + ' key',
                        key_url: '', key_hint: 'sk-...', free: false, limits: null, dialect: '', own: true };
   }
-  /* a page served over https may call https, or this computer itself */
+  /* http is allowed — it is the owner's own device and call (Michel,
+     2026-12-25: "allow http for my own engine") — but said plainly: a page
+     served over https may only call it once the browser is told to allow
+     insecure content for this site; localhost is always allowed */
   function ownAddressProblem(base) {
-    if (!/^https?:\/\/[^\s\/]+/i.test(base)) return 'The address starts with https:// and names the server.';
-    if (/^http:\/\//i.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(base))
-      return 'Browsers refuse a plain http:// address from this page — give the server https:// (only this computer itself, localhost, may stay http).';
+    if (!/^https?:\/\/[^\s\/]+/i.test(base)) return 'The address starts with https:// or http:// and names the server.';
     return '';
   }
+  function ownIsPlainHttp(base) {
+    return /^http:\/\//i.test(base || '') && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(base);
+  }
+  var OWN_HTTP_HINT = 'plain http: allow insecure content for this site in your browser (Chrome: the icon left of the address → Site settings → Insecure content → Allow), or the call is blocked before it leaves';
   window.lcOwnEngine = {
     get: readOwn,
     set: function (o, key) {
@@ -1176,7 +1186,8 @@ Auto-included by docs/_layouts/default.html.
     box.innerHTML = ids.map(function (id) {
       var pv = PROVIDERS[id] || {};
       var held = !!getSharedToken(id);
-      var name = escapeHtml(pv.name || id) + (pv.free ? '<small>free tier</small>' : '');
+      var name = escapeHtml(pv.name || id) + (pv.free ? '<small>free tier</small>' : '') +
+        (pv.own && ownIsPlainHttp(pv.base) ? '<small class="lc-agent-own-http" title="' + escapeHtml(OWN_HTTP_HINT) + '">⚠ http</small>' : '');
       return '<form class="lc-agent-ring-row" data-pid="' + escapeHtml(id) + '" data-held="' + (held ? '1' : '0') + '" autocomplete="on">' +
         '<span class="lc-agent-ring-name">' + (held && id === star ? '★ ' : '') + name + '</span>' +
         '<input type="text" name="username" value="lc-' + escapeHtml(id) + '" autocomplete="username" tabindex="-1" readonly aria-label="Key account name, used by your password manager">' +
@@ -1202,7 +1213,7 @@ Auto-included by docs/_layouts/default.html.
           '<button type="submit">Save</button>' +
           '<span class="lc-agent-own-msg" role="status" aria-live="polite"></span>' +
         '</form>' +
-        '<p class="lc-agent-own-note">Kept on this device only, never in a file: its address, model and key. The key is sent to that address alone.</p>' +
+        '<p class="lc-agent-own-note">Kept on this device only, never in a file: its address, model and key. The key is sent to that address alone. A plain http:// address works only once your browser allows insecure content for this site.</p>' +
       '</details>');
     var ownForm = box.querySelector('.lc-agent-own-form');
     if (ownForm) ownForm.addEventListener('submit', function (e) {

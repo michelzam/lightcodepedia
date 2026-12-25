@@ -1177,9 +1177,21 @@ def step_own_local(context):
     assert own["base"] not in ring
 
 
-@then('the own engine form says "{text}"')
-def step_own_says(context, text):
-    expect(context.page.locator('[data-lc-id="desk"] .lc-agent-own-msg')).to_contain_text(text)
+@then("the own engine form shows a box for its name, address, model and key")
+def step_own_boxes(context):
+    own = context.page.locator('[data-lc-id="desk"] .lc-agent-own')
+    own.locator("summary").click()
+    for n in ("own_name", "own_base", "own_model", "password"):
+        box = own.locator("[name=%s]" % n)
+        expect(box).to_be_visible()
+        b = box.bounding_box()
+        assert b and b["x"] >= 0 and b["width"] > 40, (n, b)   # on screen, not parked at -9999px
+    own.locator("summary").click()
+
+
+@then('my own engine\'s row warns "{text}"')
+def step_own_warns(context, text):
+    expect(context.page.locator('[data-lc-id="desk"] .lc-agent-ring-row[data-pid="own"] .lc-agent-own-http')).to_contain_text(text)
 
 
 @given('my own engine "{name}" at "{base}" serving "{model}" is saved on this device, answering first')

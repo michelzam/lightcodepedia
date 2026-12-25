@@ -606,9 +606,11 @@ browser, not in `providers.yml`, so nobody else sees it, and the key goes to
 that address alone. Two things the server must do, or the browser refuses
 the call before it leaves:
 
-- **HTTPS.** A page served over https may not call a plain `http://`
-  address; the ring says so instead of saving it. Only this computer itself
-  (`http://localhost…`) may stay http.
+- **HTTPS, or your browser's permission.** A page served over https may
+  not call a plain `http://` address. The ring keeps one anyway, marked
+  **⚠ http**: it answers only once you allow insecure content for this site
+  (Chrome: the icon left of the address → Site settings → Insecure content →
+  Allow). This computer itself (`http://localhost…`) is always allowed.
 - **Allow this site.** The server answers the browser's preflight (an
   `OPTIONS` request) with `Access-Control-Allow-Origin` for the site you
   learn on, and allows the `authorization` and `content-type` headers.

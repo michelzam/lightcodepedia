@@ -1183,17 +1183,18 @@ Feature: The agent's bound= knob — legacy pinned, expressions added
     When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
     And I wait for the page to be interactive
     And I open the desk's ring
-    And I add my own engine "My Mac" at "https://mac.example.com/portal/v1" serving "gpt-oss-120b-MXFP4-Q8" with key "sk-mine"
+    Then the own engine form shows a box for its name, address, model and key
+    When I add my own engine "My Mac" at "https://mac.example.com/portal/v1" serving "gpt-oss-120b-MXFP4-Q8" with key "sk-mine"
     Then the desk is connected through "mac.example.com"
     When I ask the "desk" agent "Bonjour"
     Then the desk shows "bonjour"
     And "mac.example.com" was sent model "gpt-oss-120b-MXFP4-Q8" and key "sk-mine", and no other engine was asked
     And my own engine lives on this device and nowhere in the ring file
 
-  Scenario: A plain http address for my own engine is refused, and says why
-    Browsers block a plain http:// call from an https page (mixed content),
-    so the ring says so instead of saving an engine that can never answer.
-    Only this computer itself (localhost) may stay http.
+  Scenario: A plain http address for my own engine is kept, and says what the browser needs
+    Michel, 2026-12-25: "allow http for my own engine". A browser blocks a
+    plain http:// call from an https page unless told to allow insecure
+    content for the site, so the row keeps it and says so.
 
     Given I have a clean browser page
     And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
@@ -1209,8 +1210,8 @@ Feature: The agent's bound= knob — legacy pinned, expressions added
     And I wait for the page to be interactive
     And I open the desk's ring
     And I add my own engine "My Mac" at "http://203.0.113.7/portal/v1" serving "m" with key "sk-mine"
-    Then the own engine form says "give the server https://"
-    And the desk's ring offers "groq", "openrouter", "gemini" and "anthropic"
+    Then the desk's ring offers "groq", "openrouter", "gemini", "anthropic" and "own"
+    And my own engine's row warns "http"
 
   Scenario: Removing my own engine gives the ring back as it was
     Given I have a clean browser page
