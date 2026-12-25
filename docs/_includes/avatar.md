@@ -807,7 +807,12 @@ Auto-included by docs/_layouts/default.html.
       var si = S.slideOf(t);
       if (si >= 0) S.goto(si, true);
     } else {
-      t.scrollIntoView({ behavior: "smooth", block: "center" });
+      /* taller than the screen: its head is what he talks about, not its middle (2026-12-25, the CRM's
+         deals — "one column per stage" with no column's name in sight) */
+      var tall = t.getBoundingClientRect().height > window.innerHeight - 140, was = t.style.scrollMarginTop;
+      if (tall) t.style.scrollMarginTop = "72px";
+      t.scrollIntoView({ behavior: "smooth", block: tall ? "start" : "center" });
+      t.style.scrollMarginTop = was;
     }
     clearSpot(av);
     av.spot = t;
@@ -1606,6 +1611,9 @@ Auto-included by docs/_layouts/default.html.
     /* move the character: to the verb's SUBJECT when the line acts (the
        matched section title, a future grid row…), else the at: element,
        else along the path */
+    /* a view changes the grid's height: shown first, then walked to */
+    var _shown = line.do === "view" && window.lcVerbs && line.at;
+    if (_shown) window.lcVerbs.act("view", resolveRef(line.at), line.arg, { steps: av.steps });
     var _subj = (line.do && window.lcVerbs && window.lcVerbs.target)
       ? window.lcVerbs.target(line.do, line.at ? resolveRef(line.at) : null, line.arg) : null;
     var anchored = (_subj && anchorTo(av, _subj)) || (line.at && anchorTo(av, line.at));
@@ -1623,7 +1631,7 @@ Auto-included by docs/_layouts/default.html.
     charTalk(av, true, !!line.input);
     if (line.input) setRiveInputs(av, line.input);
     if (line.fn) { try { line.fn(); } catch (e) {} }   /* per-line action (demo replay re-applies the recorded value here) */
-    if (line.do && window.lcVerbs) {
+    if (line.do && window.lcVerbs && !_shown) {
       /* presentation verbs only — the registry holds nothing consequential */
       window.lcVerbs.act(line.do, line.at ? resolveRef(line.at) : null, line.arg, { steps: av.steps });
     }

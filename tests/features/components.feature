@@ -1068,6 +1068,22 @@ Feature: Component gallery behaviors
     When I choose "A grid as columns" in the outline
     Then the heading "A grid as columns" is in sight and lit in the outline
 
+  Scenario: 🧑‍🏫 Doc borrows a grid's view and gives the reader's own back
+    Michel, 2026-12-25: "a meaningful quick demo of the graph, chart and play".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I show "tickets_grid" as "Columns"
+    And Doc shows "tickets_grid" as "graph: channel → priority"
+    Then "tickets_grid" is seen as "graph", from "channel" to "priority"
+    When Doc shows "tickets_grid" as "chart: count by channel"
+    Then "tickets_grid" is seen as "chart", from "" to ""
+    And Doc cannot show "tickets_grid" as "graph" or "pie"
+    When Doc shows "tickets_grid" as "back"
+    Then "tickets_grid" is seen as "columns", from "" to ""
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then "tickets_grid" is seen as "columns", from "" to ""
+
   Scenario Outline: ↕ A grid as columns, in layers or crossed wears the lower handle too, and keeps the height it is given
     Michel, 2026-12-24: "Column and crossref modes should also have the lower resize handle..."
     When I navigate to "/components/dataset"

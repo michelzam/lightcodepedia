@@ -117,6 +117,20 @@ the grid's own selection, so bound forms follow; the avatar stands at the
 row). Form *fields* need no verb: `at:` already reaches them by id. Content, edits and
 quiz answers have no verb, by doctrine: the tutor shows, never does.
 
+On a [grid](/components/dataset), Doc can show the same rows another way with
+**`view`**, then give the reader's own view back:
+
+```yaml
+- { at: deals, do: view, with: "graph: segment → stage", say: "Each arrow goes from a market to its stage." }
+- { at: deals, do: view, with: "chart: avg(chance) by segment", say: "The tallest bar is the closest to a sale." }
+- { at: deals, do: play, say: "And the rows again, one after another, by their date." }
+- { at: deals, do: view, with: back }
+```
+
+Also `columns: stage`, `crossref: stage, priority` and `rows`. Nothing is
+kept: a view the reader chose is still theirs after the tour. **`play`** presses
+the grid's own ▶, so the grid needs a date.
+
 One exception, for demos: **`move`** carries a card of a
 [grid shown as columns](/components/dataset) one column on, through the
 card's own **‹ ›** — the tap the reader has, so Doc does nothing the page

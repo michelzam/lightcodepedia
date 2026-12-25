@@ -510,6 +510,9 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
        open / close [title]   fold or unfold accordion sections
        present / reel / read  page modes (same engine as the pill)
        xray [seconds]         the lens; with at: also the ⚙️ on that part
+       view "graph: a → b"    a grid's rows seen another way, for a moment;
+                              "back" gives the reader's own view again
+       play / pause           a film — or a grid's ▶, its rows by their date
        move card → column     the one content verb (2026-12-08): a card one
                               column on, through the card's own ‹ › button */
   window.lcVerbs = (function () {
@@ -631,6 +634,11 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
       if (rows[i].textContent.toLowerCase().indexOf(t) >= 0) return rows[i];
     return g;   /* row virtualised out of the DOM: stand at the grid itself */
   });
+  /* view: the grid's own views (dataset.md), borrowed — nothing is kept */
+  window.lcVerbs.register("view", function (el, arg) {
+    var g = _lcGridOf(el);
+    return !!(g && g._lcViewAs) && g._lcViewAs(arg);
+  }, function (el) { return _lcGridOf(el); });
   /* move: a card of a grid shown as columns, one column on — through the
      card's own ‹ › button, the same path the visitor's tap takes, so Doc can
      do nothing the page does not let anyone do (a guard says no, Doc's tap
@@ -1637,8 +1645,14 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
   }
   /* a PAD's film answers play and pause first (mdpad.md, lcPadVerb) */
   function _lcPadOf(el) { return el && el.closest ? el.closest(".lc-mdpad") : null; }
+  /* a grid's ▶, still or running */
+  function _lcPlayOf(el, on) {
+    var g = el && el.closest ? el.closest(".lc-datagrid") : null, b = g && g.querySelector(".lc-dg-playbtn");
+    return b && b.classList.contains("lc-dg-playing") === on ? b : null;
+  }
   window.lcVerbs.register("play", function (el, arg, ctx) {
     if (_lcPadOf(el) && window.lcPadVerb) return window.lcPadVerb("play", _lcPadOf(el), arg, ctx);
+    if (_lcPlayOf(el, false)) { _lcPlayOf(el, false).click(); return true; }
     /* with: 12 → start from twelve seconds in, so a script can narrate one
        beat of a clip without replaying the whole thing */
     var at = (arg !== null && arg !== undefined && arg !== "") ? (Number(arg) || 0) : null;
@@ -1653,6 +1667,7 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
   }, _lcMedia);
   window.lcVerbs.register("pause", function (el, arg, ctx) {
     if (_lcPadOf(el) && window.lcPadVerb) return window.lcPadVerb("pause", _lcPadOf(el), arg, ctx);
+    if (_lcPlayOf(el, true)) { _lcPlayOf(el, true).click(); return true; }
     return _lcMediaCmd(el, "pauseVideo");
   }, _lcMedia);
   window.lcVerbs.register("seek", function (el, arg) {

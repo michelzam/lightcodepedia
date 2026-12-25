@@ -2544,6 +2544,35 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       });
     }
 
+    /* DOC SHOWS THE ROWS ANOTHER WAY (Michel, 2026-12-25: "include a meaningful quick demo of the graph,
+       chart and play"): a view borrowed for a moment, never kept — "graph: segment → stage",
+       "chart: avg(chance) by segment", "columns: stage", "crossref: stage, priority", "rows"; "back"
+       gives the reader's own view again. A view the author does not offer is not shown */
+    var held = null;
+    el._lcViewAs = function (spec) {
+      var V = el._lcViews, m = /^\s*(\w+)\s*(?::\s*(.*?))?\s*$/.exec(String(spec || "back")), v = m ? m[1].toLowerCase() : "", rest = m && m[2] || "";
+      if (!V) return false;
+      if (v === "back") {
+        if (!held) return false;
+        playStop();
+        graphView = held.g; chartView = held.c; colView = held.k; byChoice = held.by; rowsChoice = held.rows; gMine = held.gm; cMine = held.cm; measureMine = held.m;
+        held = null;
+      } else {
+        if (!VIEWS[v] || V.list().indexOf(v) < 0) return false;
+        var two = rest.split(/\s*(?:→|->|,)\s*/).filter(Boolean), bar = /^(.*?)\s*\bby\s+([\w.]+)$/.exec(rest);
+        if (v === "graph" && two.length !== 2) return false;
+        playStop();
+        if (!held) held = { g: graphView, c: chartView, k: colView, by: byChoice, rows: rowsChoice, gm: gMine, cm: cMine, m: measureMine };
+        graphView = v === "graph"; chartView = v === "chart"; colView = v === "columns" || v === "crossref";
+        if (v === "graph") gMine = { from: two[0], to: two[1] };
+        if (v === "chart") { cMine = bar ? { by: bar[2] } : {}; measureMine = bar && bar[1] || "count"; }
+        if (v === "columns") { rowsChoice = ""; if (two[0]) byChoice = two[0]; }
+        if (v === "crossref" && two.length === 2) { byChoice = two[0]; rowsChoice = two[1]; }
+      }
+      keepRow = el._lcRow ? el._lcRow.current() : null; gNode = null;
+      render((window.lcDatasets || {})[bindId] || lastData);
+      return true;
+    };
     var VIEWS = { rows: ["▤", "Rows"], columns: ["▥", "Columns"], crossref: ["▦", "Crossref"], graph: ["🕸", "Graph"], chart: ["📊", "Chart"] };
     function viewPanel(anchor) {
       var old = document.querySelector(".lc-dg-viewpanel"), same = old && old._lcFor === el;
@@ -2555,6 +2584,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       var escP = function (t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
       var keep = function (k, v) { try { if (v == null) localStorage.removeItem(viewKey + k); else localStorage.setItem(viewKey + k, v); } catch (e) {} };
       var show = function () {   /* the choice made: kept for this reader on this device, and drawn */
+        held = null;   /* Doc's borrowed view is the reader's now */
         keep("", graphView ? "graph" : chartView ? "chart" : colView ? "columns" : "rows");
         keep(":by", byChoice || null); keep(":rows", rowsChoice); keep(":graph", JSON.stringify(gMine));
         keep(":chart", JSON.stringify(cMine)); keep(":layout", JSON.stringify(lMine)); keep(":measure", measureMine || null); keep(":play", playMine || null);

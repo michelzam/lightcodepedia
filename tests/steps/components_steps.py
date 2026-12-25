@@ -2788,3 +2788,25 @@ def step_phone_fits(context, n):
     got = context.page.evaluate("""(n) => ({ page: document.documentElement.scrollWidth, screen: document.documentElement.clientWidth,
       cut: [...document.querySelectorAll('main table:not([class]) td > code')].filter(c => /^[\\w.#-]+$/.test(c.textContent) && c.textContent.length <= n && c.getClientRects().length > 1).map(c => c.textContent) })""", n)
     assert got["page"] <= got["screen"] + 1 and not got["cut"], got
+
+
+_ACT = "([g, w]) => window.lcVerbs.act('view', document.querySelector(`[data-lc-id='${g}']`), w)"
+
+
+@when('Doc shows "{gid}" as "{spec}"')
+def step_doc_view(context, gid, spec):
+    context.page.wait_for_function("g => (document.querySelector(`[data-lc-id='${g}']`) || {})._lcViews", arg=gid, timeout=30_000)
+    assert context.page.evaluate(_ACT, [gid, spec]), spec
+
+
+@then('Doc cannot show "{gid}" as "{a}" or "{b}"')
+def step_doc_view_no(context, gid, a, b):
+    assert [context.page.evaluate(_ACT, [gid, x]) for x in (a, b)] == [False, False]
+
+
+@then('"{gid}" is seen as "{view}", from "{a}" to "{b}"')
+@then('"{gid}" is seen as "{view}", from "" to ""')
+def step_seen_as(context, gid, view, a="", b=""):
+    context.page.wait_for_function("g => (document.querySelector(`[data-lc-id='${g}']`) || {})._lcViews", arg=gid, timeout=30_000)
+    got = context.page.evaluate("g => { const V = document.querySelector(`[data-lc-id='${g}']`)._lcViews; return [V.now, V.G ? V.G.from : '', V.G ? V.G.to : '']; }", gid)
+    assert got == [view, a, b], got
