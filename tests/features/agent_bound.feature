@@ -1256,3 +1256,34 @@ Feature: The agent's bound= knob — legacy pinned, expressions added
     Then the agent says "must also let"
     And the agent says "Access-Control-Allow-Origin"
     And the agent never says "ad-blocker"
+
+  # Michel, 2026-12-25: "edit a model config when needed", "add a few more",
+  # "and how about a local model (same machine)?"
+  Scenario: A second own engine — a model on this computer, no key — joins beside the first, and either can be edited
+    Given I have a clean browser page
+    And my own engine "M5" at "https://mac.example.com/v1" serving "m" is saved on this device, answering first
+    And every engine answers "bonjour" and records what it was sent
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: One.
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    And I open the desk's ring
+    And I add my own engine "Local" at "http://localhost:11434/v1" serving "llama3.2" with no key
+    Then my own engines are "own:M5" and "own2:Local"
+    And the desk is connected through "localhost:11434"
+    When I ask the "desk" agent "Bonjour"
+    Then "localhost:11434" was asked with no key, for model "llama3.2"
+    When I open the desk's ring
+    And I edit my own engine "own" to "https://mac2.example.com/portal/v1" serving "gpt-oss-120b-MXFP4-Q8", keeping its key
+    Then my own engines are "own:M5" and "own2:Local"
+    When I open the desk's ring
+    And I make "own" answer first on the desk's ring
+    And I ask the "desk" agent "Encore"
+    Then the last question went to "mac2.example.com" for model "gpt-oss-120b-MXFP4-Q8" with key "sk-mine"

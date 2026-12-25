@@ -592,30 +592,42 @@ providers:
     free: true
 ```
 
-### 🖥 Your own engine, on this device only
+### 🖥 Your own engines, on this device only
 
-A model you serve yourself (on your own computer, or a server of yours)
-joins the ring without touching any file. Open the 🔑, then
-**＋ Your own engine**: a name, the address (it ends with `/v1`, where
-`/chat/completions` would follow), the model, and the key. Save, and that
-engine answers first on every desk of this browser; ★ another to change
-that, **remove engine** to take it back off.
+A model you serve yourself (on this computer, on another machine of yours,
+or a server you rent) joins the ring without touching any file. Open the 🔑,
+then **＋ Your own engine**: a name, the address (it ends with `/v1`, where
+`/chat/completions` would follow), the model, and the key (leave it empty if
+the server needs none). Save, and that engine answers first on every desk of
+this browser.
 
-It stays on this device: the address, the model and the key live in this
-browser, not in `providers.yml`, so nobody else sees it, and the key goes to
-that address alone. Two things the server must do, or the browser refuses
-the call before it leaves:
+Add as many as you need: each has its own row, with **★ answer first**,
+**edit** (the same boxes, filled in; an empty key keeps the one saved) and
+**remove engine**. Like any engine on the ring, when the ★ one is down the
+desk offers the next one you hold.
 
-- **HTTPS, or your browser's permission.** A page served over https may
-  not call a plain `http://` address. The ring keeps one anyway, marked
-  **⚠ http**: it answers only once you allow insecure content for this site
-  (Chrome: the icon left of the address → Site settings → Insecure content →
-  Allow). This computer itself (`http://localhost…`) is always allowed.
+They stay on this device: addresses, models and keys live in this browser,
+not in `providers.yml`, so nobody else sees them, and each key goes to its
+own address alone. What the server must do, or the browser refuses the call
+before it leaves:
+
 - **Allow this site.** The server answers the browser's preflight (an
   `OPTIONS` request) with `Access-Control-Allow-Origin` for the site you
   learn on, and allows the `authorization` and `content-type` headers.
+- **HTTPS, unless it is this computer.** A page served over https may not
+  call a plain `http://` address elsewhere. The ring keeps one anyway,
+  marked **⚠ http**: Chrome lets it through once you allow insecure content
+  for this site (the icon left of the address → Site settings → Insecure
+  content → Allow); Safari never does.
 
-To share your engine with a class, declare it in `providers.yml` instead:
+**A model on this computer** is the simplest case: `http://localhost:…/v1`,
+no key, no https needed. Let the local server accept this site — Ollama:
+start it with `OLLAMA_ORIGINS=https://lightcodepedia.org` (address
+`http://localhost:11434/v1`); LM Studio: switch on *Enable CORS* in its
+server settings (address `http://localhost:1234/v1`). Chrome may ask once
+whether this site may reach apps on your device: allow it.
+
+To share an engine with a class, declare it in `providers.yml` instead:
 one entry, like any other engine.
 
 ### 🧠 Claude, when the job needs judgment
