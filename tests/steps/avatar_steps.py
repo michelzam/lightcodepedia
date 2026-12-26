@@ -459,8 +459,10 @@ def step_provider_key(context):
 
 @then("the ask panel says it is in author mode")
 def step_author_mode_hint(context):
-    txt = context.page.locator(".lc-guide-ask").inner_text()
-    assert "author mode" in txt.lower(), txt
+    # ownership is a request: the line is written when GitHub has answered, so
+    # wait for it (pedia read the panel before the answer, 2026-12-26)
+    expect(context.page.locator(".lc-guide-ask")).to_contain_text(
+        re.compile("author mode", re.I), timeout=10_000)
 
 
 @then("the ask panel shows the day's AI spend")
