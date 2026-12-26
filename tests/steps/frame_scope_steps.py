@@ -128,6 +128,12 @@ def step_new_tab_with_flag(context, flag):
 def step_actually_moved(context):
     # a neutralised link leaves the URL untouched — which would let a
     # "flags still there" assertion pass without any navigation at all
+    # waits for the move rather than trusting the follow step's fixed pause:
+    # pedia's full run, 2026-12-25, checked before a slow page had arrived
+    for _ in range(40):
+        if context.page.url != context.lc_url_before:
+            break
+        context.page.wait_for_timeout(250)
     assert context.page.url != context.lc_url_before, \
         "still on %s — the link never navigated" % context.page.url
 

@@ -779,11 +779,7 @@ a.lc-folder-up-pill:hover { border-color: #0066cc; background: #eef4ff; color: #
        moment later — otherwise its card loses its title (2026-12-21). */
     function fetchText(url) {
       var u = window.lcHref ? window.lcHref(url) : url;
-      return fetch(u).then(function (r) {
-        if (r.status >= 500) return new Promise(function (ok) { setTimeout(ok, 800); })
-          .then(function () { return fetch(u); });
-        return r;
-      }).then(function (r) { return r.ok ? r.text() : null; });
+      return window.lcFetchBusy(u).then(function (r) { return r.ok ? r.text() : null; });
     }
     function pageItem(rp) {
       return fetchText(mdUrl(rp)).then(function (text) {

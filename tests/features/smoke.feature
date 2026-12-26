@@ -48,3 +48,15 @@ Feature: Core pages load without errors
     And I wait for the page to be interactive
     Then the shelf asked for "components/examples/spreadsheet.md" twice
     And there are no JS console errors
+
+  Scenario: An embedded page the server is too busy to send is asked again
+    Pedia's full run, 2026-12-25: raw.githubusercontent answered "503, busy"
+    to the proxy on Tutorial 101. Every part that reads a page's files now
+    asks a busy host again once.
+
+    Given the site is a public repository
+    And the server is busy the first time "_dog.md" is asked
+    When I navigate to "/tutorial101"
+    And I wait for the page to be interactive
+    Then every embed on the page shows "A good dog."
+    And there are no JS console errors

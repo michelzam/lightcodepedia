@@ -160,6 +160,8 @@ def step_busy_once(context, path):
         context.busy_asks[path] += 1
         if context.busy_asks[path] == 1:
             return route.fulfill(status=503, content_type="text/plain", body="busy")
+        if "raw.githubusercontent.com" in route.request.url:   # the lab is private: raw would 404 here
+            return route.fulfill(status=200, content_type="text/plain; charset=utf-8", body="# Lucky\n\nA good dog.\n")
         return route.continue_()
     context.page.route("**/" + path + "*", handler)
 
@@ -171,3 +173,18 @@ def step_asked_twice(context, path):
             break
         context.page.wait_for_timeout(250)
     assert context.busy_asks.get(path) == 2, "asked %s time(s)" % context.busy_asks.get(path)
+
+
+# The lab is a private repo, pedia a public one: a scenario about pedia's own
+# path says so instead of inheriting whichever site the suite runs against.
+@given("the site is a public repository")
+def step_site_public(context):
+    context.page.add_init_script(
+        "Object.defineProperty(window, 'lcRepoPrivate', { get: () => false, set: () => {}, configurable: true });")
+
+
+@then('every embed on the page shows "{text}"')
+def step_every_embed(context, text):
+    context.page.wait_for_function(
+        "t => { const e = [...document.querySelectorAll('.lc-embed')]; return e.length && e.every(x => x.textContent.includes(t)); }",
+        arg=text, timeout=15_000)

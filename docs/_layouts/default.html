@@ -29,6 +29,19 @@
     try { if (localStorage.getItem('lc_theme') === 'contrast')
             document.documentElement.setAttribute('data-theme', 'contrast'); } catch (e) {}
   </script>
+  <!-- ONE retry for a busy host, shared by every part that reads a page's
+       files: GitHub Pages and raw.githubusercontent answer "503, busy" now
+       and then (the shelf, 2026-12-21; an embed, 2026-12-25 — each a red
+       nightly). Same arguments as fetch; a 5xx is asked again once, a moment
+       later. -->
+  <script>
+    window.lcFetchBusy = function (url, opts) {
+      return fetch(url, opts).then(function (r) {
+        if (r.status < 500) return r;
+        return new Promise(function (ok) { setTimeout(ok, 800); }).then(function () { return fetch(url, opts); });
+      });
+    };
+  </script>
 </head>
 <body>
 {% include topbar.md %}

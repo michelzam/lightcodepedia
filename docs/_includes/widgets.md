@@ -1407,25 +1407,25 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
       }
       if (pat) {
         /* builder key reads course material wherever the render came from */
-        req = fetch("https://api.github.com/repos/" + srcRepo + "/contents/" + full,
+        req = window.lcFetchBusy("https://api.github.com/repos/" + srcRepo + "/contents/" + full,
                     { headers: { Authorization: "Bearer " + pat, Accept: "application/vnd.github.v3.raw" } });
         if (!(window.lcRepoPrivate && srcRepo === _lcSiteRepo))
-          anon = function () { return fetch("https://raw.githubusercontent.com/" + srcRepo + "/HEAD/" + full); };
+          anon = function () { return window.lcFetchBusy("https://raw.githubusercontent.com/" + srcRepo + "/HEAD/" + full); };
       } else if (window.lcRepoPrivate && srcRepo === _lcSiteRepo) {
         container.innerHTML = "<div style='color:#6b7280;font-style:italic;padding:0.5em 0'>🔑 Private node — connect a GitHub PAT (topbar “Get started”) to preview it.</div>";
         return;
       } else {
-        req = fetch("https://raw.githubusercontent.com/" + srcRepo + "/HEAD/" + full);
+        req = window.lcFetchBusy("https://raw.githubusercontent.com/" + srcRepo + "/HEAD/" + full);
       }
     } else if (pat && _lcSiteRepo) {
       /* builder: the API + PAT reaches every node, published or not */
-      req = fetch("https://api.github.com/repos/" + _lcSiteRepo + "/contents/docs/" + rel,
+      req = window.lcFetchBusy("https://api.github.com/repos/" + _lcSiteRepo + "/contents/docs/" + rel,
                   { headers: { Authorization: "Bearer " + pat, Accept: "application/vnd.github.v3.raw" } });
       /* the keyless route this node would have taken with no key at all */
       if (!unpublished)
-        anon = function () { return fetch(window.lcHref ? window.lcHref("/" + rel) : "/" + rel); };
+        anon = function () { return window.lcFetchBusy(window.lcHref ? window.lcHref("/" + rel) : "/" + rel); };
       else if (!window.lcRepoPrivate)
-        anon = function () { return fetch("https://raw.githubusercontent.com/" + _lcSiteRepo + "/HEAD/docs/" + rel); };
+        anon = function () { return window.lcFetchBusy("https://raw.githubusercontent.com/" + _lcSiteRepo + "/HEAD/docs/" + rel); };
     } else if (unpublished) {
       /* only raw serves an unpublished node. On a PRIVATE repo raw 404s for
          anonymous visitors — don't fetch a URL we know will 404 (console error,
@@ -1434,11 +1434,11 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
         container.innerHTML = "<div style='color:#6b7280;font-style:italic;padding:0.5em 0'>🔑 Private node — connect a GitHub PAT (topbar “Get started”) to preview it.</div>";
         return;
       }
-      req = fetch("https://raw.githubusercontent.com/" + _lcSiteRepo + "/HEAD/docs/" + rel);
+      req = window.lcFetchBusy("https://raw.githubusercontent.com/" + _lcSiteRepo + "/HEAD/docs/" + rel);
     } else {
       /* published node: the Pages site serves its .md same-origin — works on the
          private lab too (raw would 404 there), no rate limit, no CORS */
-      req = fetch(window.lcHref ? window.lcHref("/" + rel) : "/" + rel);
+      req = window.lcFetchBusy(window.lcHref ? window.lcHref("/" + rel) : "/" + rel);
     }
     function readOr401(r) {
       if (r.ok) return r.text();
