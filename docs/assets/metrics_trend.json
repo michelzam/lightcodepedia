@@ -280,12 +280,22 @@
   "scenarios": 985
  },
  {
-  "run": "2026-12-26T05:44Z",
+  "run": "2026-12-26T05:47Z",
+  "pages": 77,
+  "heap_max_mb": 82.4,
+  "heap_avg_mb": 18.7,
+  "dom_max": 5504,
+  "errors": 176,
+  "passed": 985,
+  "scenarios": 986
+ },
+ {
+  "run": "2026-12-26T06:35Z",
   "pages": 77,
   "heap_max_mb": 82.4,
   "heap_avg_mb": 18.5,
   "dom_max": 5504,
-  "errors": 171,
+  "errors": 185,
   "passed": 986,
   "scenarios": 986
  },
