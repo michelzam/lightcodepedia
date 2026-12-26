@@ -17,7 +17,10 @@ cd "$LIBS"
 # as a member name and fails "Not found in archive" (Michel's Mac, 2026-08-17)
 [ -f marked.min.js ] || { npm pack marked@9 >/dev/null 2>&1 && tar xzf marked-9*.tgz package/marked.min.js && mv package/marked.min.js marked.min.js && rm -rf package marked-9*.tgz; }
 [ -f js-yaml.min.js ] || { npm pack js-yaml@4 >/dev/null 2>&1 && tar xzf js-yaml-4*.tgz package/dist/js-yaml.min.js && mv package/dist/js-yaml.min.js js-yaml.min.js && rm -rf package js-yaml-4*.tgz; }
-[ -d mpy ] || { npm pack @micropython/micropython-webassembly-pyscript@latest >/dev/null 2>&1 && tar xzf micropython-*.tgz && mv package mpy && rm -f micropython-*.tgz; }
+# the Python the site names (docs/_config.yml), never another: a rig on an older copy fetches it again
+MPY_V="$(sed -n '/^micropython:/,/^[^ ]/s/^ *version: *"\(.*\)".*/\1/p' "$REPO/docs/_config.yml")"
+grep -q "\"version\": \"$MPY_V\"" mpy/package.json 2>/dev/null || rm -rf mpy
+[ -d mpy ] || { npm pack "@micropython/micropython-webassembly-pyscript@$MPY_V" >/dev/null 2>&1 && tar xzf micropython-*.tgz && mv package mpy && rm -f micropython-*.tgz; }
 [ -f chart.umd.min.js ] || { npm pack chart.js@4 >/dev/null 2>&1 && tar xzf chart.js-4*.tgz package/dist/chart.umd.min.js && mv package/dist/chart.umd.min.js chart.umd.min.js && rm -rf package chart.js-4*.tgz; }
 [ -f alasql.min.js ] || { npm pack alasql@4 >/dev/null 2>&1 && tar xzf alasql-4*.tgz package/dist/alasql.min.js && mv package/dist/alasql.min.js alasql.min.js && rm -rf package alasql-4*.tgz; }
 [ -d maplibre ] || { npm pack maplibre-gl@4 >/dev/null 2>&1 && tar xzf maplibre-gl-4*.tgz && mkdir -p maplibre && mv package/dist/maplibre-gl.js package/dist/maplibre-gl.css maplibre/ && rm -rf package maplibre-gl-4*.tgz; }

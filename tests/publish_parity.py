@@ -196,6 +196,33 @@ def store_address_that_travels():
     return ["docs/_data/visits_door.yml (its key is not a publishable one)"]
 
 
+def python_versions_that_move():
+    """The pages, the rig and the host run ONE MicroPython, fixed in
+    docs/_config.yml (Michel, 2026-12-26: "go fix the MicroPython version").
+    @latest, a range or another number would let a release change a learner's
+    page overnight, or test a Python the pages do not run."""
+    import json as _json
+    with open(os.path.join(ROOT, "docs", "_config.yml"), encoding="utf-8") as fh:
+        m = re.search(r'^micropython:\n\s+version:\s*"(\d+\.\d+\.\d+[\w.-]*)"', fh.read(), re.M)
+    if not m:
+        return ["docs/_config.yml names no fixed micropython version"]
+    want, out = m.group(1), []
+    for base in ("docs/_includes", "docs/_layouts"):
+        for d, _, files in os.walk(os.path.join(ROOT, base)):
+            for f in files:
+                with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
+                    for v in re.findall(r"micropython-webassembly-pyscript@([^/\"']+)", fh.read()):
+                        if v != "{{ site.micropython.version }}":
+                            out.append("%s/%s asks for MicroPython @%s, not the site's {{ site.micropython.version }}" % (base, f, v))
+    host = os.path.join(ROOT, "packages", "lc-host", "package.json")
+    if os.path.isfile(host):
+        with open(host, encoding="utf-8") as fh:
+            v = _json.load(fh).get("dependencies", {}).get("@micropython/micropython-webassembly-pyscript")
+        if v != want:
+            out.append("packages/lc-host/package.json runs MicroPython %s, the pages run %s" % (v, want))
+    return out
+
+
 def colon_steps_without_twin():
     """A docstring step written "…with this text:" matches on behave 1.3 (the
     rig) and is UNDEFINED on behave 1.2.6 (pedia pins it): 1.2.6 strips the
@@ -276,11 +303,14 @@ def main():
     if stale:
         print("docs/assets/component-model.json is older than the registry in steps_runtime.md — "
               "run python3 tools/component_model.py and commit it (the pad's completion and the x-ray read it).")
+    moving = python_versions_that_move()
+    for line in moving:
+        print(line)
     unguarded = unguarded_lab_packages()
     for line in unguarded:
         print("%s — a lab-only package pedia never receives; guard the step with "
               "if: hashFiles('packages/<name>/package.json') != ''" % line)
-    if problems or travellers or strays or lonely or stale or leaks or unguarded:
+    if problems or travellers or strays or lonely or stale or leaks or unguarded or moving:
         return 1
     print("publish parity: every published feature's steps ship with it, "
           "no lab-only page is tested abroad, and no verdict travels")

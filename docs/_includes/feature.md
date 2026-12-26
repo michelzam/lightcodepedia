@@ -246,7 +246,7 @@ Registers with window.lcScanElement so the editor preview also renders cards.
   var _mpModuleP = null;
   function getMpModule() {
     if (!_mpModuleP) {
-      _mpModuleP = import("https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@latest/micropython.mjs");
+      _mpModuleP = import("https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@{{ site.micropython.version }}/micropython.mjs");
     }
     return _mpModuleP;
   }

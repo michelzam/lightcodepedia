@@ -434,6 +434,16 @@ Feature: Component gallery behaviors
     And I answer "3", then "4", then nothing
     Then the console shows the whole conversation, ending in "total: 7"
 
+  Scenario: Every page runs the same Python, at one fixed version
+    The pages asked their CDN for the latest MicroPython: a release could
+    change a learner's page overnight, nothing published (Michel, 2026-12-26:
+    "go fix the MicroPython version"). The version is one line of the site's
+    settings now; moving it is a decision, tested then published.
+
+    When I navigate to "/components/run"
+    And I wait for the page to be interactive
+    Then every MicroPython the page names is the same fixed version
+
   Scenario: Two prints are two lines
     The build hands stdout one LINE at a time, without its newline, so two
     prints arrived as "ab" and expected="0\n1\n2" — which this component's

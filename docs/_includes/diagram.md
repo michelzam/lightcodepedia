@@ -41,7 +41,7 @@ Auto-included by docs/_layouts/default.html.
       }));
       var mpPromise = window._lcMpReady || (window._lcMpReady =
         window.lcMpy ? window.lcMpy() :
-        import("https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@latest/micropython.mjs")
+        import("https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@{{ site.micropython.version }}/micropython.mjs")
           .then(function (m) { return m.loadMicroPython({ stdout: function () {}, stderr: function () {} }); }));
       ready = Promise.all([vizPromise, mpPromise]).then(function (both) {
         var mp = both[1], run = mp.runPython || mp.exec || mp.pyexec || mp.run;

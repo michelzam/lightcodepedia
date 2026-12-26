@@ -4685,7 +4685,7 @@ for _n in _LC_PAGE_KEEP:           # the page's classes, back over the built-ins
   function mpReady() {
     if (!window._lcMpReady) {
       window._lcMpReady = window.lcMpy ? window.lcMpy()
-        : import("https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@latest/micropython.mjs")
+        : import("https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@{{ site.micropython.version }}/micropython.mjs")
         .then(function (mjs) { return mjs.loadMicroPython({ stdout: function () {}, stderr: function () {} }); });
     }
     return window._lcMpReady;

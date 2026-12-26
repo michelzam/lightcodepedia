@@ -26,6 +26,13 @@ include:
   - modules
   - modules/*.yaml
 
+# The Python every page runs, at ONE fixed version (Michel, 2026-12-26: "go fix the
+# MicroPython version" — the pages asked for @latest, so a new release could change a
+# learner's page overnight). To move it: change this line, rebuild the rig, run the
+# full suite, publish. tests/publish_parity.py refuses a page or a tool that disagrees.
+micropython:
+  version: "1.29.0-6"
+
 mermaid:
   # pick any version listed on jsDelivr
   version: "10.9.1"

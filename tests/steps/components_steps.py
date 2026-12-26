@@ -2844,3 +2844,10 @@ def step_drawing_back(context, gid):
     context.page.wait_for_timeout(400)
     got = context.page.evaluate(_DRAWN, gid)
     assert abs(got - context.drawn) < 4, (context.drawn, got)
+
+
+@then("every MicroPython the page names is the same fixed version")
+def step_one_fixed_python(context):
+    found = set(re.findall(r"micropython-webassembly-pyscript@([^/\"'`\s]*)", context.page.content()))
+    assert len(found) == 1, "the page names %s" % (sorted(found) or "no MicroPython")
+    assert re.match(r"^\d+\.\d+\.\d+", next(iter(found))), "not a fixed version: %s" % found

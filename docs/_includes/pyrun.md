@@ -458,7 +458,7 @@ window.lcRefactor = (function () {
      hook, runs, and clears it, atomically. */
   function lcMpy() {
     if (window._lcMpyP) return window._lcMpyP;
-    window._lcMpyP = import("https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@latest/micropython.mjs")
+    window._lcMpyP = import("https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@{{ site.micropython.version }}/micropython.mjs")
       .then(function (mjs) {
         /* THE TRACING BUILD, ONLY WHERE A PROOF ASKS FOR IT (Michel,
            2026-11-27: "overload … the set trace from Python, depending on
@@ -473,7 +473,7 @@ window.lcRefactor = (function () {
             .some(function (t) { t = t.trim(); return reg[t] && reg[t].trace; });
         });
         window._lcMpyTraceBuild = wantTrace;
-        var traceUrl = "https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@latest/micropython-settrace.wasm";
+        var traceUrl = "https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@{{ site.micropython.version }}/micropython-settrace.wasm";
         var withBuild = function (o) { if (wantTrace) o.url = traceUrl; return o; };
         return mjs.loadMicroPython(withBuild({
           /* THE BUILD HANDS US LINES, NOT BYTES: with a function hook,
