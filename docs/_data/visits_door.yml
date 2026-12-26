@@ -6,5 +6,7 @@
 # server is Next). The pair is a public address and a publishable key: it adds
 # a capped row and reads nothing (tools/visits_setup.sql); publish_parity.py
 # refuses any other key.
+# Its realtime door also carries the bricks' phone link since 2026-12-26 (plugins/camera.md):
+# a broadcast under a random code, nothing stored. Changing this pair moves both.
 url: "https://ubbultxxfcilgvhazvda.supabase.co"
 key: "sb_publishable_8UmFU9zP0h7SCir9fmwQcw_K7Fn_WwC"

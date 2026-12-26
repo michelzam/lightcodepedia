@@ -18,6 +18,12 @@ again whenever the table has been still for a moment — never while the pad's t
 (the keyboard is never interrupted).
 
 Frames never leave the browser and are never kept. Switched on by tools="…, camera".
+📱 A PHONE AS THE CAMERA (Michel, 2026-12-26: "Could we use a smartphone to interact with the legos
+camera mdpad instead of the laptop?" → "go build the phone-to-laptop link"): 📱 Phone shows a QR; the
+phone that scans it opens /phone, this same tool with the pad elsewhere: its ⤓ is 📲 Send to the
+laptop. Only the rows of brick names travel, never the picture, over the site's own realtime door
+(_data/visits_door.yml: a broadcast, nothing is stored); the QR's code is random, one per press, and
+stays after the # (no server log sees it). Press 📱 again, or close the tool: the link is cut.
 Travels to pedia beside bricks (the layout includes it outside the lab-only block).
 {%- endcomment -%}
 <style>
@@ -48,6 +54,14 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
 .lc-cam-chip { flex: 1 1 0; display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: .82em; border: 1px solid rgba(60,40,20,.45); border-radius: 4px; padding: 3px 4px 3px 6px; color: #1c1917; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
 .lc-cam-chip-x { font: inherit; border: 0; background: rgba(255,255,255,.6); border-radius: 3px; cursor: pointer; padding: 0 5px; line-height: 1.3; }
 .lc-cam-chip-x:hover { background: #fff; }
+.lc-cam-phone { flex: 0 0 200px; border: 1px dashed #2e7d32; border-radius: 8px; padding: 8px; background: #f6fbf6; display: flex; flex-direction: column; gap: 6px; }
+.lc-cam-qr { background: #fff; padding: 8px; width: 176px; }
+.lc-cam-phone p { margin: 0; font-size: .85em; }
+.lc-cam-away { max-width: 640px; margin: 0 auto 2em; }
+.lc-cam-away .lc-cam-bar button, .lc-cam-away .lc-cam-bar label.lc-cam-file { font-size: 1em; padding: 9px 14px; border-radius: 20px; }
+.lc-cam-away .lc-cam-buffer { flex: 1 1 100%; }
+.lc-cam-away .lc-cam-chip { font-size: 1em; padding: 8px; }
+.lc-cam-away .lc-cam-chip-x { padding: 6px 12px; }
 .lc-cam [hidden] { display: none !important; }   /* a panel's own display: flex must not beat hidden */
 .lc-cam-hint { color: #57606a; font-size: .78em; margin: 0; }
 .lc-cam-plate select { font: inherit; }
@@ -212,7 +226,53 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
   }
   window.lcBricksColours = colourBricks;   /* a check reads the same reading */
 
-  function tool(host, sec) {
+  /* THE LINK, phone ↔ pad: one topic of the realtime door, named by the QR's random code. Four words
+     travel: hello (the phone is there), here (the pad is), lay (rows of names, numbered), laid (its
+     answer). A dropped line comes back by itself and says hello again. */
+  var DOOR = { url: {{ site.data.visits_door.url | default: "" | jsonify }}, key: {{ site.data.visits_door.key | default: "" | jsonify }} };
+  function newCode() { var a = new Uint8Array(16); crypto.getRandomValues(a); return [].map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+  function link(code, who, hear, state) {
+    var ws = null, beat = 0, again = 0, tries = 0, ref = 0, shut = false, topic = "realtime:lc-cam-" + code, up = false;
+    function put(t, ev, payload) { try { if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ topic: t, event: ev, payload: payload, ref: String(++ref) })); return true; } } catch (e) {} return false; }
+    function send(msg) { msg.from = who; return up && put(topic, "broadcast", { type: "broadcast", event: "cam", payload: msg }); }
+    function open() {
+      if (shut || ws) return;
+      var w; try { w = new WebSocket(DOOR.url.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(DOOR.key) + "&vsn=1.0.0"); } catch (e) { again = setTimeout(open, 5000); return; }
+      ws = w;
+      w.onopen = function () {
+        put(topic, "phx_join", { config: { broadcast: { self: false }, presence: { key: "" }, postgres_changes: [], private: false } });
+        clearInterval(beat); beat = setInterval(function () { put("phoenix", "heartbeat", {}); }, 25000);
+      };
+      w.onmessage = function (m) {
+        var f; try { f = JSON.parse(m.data); } catch (e) { return; }
+        if (f.topic !== topic) return;
+        if (f.event === "phx_reply" && !up) {
+          if (f.payload && f.payload.status === "ok") { up = true; tries = 0; state(true); send({ t: who === "pad" ? "here" : "hello" }); }
+          else w.close();   /* refused: it is asked again, a little later each time */
+        } else if (f.event === "broadcast") { var p = f.payload && f.payload.payload; if (p && p.from !== who) hear(p); }
+      };
+      w.onclose = w.onerror = function () {
+        if (ws !== w) return;
+        ws = null; up = false; clearInterval(beat); if (shut) return;
+        state(false); tries++; again = setTimeout(open, Math.min(15000, 500 * Math.pow(2, Math.min(tries, 5))));
+      };
+    }
+    open();
+    return { code: code, send: send, close: function () { send({ t: "bye" }); shut = true; clearTimeout(again); clearInterval(beat); try { if (ws) ws.close(); } catch (e) {} ws = null; } };
+  }
+  /* what comes over the link is names, nothing else: short words, at most 40 rows of 8 */
+  function cleanRows(rows) {
+    return (Array.isArray(rows) ? rows : []).slice(0, 40).map(function (r) {
+      return (Array.isArray(r) ? r : []).slice(0, 8).map(function (n) { return String(n == null ? "" : n).trim().slice(0, 60); }).filter(Boolean);
+    }).filter(function (r) { return r.length; });
+  }
+  function phoneUrl(code) {
+    var o = /^http/.test(location.origin) ? location.origin + {{ "/phone" | relative_url | jsonify }} : {{ "/phone" | absolute_url | jsonify }};
+    return o + "?focus=1&up=0#code=" + code;
+  }
+
+  /* away = the link's code, on the phone: the same tool, its pad on the laptop */
+  function tool(host, sec, away) {
     if (host._lcCameraTeardown) host._lcCameraTeardown();
     var root = document.createElement("div"); root.className = "lc-cam";
     root.innerHTML =
@@ -222,6 +282,7 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
         "<label class='lc-cam-file'>🖼 A photo…<input type='file' accept='image/*' data-photo></label>" +
         "<button type='button' data-shot aria-pressed='false' title='Freeze the picture, find the bricks on it, propose them on the side — again for live'>📸 Shot</button>" +
         "<label class='lc-cam-plate' title='The plate the bricks stand on'>plate <select data-plate><option value='green'>🟩 green</option><option value='grey'>⬜ grey</option></select></label>" +
+        "<button type='button' data-phone aria-pressed='false' title='Use a phone as the camera: scan the code, its shots land on this pad — again to cut the link'>📱 Phone</button>" +
         "<button type='button' data-print>🖨 Print tags</button>" +
         "<button type='button' data-win hidden title='Read the whole picture again'>▭ Whole picture</button>" +
       "</div>" +
@@ -229,6 +290,7 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
       /* THE PROPOSAL (Michel, 2026-11-30: "lay on the board should first take a shot (with a button), then
          show a preview layout on the side, as a buffer from where the designer can choose or not to add
          on the pad"): the shot's bricks, in the page's order; each one taken or left out by a tap */
+      "<aside class='lc-cam-phone' hidden aria-label='A phone as the camera'><b>📱 A phone as the camera</b><div class='lc-cam-qr'></div><p aria-live='polite'></p></aside>" +
       "<aside class='lc-cam-buffer' hidden aria-label='What the shot proposes'><b>📸 Proposed</b><div class='lc-cam-rows'></div>" +
         "<div class='lc-cam-bar'><button type='button' data-lay>⤓ Lay on the pad</button><button type='button' data-drop title='Forget this shot and go back to live'>✕</button></div>" +
         "<p class='lc-cam-hint'>× removes a brick; ✕ forgets the shot.</p></aside></div>" +
@@ -245,7 +307,7 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
     plateSel.addEventListener("change", function () { plateName = plateSel.value; try { localStorage.setItem("lc_camera_plate", plateName); } catch (e) {} });
     var mode = "colours"; try { mode = localStorage.getItem("lc_camera_mode") || "colours"; } catch (e) {}
     var modeBtn = root.querySelector("[data-mode]");
-    function showMode() { modeBtn.textContent = mode === "colours" ? "🎨 Colours" : "🏷 Tags"; modeBtn.setAttribute("aria-pressed", String(mode === "colours")); root.querySelector("[data-print]").hidden = mode === "colours"; tagsEl.hidden = mode === "colours"; root.querySelector(".lc-cam-plate").hidden = mode !== "colours"; }
+    function showMode() { modeBtn.textContent = mode === "colours" ? "🎨 Colours" : "🏷 Tags"; modeBtn.setAttribute("aria-pressed", String(mode === "colours")); root.querySelector("[data-print]").hidden = mode === "colours" || !!away; tagsEl.hidden = mode === "colours"; root.querySelector(".lc-cam-plate").hidden = mode !== "colours"; }
 
     function say(t) { note.textContent = t; }
     function detect(w, h) {
@@ -376,12 +438,75 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
       frame(video, w, h, read, true);
       if (!read) overlay();
     }
+    function laidWords(out) { return out.missing && out.missing.length ? "⚠ No brick answers to: " + out.missing.join(", ") + " — name the tag after a brick (its id or words) or a kind (chart, map, grid, form, title, text)." : "⤓ Laid " + out.laid + " brick" + (out.laid === 1 ? "" : "s") + " from the table."; }
+    var NOBRICKS = "The camera lays bricks: add the bricks tool to this pad (tools=\"bricks, camera\").";
+    /* 📱 THE LAPTOP'S SIDE: the shot was chosen on the phone, so it is laid as it comes (one ⌘Z each).
+       The link lives on the pad, not on this drawing of the tool: a redraw keeps it */
+    var phoneBtn = root.querySelector("[data-phone]"), phoneBox = root.querySelector(".lc-cam-phone"), qrEl = root.querySelector(".lc-cam-qr"), phoneSay = phoneBox.querySelector("p");
+    function showPhone() {
+      var K = host._lcCamPhone;
+      phoneBtn.hidden = !!away || !DOOR.url || !DOOR.key;
+      phoneBtn.setAttribute("aria-pressed", String(!!K)); phoneBox.hidden = !K;
+      if (!K) { qrEl.innerHTML = ""; return; }
+      if (qrEl.getAttribute("data-lc-text") !== K.url && window.lcQrInto) window.lcQrInto(qrEl, K.url, 160);
+      qrEl.hidden = K.there;
+      phoneSay.textContent = !K.up ? "⏳ Reaching the link…" : K.there ? "🟢 Phone connected: 📸 on the phone, then 📲 Send — the bricks land on this pad." : "Scan with the phone's camera, then film the plate with it.";
+    }
+    function cutPhone() { if (host._lcCamPhone) { host._lcCamPhone.line.close(); host._lcCamPhone = null; } showPhone(); }
+    function askPhone() {
+      var code = newCode(), K = host._lcCamPhone = { url: phoneUrl(code), up: false, there: false, done: {} };
+      function redraw() { if (host._lcCamPhone === K && host._lcCamera) host._lcCamera.phoneShow(); }
+      K.line = link(code, "pad", function (p) {
+        if (p.t === "bye") K.there = false;
+        else {
+          K.there = true;
+          if (p.t === "hello") K.line.send({ t: "here" });
+          if (p.t === "lay") {
+            var n = String(p.n || "").slice(0, 40), out = K.done[n];   /* sent twice, laid once */
+            if (!out) {
+              var r = cleanRows(p.rows);
+              out = K.done[n] = window.lcBricksLay && r.length ? window.lcBricksLay(host, r) : { laid: 0, missing: [] };
+              if (host._lcCamera) host._lcCamera.say(window.lcBricksLay ? "📱 " + laidWords(out) : NOBRICKS);
+            }
+            K.line.send({ t: "laid", n: n, laid: out.laid || 0, missing: (out.missing || []).slice(0, 20) });
+          }
+        }
+        redraw();
+      }, function (up) { K.up = up; redraw(); });
+      showPhone();
+    }
+    /* 📱 THE PHONE'S SIDE: ⤓ sends the rows and waits for the pad's answer */
+    var line = null, waiting = null;
+    function sendRows(r) {
+      var n = newCode();
+      if (!line.send({ t: "lay", n: n, rows: r })) { say("⏳ The link to the laptop is down — it comes back by itself, then 📲 again."); return; }
+      say("📲 Sent…"); clearTimeout(waiting && waiting.t);
+      waiting = { n: n, t: setTimeout(function () { waiting = null; say("⚠ The laptop did not answer. Is its page still open, with 📱 Phone on? If not: 📱 there, and scan the new code."); }, 6000) };
+    }
+    if (away) {
+      root.querySelector("[data-lay]").textContent = "📲 Send to the laptop";
+      say("⏳ Reaching the laptop…");
+      line = link(away, "phone", function (p) {
+        if (p.t === "here") say("🟢 Linked to the laptop. 📷 Camera, 📸 Shot over the plate, then 📲 Send. Only the bricks' names travel, never the picture.");
+        if (p.t === "bye") say("The laptop closed the link: 📱 Phone there, and scan the new code.");
+        if (p.t === "laid" && waiting && p.n === waiting.n) {
+          clearTimeout(waiting.t); waiting = null;
+          var miss = cleanRows([p.missing])[0] || [];
+          if (!miss.length && p.laid) freeze(false);   /* on the pad: back to live for the next shot */
+          say(miss.length ? laidWords({ missing: miss }) : p.laid ? "✅ On the laptop: " + (+p.laid) + " brick" + (+p.laid === 1 ? "" : "s") + "." : "⚠ That pad has no bricks tool.");
+        }
+      }, function (up) { if (!up) say("⏳ The link dropped — reaching the laptop again…"); });
+      window.addEventListener("pagehide", function () { line.send({ t: "bye" }); });
+      window.addEventListener("pageshow", function () { line.send({ t: "hello" }); });
+    }
+    phoneBtn.addEventListener("click", function () { if (host._lcCamPhone) cutPhone(); else askPhone(); });
     function lay() {
       var r = chosen();
       if (!r.length) { say(shot ? "Every brick of the shot is left out." : "📸 Shot first: the proposal comes on the side."); return; }
-      if (!window.lcBricksLay) { say("The camera lays bricks: add the bricks tool to this pad (tools=\"bricks, camera\")."); return; }
+      if (away) { sendRows(r); return; }
+      if (!window.lcBricksLay) { say(NOBRICKS); return; }
       var out = window.lcBricksLay(host, r);
-      say(out.missing && out.missing.length ? "⚠ No brick answers to: " + out.missing.join(", ") + " — name the tag after a brick (its id or words) or a kind (chart, map, grid, form, title, text)." : "⤓ Laid " + out.laid + " brick" + (out.laid === 1 ? "" : "s") + " from the table.");
+      say(laidWords(out));
     }
     function start() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say("This browser gives no camera: 🖼 a photo works too."); return; }
@@ -475,13 +600,25 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
         w.document.close();
       });
     }
-    host._lcCamera = { see: see, rows: chosen, lay: lay, window: function (w) { if (w !== undefined) setWin(w); return win; }, seen: function () { return seen.map(nameIn); }, names: names, setName: setName, mode: function (m) { if (m && m !== mode) modeBtn.click(); return mode; },
+    showPhone();
+    host._lcCamera = { say: say, phoneShow: showPhone, see: see, rows: chosen, lay: lay, window: function (w) { if (w !== undefined) setWin(w); return win; }, seen: function () { return seen.map(nameIn); }, names: names, setName: setName, mode: function (m) { if (m && m !== mode) modeBtn.click(); return mode; },
                        plate: function (pn) { if (pn) { plateSel.value = pn; plateSel.dispatchEvent(new Event("change")); } return plateName; } };
     host._lcCameraTeardown = function () { stop(); host._lcCamera = null; host._lcCameraTeardown = null; };
     /* the tool unticked: the camera goes off at once */
     var shell = sec.parentElement;
-    if (shell && window.MutationObserver) new MutationObserver(function () { if (shell.hidden) stop(); }).observe(shell, { attributes: true, attributeFilter: ["hidden"] });
+    if (shell && window.MutationObserver) new MutationObserver(function () { if (shell.hidden) { stop(); cutPhone(); } }).observe(shell, { attributes: true, attributeFilter: ["hidden"] });
   }
+
+  /* THE PHONE'S PAGE (/phone#code=…): the tool alone, under the page's own words */
+  function phonePage() {
+    var m = /[#&]code=([0-9a-f]{32})\b/.exec(location.hash);
+    if (!m || document.querySelector(".lc-cam-away") || location.pathname.replace(/(\.html|\/)$/, "") !== {{ "/phone" | relative_url | jsonify }}) return;
+    var at = document.querySelector("article, main, .main-content") || document.body, box = document.createElement("section");
+    box.className = "lc-cam-away"; at.insertBefore(box, at.firstChild); 
+    tool(box, box, m[1]);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", phonePage); else phonePage();
+  window.addEventListener("hashchange", function () { if (/[#&]code=/.test(location.hash) && document.querySelector(".lc-cam-away")) location.reload(); });
 
   window.lcToolPlugins = window.lcToolPlugins || {};
   window.lcToolPlugins.camera = { tab: "📷 Camera", scopes: ["page"], draw: function (sec, ctx) { tool(ctx.host, sec); } };
