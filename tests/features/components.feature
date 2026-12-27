@@ -881,7 +881,7 @@ Feature: Component gallery behaviors
     them"; "Go view button".
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
-    Then the views of "tickets_grid" are "Rows, Columns, Crossref, Graph, Chart"
+    Then the views of "tickets_grid" are "Rows, Form, Columns, Crossref, Graph, Chart"
     And the views of "tickets_two" are "Rows, Columns"
     And the grid "tickets_locked" has no view button
     And in every view of "tickets_grid" a check reads the same count, heads and rows
@@ -924,7 +924,7 @@ Feature: Component gallery behaviors
     And I wait for the page to be interactive
     Then the map of "ballparks_map" has the pins "Fenway Park, Wrigley Field, Dodger Stadium, Camden Yards, T-Mobile Park, American Family Field, Citi Field"
     And every pin of "ballparks_map" stands inside its map
-    And the views of "ballparks_map" are "Rows, Columns, Chart, Map, Calendar"
+    And the views of "ballparks_map" are "Rows, Form, Columns, Chart, Map, Calendar"
     And a check still counts 7 rows in "ballparks_map"
     And on a phone the name of the lit pin of "ballparks_map" is not cut
     When I tap the pin "American Family Field" of "ballparks_map"
@@ -986,6 +986,92 @@ Feature: Component gallery behaviors
     Then the days of "semester_cal" show dots, not names
     When I tap the day "2027-01-25" of "semester_cal"
     Then under "semester_cal" stand the rows "First day of class"
+
+  Scenario: ☷ a grid as a form — one row at a time, before and after, on a class or on a bare list
+    Michel, 2026-12-27: "a form view for the datagrid (with navigation next/prev)".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the form of "ballparks_form" shows "Fenway Park", "1 of 7"
+    When in "ballparks_form" I go to the row after
+    Then the form of "ballparks_form" shows "Wrigley Field", "2 of 7"
+    When in "ballparks_form" I go to the row before
+    And in "ballparks_form" I go to the row before
+    Then the form of "ballparks_form" shows "Fenway Park", "1 of 7"
+    And a check still counts 7 rows in "ballparks_form"
+    When a grid with no name shows a bare list as a form
+    Then the form of the grid with no name shows "Before", "1 of 4"
+    And going to the row after shows "Between" there
+
+  Scenario: ▶ row after row — the show turns the form's pages, and a hand can pause it, slide it, change its pace
+    Michel, 2026-12-27: "animations (play) whenever possible as interactive options (useful to tell stories)".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I open the views of "ballparks_form"
+    And I set "play" to "row after row" in the views
+    And I play "ballparks_form" up to "2 / 7"
+    Then the form of "ballparks_form" shows "Wrigley Field", "2 of 7"
+    When I pause the show of "ballparks_form" and slide it to 5
+    Then the form of "ballparks_form" shows "T-Mobile Park", "5 of 7"
+    And the show of "ballparks_form" holds there, and its pace goes to "2×"
+    When I stop "ballparks_form"
+    Then the show of "ballparks_form" has put its bar away
+
+  Scenario: 🕰 the map as it was — a year picked, and each row's own year while the rows are walked
+    Michel, 2026-12-27: "the map view enhancements: walk and past...".
+    Given the old maps answer with a small style
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the map of "ballparks_map" is in "today", and offers "today, 1955, 1900"
+    When I pick the year "1900" on the map of "ballparks_map"
+    Then the map of "ballparks_map" is in "1900", and offers "today, 1955, 1900"
+    When I open the views of "ballparks_map"
+    And I set "play" to "row after row" in the views
+    And I play "ballparks_map" up to "2 / 7"
+    Then the map of "ballparks_map" is in "1914", and offers "today, 1955, 1900"
+    And the lit pin of "ballparks_map" is "Wrigley Field"
+    When I stop "ballparks_map"
+    Then the map of "ballparks_map" is in "1900", and offers "today, 1955, 1900"
+
+  Scenario: 🎬 the immersive walk — the whole screen, a picture and a note at each stop, a hand to lead it
+    Michel, 2026-12-27: "How about flyover 3D maps? and showing events with images and notes in an emersing way?",
+    "Go immersive walk".
+    Given the pictures of the walk are small ones of ours
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I start the immersive walk of "lakefront_walk"
+    Then the walk "lakefront_walk" fills the screen and tells "A tower for the water", "1874", "Michael Barera, CC BY-SA 4.0"
+    And the map of "lakefront_walk" is tilted, its place not under the card
+    When I press the key "ArrowRight" in the walk
+    Then the walk "lakefront_walk" fills the screen and tells "The lighthouse steps back", "1888", "Michael Barera, CC BY-SA 4.0"
+    And its note has "100 feet inland" in bold
+    When I swipe the card of "lakefront_walk" to the next stop
+    Then the walk "lakefront_walk" fills the screen and tells "Trains beside the lake", "1890", "public domain"
+    When I press the key "Escape" in the walk
+    Then the walk "lakefront_walk" is back in its page, on "Trains beside the lake"
+
+  Scenario: 🎬 on a phone the card comes from the bottom, and the last stop stays until the reader leaves
+    Given the pictures of the walk are small ones of ours
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I am on a narrow screen
+    And I start the immersive walk of "lakefront_walk"
+    Then the card of "lakefront_walk" lies at the bottom, the map in sight above it
+    When the walk of "lakefront_walk" reaches its end
+    Then the walk "lakefront_walk" fills the screen and tells "A museum with wings", "2001", "Michael Hicks, CC BY 2.0"
+
+  Scenario: The view changes, and each row travels to its new place
+    Michel, 2026-12-27: "a morphing effect when the view changes".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And the whole of "ballparks_form" is in sight
+    And I show "ballparks_form" as "Rows"
+    And I show "ballparks_form" as "Columns"
+    Then 7 rows of "ballparks_form" travelled, and none stays in the air
+    When I show "ballparks_form" as "Chart"
+    Then 7 rows of "ballparks_form" travelled, and none stays in the air
+    When I ask for less motion
+    And I show "ballparks_form" as "Calendar"
+    Then no row of "ballparks_form" travelled this time
 
   Scenario: 📅 one calendar, several clocks — Milwaukee and Paris, summer time counted
     Michel, 2026-12-27: "Make sure the calendar has multiple timezones (ex mke & paris) configurables".

@@ -24,12 +24,14 @@ class Datagrid(Block):
     detail_of    = Attr(str, column="detail-of")  # the older name of master
     source       = Attr("Dataset")               # the dataset it shows, or file:path
     master       = Attr("Datagrid")              # the grid whose picked row filters this one
-    view         = Attr(str)                     # where it starts — rows, columns (cards, one column per value), crossref (two fields), graph (each row an arrow between two nodes), chart (a bar per value), map (a pin per place, for rows with lat and lng), calendar (each row on its day: a month, or a typical week)
+    view         = Attr(str)                     # where it starts — rows, form (one row at a time, ‹ ›), columns (cards, one column per value), crossref (two fields), graph (each row an arrow between two nodes), chart (a bar per value), map (a pin per place, for rows with lat and lng), calendar (each row on its day: a month, or a typical week)
     views        = Attr(str)                     # the views its button offers — "rows, columns"; one alone: no button; all of them unless said
     by           = Attr(str, of="source")        # the state or enum the columns stand on; two fields, "columns, rows", make a crossref — or a graph's "start, end", the field a chart draws a bar for, or the day a calendar stands on
     measure      = Attr(str, "count")            # what a graph's arrow or a chart's bar says: count, sum(col), avg(col), min(col), max(col); rows: an arrow per row
     type         = Attr(str)                     # a chart's look: bar or line; a line over dates, bars otherwise, unless said
-    play         = Attr(str)                     # ▶ the rows come in by date, in any view: a column, a number of seconds, or both — "day, 20"; false: no button
+    play         = Attr(str)                     # ▶ the rows come in by date, in any view: a column, a number of seconds, or both — "day, 20"; rows: one after another; false: no button
+    past         = Attr(str)                     # a map view's years — "1900, 1955, today", the first one opens; a play by date takes each row's own
+    flyover      = Attr(bool)                    # a map's ▶ takes the whole screen: low over 3D buildings, each row's photo, note and credit beside it
     timezones    = Attr(str)                     # a calendar's clocks, the first the one its times are written in — "Milwaukee: America/Chicago, Paris: Europe/Paris"
     chips        = Attr(str)                     # the chip values shown in columns — "field: a, b; other: c"
     verbs        = Attr(str)                     # the state's verbs as buttons on a card — "meet:🤝 Meet, adopt"

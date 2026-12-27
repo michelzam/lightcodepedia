@@ -28,6 +28,13 @@ Auto-included by docs/_layouts/default.html.
 .lc-map-pin[aria-pressed="true"] i, .lc-map-pin:focus-visible i { outline: 3px solid #0066cc; }
 .lc-map-pin:focus { outline: none; }
 .lc-map-pin.lc-map-later { display: none; }
+/* 🕰 the years, words over the map's corner */
+.lc-map-years { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; background: #fff; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.25); font: 500 13px/1 system-ui, sans-serif; }
+.lc-map-years button { border: 0; border-radius: 6px; background: none; color: #475569; font: inherit; min-height: 28px; padding: 0 .6em; cursor: pointer; }
+.lc-map-years button:hover { background: #f1f5f9; }
+.lc-map-years button:focus-visible { outline: 2px solid #0066cc; outline-offset: -1px; }
+.lc-map-years button[aria-pressed="true"] { color: #0b4f99; font-weight: 700; }
+.lc-map-years span { padding: 8px; color: #0b4f99; font-weight: 700; }
 </style>
 
 <script>
@@ -67,6 +74,34 @@ Auto-included by docs/_layouts/default.html.
     document.head.appendChild(s);
   }
 
+  /* 🕰 THE PLACE AS IT WAS (Michel, 2026-12-27: "the map view enhancements: walk and past..."): any
+     year, anywhere, from OpenHistoricalMap — open data, no key — each thing kept from its first
+     day to its last. What nobody has drawn yet is missing: a sketch, not a survey */
+  var _pastQ = null;
+  function pastStyle() {
+    return _pastQ = _pastQ || fetch("https://www.openhistoricalmap.org/map-styles/main/main.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .catch(function (e) { _pastQ = null; throw e; });
+  }
+  function oldFilter(f) {   /* the older way to write a filter, told as the library tells it: the two never mix in one */
+    if (!Array.isArray(f)) return false;
+    var k = f[0], a = f[1], b = f[2];
+    if (k === "all" || k === "any") return f.slice(1).some(oldFilter);
+    if (k === "has") return a === "$id" || a === "$type";
+    if (k === "in") return f.length < 3 || typeof a === "string" && !Array.isArray(b);
+    if (/^([=!]=|[<>]=?)$/.test(k)) return f.length === 3 && !Array.isArray(a) && !Array.isArray(b);
+    return /^(none|!in|!has)$/.test(k);
+  }
+  function styleOf(s, y) {
+    var sources = Object.assign({}, s.sources);
+    if (sources.ohm) sources.ohm = Object.assign({ attribution: "<a href='https://www.openhistoricalmap.org/' target='_blank' rel='noopener'>OpenHistoricalMap</a>" }, sources.ohm);
+    return Object.assign({}, s, { sources: sources, layers: s.layers.map(function (l) {
+      if (l.source !== "ohm") return l;
+      var then = oldFilter(l.filter) ? [["any", ["!has", "start_decdate"], ["<", "start_decdate", y + 1]], ["any", ["!has", "end_decdate"], [">", "end_decdate", y]]]
+        : [["<", ["coalesce", ["get", "start_decdate"], -1e6], y + 1], [">", ["coalesce", ["get", "end_decdate"], 1e6], y]];
+      return Object.assign({}, l, { filter: ["all"].concat(l.filter ? [l.filter] : [], then) });
+    }) });
+  }
+
   /* THE MAP ITSELF, drawn once for both: a .map block and a grid seen as a map. o.points() are
      the places to frame ([lng, lat]); none: it stays where it opens */
   function openMap(wrap, o) {
@@ -82,14 +117,39 @@ Auto-included by docs/_layouts/default.html.
       maxPitch: 85
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
-    var fit = function () {
+    var fit = function (ms) {
       var ps = o.points(); if (!ps.length) return;
       try {
         var fb = new maplibregl.LngLatBounds(ps[0], ps[0]);
         ps.forEach(function (p) { fb.extend(p); });
-        map.fitBounds(fb, { padding: 48, maxZoom: ps.length > 1 ? 15 : 12, duration: 0 });
+        /* framed as it is turned and tilted: fitBounds alone faces north, seen from above */
+        map.fitBounds(fb, { padding: 48, maxZoom: ps.length > 1 ? 15 : 12, duration: ms || 0, bearing: ms ? o.bearing || 0 : map.getBearing(), pitch: ms ? o.pitch || 0 : map.getPitch() });
       } catch (e) {}
     };
+    /* past="1900, 1955": those years, and today; the first one written opens. year(y) borrows one for a moment, year(null) gives the reader's back */
+    var years = (o.past || "").split(",").map(function (x) { return x.trim().toLowerCase(); }).filter(function (x) { return x === "today" || /^-?\d{1,4}$/.test(x); });
+    var mineY = null, nowY = "today", yBar = null;
+    var toYear = function (y) {
+      y = String(y); if (y === nowY) return; var was = nowY; nowY = y;
+      yBar.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.textContent === y)); });
+      var word = yBar.querySelector("span"); word.textContent = years.indexOf(y) < 0 ? y : ""; word.hidden = !word.textContent;
+      if (y === "today") { map.setStyle("https://tiles.openfreemap.org/styles/" + (o.tiles || "liberty")); return; }
+      pastStyle().then(function (s) { if (nowY === y) { map.setStyle(styleOf(s, +y)); } })
+        .catch(function () { if (nowY !== y) return; toYear(was); word.textContent = "the old map did not come"; word.hidden = false; });
+    };
+    if (years.length) {
+      map.on("styledata", function () { if (!!map.getSource("ohm") === (nowY !== "today")) wrap.setAttribute("data-year", nowY); });   /* the year the map took, not the one asked */
+      if (years.indexOf("today") < 0) years.push("today");
+      mineY = years[0];
+      yBar = document.createElement("div"); yBar.className = "lc-map-years"; yBar.setAttribute("role", "group"); yBar.setAttribute("aria-label", "the map in");
+      years.forEach(function (y) {
+        var b = document.createElement("button"); b.type = "button"; b.textContent = y; b.setAttribute("aria-pressed", String(y === "today"));
+        b.addEventListener("click", function (e) { e.stopPropagation(); mineY = y; toYear(y); });
+        yBar.appendChild(b);
+      });
+      var w0 = document.createElement("span"); w0.hidden = true; w0.setAttribute("aria-live", "polite"); yBar.appendChild(w0);
+      wrap.appendChild(yBar); toYear(mineY);
+    }
     /* A MAP DRAWN BEFORE ITS BOX HAD ITS SIZE (Michel, 2026-10-25: the
        shipped app's campuses map, centred on the Caribbean, no pins): a map
        made inside a panel, a window or a tab still being laid out fits its
@@ -106,7 +166,7 @@ Auto-included by docs/_layouts/default.html.
         if ((w === lastW && hh === lastH) || !w || !hh) return;
         lastW = w; lastH = hh;
         try { map.resize(); } catch (e) {}
-        if (!moved) fit();
+        if (!moved && !(o.held && o.held())) fit();   /* a walk under way holds the camera */
       });
       ro.observe(wrap);
     }
@@ -136,7 +196,7 @@ Auto-included by docs/_layouts/default.html.
     };
     window.addEventListener("mousemove", turn);
     window.addEventListener("mouseup", drop);
-    return { map: map, fit: fit, moved: function () { return moved; }, remove: function () {
+    return { map: map, fit: fit, year: function (y) { if (yBar) toYear(y == null ? mineY : y); }, moved: function () { return moved; }, remove: function () {
       if (ro) try { ro.disconnect(); } catch (e) {}
       window.removeEventListener("mousemove", turn); window.removeEventListener("mouseup", drop);
       try { map.remove(); } catch (e) {}
@@ -147,7 +207,7 @@ Auto-included by docs/_layouts/default.html.
      coordinates are available" → "go map view"): dataset.md hands the pins, this draws them.
      Pins are { id, lat, lon, label, n, color }; the drawing outlives the grid's repaints */
   window.lcMapView = function (box, o) {
-    var pins = [], marks = {}, m = null, lit = "", shown = null, gone = false, api;
+    var pins = [], marks = {}, m = null, lit = "", shown = null, gone = false, away = null, wait = [], api, stop = 0, turning = false;
     var paint = function () {
       if (!m) return;
       var keep = {}, fresh = false;
@@ -184,18 +244,46 @@ Auto-included by docs/_layouts/default.html.
       dead: false,
       set: function (list) { pins = list; paint(); },
       only: function (counts) { shown = counts || null; paint(); },   /* ▶ the rows that had come by then */
-      light: function (id) {
-        lit = id; paint();
+      light: function (id, still) {
+        lit = id; paint(); if (still) return;
         var p = pins.filter(function (x) { return x.id === id; })[0];
         if (p && m) try { if (!m.map.getBounds().contains([p.lon, p.lat])) m.map.panTo([p.lon, p.lat]); } catch (e) {}
+      },
+      at: function (id) { return marks[id] ? marks[id].el.firstChild : null; },   /* the pin itself, for the morph */
+      ready: function (fn) { if (m) fn(); else wait.push([fn, Date.now()]); },
+      year: function (y) { if (m) m.year(y); },
+      /* the walk: from pin to pin, close enough to see the place; home() is the reader's own view back */
+      fly: function (id, v) {
+        var p = pins.filter(function (x) { return x.id === id; })[0]; if (!p || !m) return;
+        if (!away) away = { center: m.map.getCenter(), zoom: m.map.getZoom(), pitch: m.map.getPitch(), bearing: m.map.getBearing() };
+        var mine = ++stop, ms = Math.max(200, v.ms || 2000), calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        /* THE FLYOVER (Michel, 2026-12-27: "flyover 3D maps" → "Go immersive walk"): low and tilted, where
+           the buildings stand, then a slow turn round the place until the next stop, a pause or a finger */
+        m.map.flyTo({ center: [p.lon, p.lat], zoom: v.zoom || (v.over ? 16 : Math.min(15, Math.max(away.zoom + 4, 6))), pitch: v.pitch || (v.over ? 60 : 0), bearing: v.bearing || (v.over ? -20 : 0),
+          padding: Object.assign({ top: 0, right: 0, bottom: 0, left: 0 }, v.pad), duration: ms });
+        turning = !!v.over && !calm; box.setAttribute("data-stop", id);
+        if (!turning) return;
+        var last = null, begin = performance.now() + ms + 60, round = function (t) {
+          if (gone || mine !== stop || !turning) return;
+          if (t > begin && last != null && !(v.still && v.still())) m.map.setBearing(m.map.getBearing() + Math.min(100, t - last) * 0.004);
+          last = t; requestAnimationFrame(round);
+        };
+        requestAnimationFrame(round);
+      },
+      home: function () {
+        if (!away || !m) return;
+        var back = away; away = null; stop++; box.removeAttribute("data-stop");
+        m.map.easeTo(Object.assign({ duration: 700, padding: { top: 0, right: 0, bottom: 0, left: 0 } }, back));
       },
       remove: function () { gone = true; if (m) m.remove(); m = null; }
     };
     loadMapLibre(function () {
       if (gone) return;
-      try { m = openMap(box, { points: function () { return pins.map(function (p) { return [p.lon, p.lat]; }); } }); } catch (e) { fail(); return; }
+      try { m = openMap(box, { past: o.past, held: function () { return !!away; }, points: function () { return pins.map(function (p) { return [p.lon, p.lat]; }); } }); } catch (e) { fail(); return; }
       m.map.on("moveend", sides);
+      ["pointerdown", "wheel"].forEach(function (k) { m.map.getCanvas().addEventListener(k, function () { turning = false; }, { passive: true }); });   /* a hand on the map: it is theirs */
       paint();
+      wait.forEach(function (w) { if (Date.now() - w[1] < 1500) w[0](); }); wait = [];
     }, fail);
     return api;
   };
@@ -362,11 +450,12 @@ Auto-included by docs/_layouts/default.html.
          with no markers (or one), and fit="false" opts out. */
       var fitsMarkers = markers.length > 1 && (el.getAttribute("fit") || "") !== "false";
       var opened = openMap(wrap, {
+        past: el.getAttribute("past"),
         tiles: el.getAttribute("tiles"), center: [centerLon, centerLat], zoom: zoom,
         pitch: parseFloat(el.getAttribute("pitch") || "0"), bearing: parseFloat(el.getAttribute("bearing") || "0"),
         points: function () { return fitsMarkers ? markers.map(function (m) { return [m.lon, m.lat]; }) : []; }
       }), map = opened.map;
-      if (fitsMarkers) map.once("load", opened.fit);
+      if (fitsMarkers) map.once("load", function () { opened.fit(); });
       if (window.lcRegisterCleanup) window.lcRegisterCleanup(wrap, opened.remove);
 
       markers.forEach(function(m) {

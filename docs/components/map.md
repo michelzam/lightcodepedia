@@ -91,6 +91,9 @@ The fenced block rows become map markers. An empty fenced block (no rows after t
 | `zoom="N"` | `12` | Initial zoom level (1 = world, 18 = street) |
 | `bind="grid_id"` | — | A marker follows the grid's selected row (or a form's lat/lon); bound to a grid, the map also flies to the row picked, at `zoom=` |
 | `height="N"` | `350` | Map height in pixels |
+| `past="1955, 1900"` | — | The place as it was: a word per year, and `today`; the first one written opens. Drawn by [OpenHistoricalMap](https://www.openhistoricalmap.org/)'s volunteers, rich in some cities, nearly empty elsewhere |
+| `pitch="N"` | `0` | Tilt in degrees, 0 seen from above; `pitch="60" zoom="16"` shows the buildings in 3D |
+| `bearing="N"` | `0` | Turned by so many degrees, 0 with north up |
 | `tiles="name"` | `liberty` | The look of the tiles: `liberty` (the default since 2026-11-30) and `bright` colour the woods green and the water blue; `positron` is quiet grey. All free (OpenFreeMap). |
 
 **Street-level zoom on the Eiffel Tower:**

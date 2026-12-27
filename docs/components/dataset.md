@@ -664,12 +664,14 @@ Feature: A class wears a dataset
 
 ## 👁 One button for every view
 
-The same rows can be seen seven ways, and one discreet button in the grid's
-corner offers them. It wears the icon of the view that is on; tap it:
+The same rows can be seen eight ways, and one discreet button in the grid's
+corner offers them. It wears the icon of the view that is on; tap it, and
+each row travels from its old place to its new one:
 
 | View | Offered when | What the reader picks |
 |---|---|---|
 | ▤ **Rows** | always | nothing |
+| ☷ **Form** | always | nothing |
 | ▥ **Columns** | the class has a state or an enum | the one the columns stand on; side by side or stacked, and how high |
 | ▦ **Crossref** | two of these, or references to other classes | the columns and the rows, ⇄ swap |
 | 🕸 **Graph** | two columns can be the ends of a link | where each row starts and ends, ⇄, what an arrow says |
@@ -677,8 +679,7 @@ corner offers them. It wears the icon of the view that is on; tap it:
 | 🗺️ **Map** | the rows hold a `lat` and a `lng` | nothing |
 | 📅 **Calendar** | the rows hold a date, or a day of the week | which one, when there are several |
 
-Nothing to write: every grid with a `source=` has it, unless rows are all it
-can show. The reader's choice is kept on their device, and a check reads the
+Nothing to write: every grid with a `source=` that holds rows has it. The reader's choice is kept on their device, and a check reads the
 same rows whatever view is on. For you, the author:
 
 - **`view=`** and **`by=`** say where it starts: `view="columns" by="stage"`,
@@ -695,6 +696,20 @@ the likely ones first — two texts that share names, two references to one clas
 
 [the tickets, rows and nothing else](#)
 {: .datagrid source="Ticket" views="rows" #tickets_locked }
+
+## ☷ A grid as a form
+
+One row at a time, in the page's own [Form](/components/form): **‹ ›** go to the
+row before and the row after, and "3 of 7" says where you are. On a class, the
+form has the class's shape, its pick lists and its verbs, and an edit goes to the
+row. Offered on every grid; **`view="form"`** starts there.
+
+[the ballparks, one by one](#)
+{: .datagrid source="Ballpark" view="form" editable="false" #ballparks_form }
+
+- The row picked is the one shown: change the view, the same row stays.
+- **▶** turns the pages by itself, see [Play the rows](#-play-the-rows-in-any-view).
+- To keep the list in sight with the form beside it, use **☷** in the corner.
 
 ## ▥ A grid as columns
 
@@ -1014,7 +1029,7 @@ class Ballpark(Object, source="ballparks"):
 {: .model }
 
 [seven ballparks](#)
-{: .datagrid source="Ballpark" view="map" height="340" #ballparks_map }
+{: .datagrid source="Ballpark" view="map" past="today, 1955, 1900" height="340" #ballparks_map }
 
 - **Tap a pin**: its row is listed under the map and picked, so a form that
   follows the grid follows the pin. Pick a row elsewhere: its pin lights up.
@@ -1024,7 +1039,87 @@ class Ballpark(Object, source="ballparks"):
   counted under the map.
 - **▶** works here as everywhere: the parks above appear by opening day.
 
+### The walk
+
+In the views, set **▶ plays** to **row after row**, or write **`play="rows"`**:
+the map flies from pin to pin, in the grid's order, and stops at each about four
+seconds. `play="rows, 60"` makes the whole walk last a minute. A row may say how
+it is seen, with columns named `zoom`, `pitch` and `bearing`.
+
+### The past
+
+**`past="today, 1955, 1900"`** puts these years on the map, a word each; the
+first one written opens. Any year will do, anywhere in the world.
+
+- While **▶** plays, the map takes each row's own year: Fenway Park comes on
+  the map of 1912.
+- The old maps are drawn by volunteers, at
+  [OpenHistoricalMap](https://www.openhistoricalmap.org/): rich in some cities,
+  nearly empty elsewhere. Look at your place before you count on it.
+- [Map](/components/map) takes `past=` too.
+
 For places with no grid, or a point that moves, use [Map](/components/map).
+
+### The immersive walk
+
+With **`flyover="true"`**, ▶ takes the whole screen. The map glides low over the
+buildings, in 3D, and turns slowly round each place; the row's picture and note
+come beside it, or under it on a phone.
+
+```yaml
+- title: A tower for the water
+  year: 1874
+  note: "In service on September 14, 1874. Behind the stone, a pipe 120 feet tall calmed the pumps of the city's first waterworks. It worked until 1963."
+  credit: "Michael Barera, CC BY-SA 4.0"
+  photo: https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Milwaukee_August_2023_30_%28North_Point_Water_Tower%29.jpg/500px-Milwaukee_August_2023_30_%28North_Point_Water_Tower%29.jpg
+  lat: 43.05971
+  lng: -87.87987
+- title: The lighthouse steps back
+  year: 1888
+  note: "The bluff was wearing away, so a new tower rose **100 feet inland**, with the lantern room of 1855 on top. In 1912 it was raised again, above the trees."
+  credit: "Michael Barera, CC BY-SA 4.0"
+  photo: https://upload.wikimedia.org/wikipedia/commons/thumb/d/d9/Lake_Park_July_2022_07_%28North_Point_Lighthouse%29.jpg/960px-Lake_Park_July_2022_07_%28North_Point_Lighthouse%29.jpg
+  lat: 43.06556
+  lng: -87.87139
+- title: Trains beside the lake
+  year: 1890
+  note: "The Lake Front Depot and its clock tower, 234 feet high, saw up to 98 trains a day. The last one left in 1966; two years later the building was gone."
+  credit: "Detroit Publishing Co., about 1898, public domain"
+  photo: https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Lake_Front_Depot_1898_LOC_ds.00203.jpg/960px-Lake_Front_Depot_1898_LOC_ds.00203.jpg
+  lat: 43.03894
+  lng: -87.89972
+- title: The bridge to nowhere opens
+  year: 1977
+  note: "Built from 1970 to 1972, the Hoan Bridge waited five years for its roads. People called it *the bridge to nowhere*."
+  credit: "Milwaukee 148, CC BY-SA 4.0"
+  photo: https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Hoan_Bridge_viewed_from_Discovery_World.jpg/960px-Hoan_Bridge_viewed_from_Discovery_World.jpg
+  lat: 43.025
+  lng: -87.89889
+- title: A museum with wings
+  year: 2001
+  note: "The art museum opens its new pavilion, drawn by Santiago Calatrava, on the shore where the trains once ran."
+  credit: "Michael Hicks, CC BY 2.0"
+  photo: https://upload.wikimedia.org/wikipedia/commons/thumb/7/79/Milwaukee_Art_Museum_1_%28Mulad%29.jpg/960px-Milwaukee_Art_Museum_1_%28Mulad%29.jpg
+  lat: 43.0400
+  lng: -87.8972
+```
+{: .dataset #lakefront format="yaml" }
+
+[Milwaukee, along the lake](#)
+{: .datagrid source="lakefront" view="map" flyover="true" height="300" #lakefront_walk }
+
+- **The columns** it reads: `title` (or `name`), `photo` (or `image`), `note`,
+  `credit`, and a date or a `year`; only `lat` and `lng` are needed. A `note` takes
+  **bold**, *italics* and links. Say in `alt` what a picture shows, for those who
+  cannot see it.
+- **To tell it live**: ❚❚ holds the show and the turn, **← →** or a swipe on the
+  card go from stop to stop, **✕** or Escape leaves. The last stop stays until
+  you do.
+- Each stop lasts ten seconds; `play="rows, 90"` makes the whole walk last 90.
+- `zoom`, `pitch` and `bearing` columns say how one place is seen.
+- Any walk on a map can go there: **⛶** in the bar, while it plays.
+- The buildings are plain volumes, and today's only: on a map of the
+  [past](#the-past) the ground is flat.
 
 ## 📅 A grid as a calendar
 
@@ -1116,6 +1211,11 @@ goes on.
   **`play="20"`** says how many, `play="day, 20"` both, **`play="false"`** takes
   the button away.
 - A row with no date is there from the start.
+- **Row after row**: with **`play="rows"`**, or in the views' panel, the show
+  picks each row in turn, dates or not. The form turns its pages, the map flies,
+  the graph and the chart light up. `play="rows, 30"` lasts thirty seconds.
+- **While it plays**, a thin bar holds the show: ❚❚ pauses while you talk, the
+  slider goes to any moment, and the pace is ½×, 1× or 2×.
 - A grid on a live table can also follow each row's **last change**, which the
   table stamps by itself.
 
@@ -1227,12 +1327,15 @@ Feature: A default can be a function
 | `.datagrid` | `views="…"` | `rows, columns, crossref, graph, chart, map, calendar` | The views its corner button offers; all it can take unless said; one alone: no button |
 | `.datagrid` | `view="graph"` + `by="start, end"` | two columns | Each row a link between two nodes — see [A grid as a graph](#-a-grid-as-a-graph) |
 | `.datagrid` | `view="chart"` + `by="col"` | a field, or a date | A bar per value, or a line over the days — see [A grid as a chart](#-a-grid-as-a-chart) |
+| `.datagrid` | `view="form"` | — | One row at a time, ‹ › — see [A grid as a form](#-a-grid-as-a-form) |
+| `.datagrid` | `flyover="true"` | — | A map's ▶ takes the whole screen, over 3D buildings, with pictures and notes — see [The immersive walk](#the-immersive-walk) |
+| `.datagrid` | `past="…"` | years, `today` | The map view as it was then, the first one opens — see [The past](#the-past) |
 | `.datagrid` | `view="map"` | — | A pin per place, for rows with `lat` and `lng` — see [A grid as a map](#-a-grid-as-a-map) |
 | `.datagrid` | `timezones="…"` | `Milwaukee: America/Chicago, Paris: Europe/Paris` | A calendar's clocks, the first the one its times are written in — see [Several time zones](#several-time-zones) |
 | `.datagrid` | `view="calendar"` + `by="due"` | a date, or a weekday | Each row on its day, in a month or a typical week — see [A grid as a calendar](#-a-grid-as-a-calendar) |
 | `.datagrid` | `measure="…"` | `count` · `sum(col)` · `avg(col)` · `min(col)` · `max(col)` · `rows` | What a graph's arrow or a chart's bar says; `rows` draws one arrow per row |
 | `.datagrid` | `type="…"` | `bar`, `line` | How a chart is drawn |
-| `.datagrid` | `play="…"` | a column, seconds, `false` | ▶ the rows come in by date, in any view; there by itself when a column holds dates |
+| `.datagrid` | `play="…"` | a column, `rows`, seconds, `false` | ▶ the rows come in by date, in any view; there by itself when a column holds dates |
 | `.datagrid` | `lines="…"` | a number | Stacked rows at most this many cards high, the rest sideways |
 | `.datagrid` | `sort="…"` | column name | The order the table opens in, ascending, words compared case-insensitively; a header click still re-sorts |
 | `.chart` | `source="…"` | dataset id | Which dataset to plot |

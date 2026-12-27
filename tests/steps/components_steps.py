@@ -3030,3 +3030,180 @@ def step_cal_hours(context, gid, words):
 def step_cal_odd(context, gid, zone):
     said = context.page.locator(_g(gid) + " .lc-dg-gnote").inner_text()
     assert f'"{zone}" is no time zone' in said, said
+
+
+def _form_says(context, g, first, where):
+    context.page.wait_for_function("""([g, first, where]) => { const x = document.querySelector(g);
+      return x && x.querySelector('.lc-dg-cnav b').textContent === where && (x.querySelector('.lc-form-body') || {textContent: ''}).textContent.includes(first); }""",
+                                   arg=[g, first, where], timeout=20_000)
+
+
+@then('the form of "{gid}" shows "{first}", "{where}"')
+def step_form_shows(context, gid, first, where):
+    _form_says(context, _g(gid), first, where)
+
+
+@when('in "{gid}" I go to the row {way}')
+def step_form_go(context, gid, way):
+    context.page.locator(_g(gid) + " [aria-label='the row %s']" % way).click(force=True)   # at an end it is off, and does nothing
+
+
+@when("a grid with no name shows a bare list as a form")
+def step_form_bare(context):
+    context.page.evaluate("""() => {
+      window.lcDatasets.calls = ["Before", "Between", "Fair", "Late"].map((w, i) => ({ what: w, minutes: 10 * i }));
+      const h = document.createElement('div'); h.id = 'bare_here'; h.innerHTML = '<p class="datagrid" source="calls" view="form"></p>';
+      document.querySelector("[data-lc-id='ballparks_form']").before(h); window.lcScanElement(h); }""")
+
+
+@then('the form of the grid with no name shows "{first}", "{where}"')
+def step_form_bare_shows(context, first, where):
+    _form_says(context, "#bare_here .lc-datagrid", first, where)
+
+
+@then('going to the row after shows "{first}" there')
+def step_form_bare_next(context, first):
+    context.page.locator("#bare_here [data-step='1']").click()
+    _form_says(context, "#bare_here .lc-datagrid", first, "2 of 4")
+
+
+@when('I pause the show of "{gid}" and slide it to {n:d}')
+def step_show_slide(context, gid, n):
+    bar = context.page.locator(_g(gid) + " .lc-dg-pbar")
+    bar.locator("button").first.click()
+    bar.locator("input").fill(str(n - 1))
+
+
+@then('the show of "{gid}" holds there, and its pace goes to "{pace}"')
+def step_show_holds(context, gid, pace):
+    bar, b = context.page.locator(_g(gid) + " .lc-dg-pbar"), context.page.locator(_g(gid) + " .lc-dg-playbtn")
+    was = b.inner_text()
+    assert bar.locator("button").first.get_attribute("aria-label") == "go on"
+    bar.locator("[aria-label^=pace]").click()
+    assert bar.locator("[aria-label^=pace]").inner_text() == pace
+    context.page.wait_for_timeout(600)
+    assert b.inner_text() == was, (was, b.inner_text())
+
+
+@then('the show of "{gid}" has put its bar away')
+def step_show_away(context, gid):
+    assert context.page.locator(_g(gid) + " .lc-dg-pbar").count() == 0
+
+
+@given("the old maps answer with a small style")
+def step_old_maps(context):
+    """both ways of writing a filter, as the real style has them: one badly dated and the map refuses the whole of it"""
+    style = {"version": 8, "sources": {"ohm": {"type": "vector", "tiles": ["https://vtiles.openhistoricalmap.org/maps/ohm/{z}/{x}/{y}.pbf"]}}, "layers": [
+        {"id": "bg", "type": "background", "paint": {"background-color": "#f8f4ec"}},
+        {"id": "roads", "type": "line", "source": "ohm", "source-layer": "transport_lines", "filter": ["all", ["==", ["get", "type"], "primary"], ["has", "name"]]},
+        {"id": "works", "type": "line", "source": "ohm", "source-layer": "transport_lines", "filter": ["all", ["==", "type", "subway"], ["in", "state", "on", "off"], ["!has", "gone"]]},
+        {"id": "water", "type": "fill", "source": "ohm", "source-layer": "water_areas"}]}
+    context.page.route("**/map-styles/main/main.json", lambda r: r.fulfill(json=style, headers={"access-control-allow-origin": "*"}))
+    context.page.route("**/vtiles.openhistoricalmap.org/**", lambda r: r.fulfill(status=204, body="", headers={"access-control-allow-origin": "*"}))
+
+
+@then('the map of "{gid}" is in "{year}", and offers "{years}"')
+def step_map_year(context, gid, year, years):
+    context.page.locator(_g(gid)).scroll_into_view_if_needed()
+    context.page.wait_for_function("([g, y]) => (document.querySelector(g + ' .lc-dg-map') || document.body).getAttribute('data-year') === y", arg=[_g(gid), year], timeout=20_000)
+    got = context.page.locator(_g(gid) + " .lc-map-years button").all_inner_texts()
+    assert ", ".join(got) == years, got
+
+
+@when('I pick the year "{year}" on the map of "{gid}"')
+def step_map_pick_year(context, year, gid):
+    context.page.locator(_g(gid) + " .lc-map-years button", has_text=year).click()
+
+
+@then('{n:d} rows of "{gid}" travelled, and none stays in the air')
+def step_morphed(context, n, gid):
+    context.page.wait_for_selector(_g(gid) + "[data-morph='%d']" % n, timeout=5_000)
+    context.page.wait_for_function("() => !document.querySelector('.lc-dg-ghost')", timeout=5_000)
+    context.page.evaluate("g => document.querySelector(g).removeAttribute('data-morph')", _g(gid))
+
+
+@when("I ask for less motion")
+def step_less_motion(context):
+    context.page.emulate_media(reduced_motion="reduce")
+
+
+@then('no row of "{gid}" travelled this time')
+def step_not_morphed(context, gid):
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-cal", timeout=5_000)
+    assert context.page.locator(_g(gid)).get_attribute("data-morph") is None
+
+
+@when('the whole of "{gid}" is in sight')
+def step_whole_in_sight(context, gid):   # only rows in sight travel
+    context.page.set_viewport_size({"width": 1280, "height": 1600})
+    context.page.evaluate("g => document.querySelector(g).scrollIntoView({ block: 'center' })", _g(gid))
+
+
+@given("the pictures of the walk are small ones of ours")
+def step_walk_pictures(context):   # never Wikimedia's servers from a test
+    svg = "<svg xmlns='http://www.w3.org/2000/svg' width='960' height='640'><rect width='960' height='640' fill='#94a3b8'/></svg>"
+    context.page.route("**/upload.wikimedia.org/**", lambda r: r.fulfill(content_type="image/svg+xml", body=svg))
+
+
+@when('I start the immersive walk of "{gid}"')
+def step_walk_start(context, gid):
+    context.page.evaluate("() => { window.lcChartPlayScale = 3; }")
+    b = context.page.locator(_g(gid) + " .lc-dg-playbtn")
+    b.scroll_into_view_if_needed()
+    context.page.wait_for_selector(_g(gid) + " .lc-map-pin", timeout=30_000)
+    b.click()
+
+
+@then('the walk "{gid}" fills the screen and tells "{title}", "{when}", "{credit}"')
+def step_walk_tells(context, gid, title, when, credit):
+    context.page.wait_for_function("([g, t]) => { const h = document.querySelector(g + ' .lc-dg-story h3'); return h && h.textContent === t; }", arg=[_g(gid), title], timeout=10_000)
+    got = context.page.evaluate("""(g) => { const e = document.querySelector(g), r = e.getBoundingClientRect(), s = e.querySelector('.lc-dg-story'), im = s.querySelector('img');
+      const top = document.elementFromPoint(20, innerHeight / 3);
+      return { full: r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight, onTop: e.contains(top), when: s.querySelector('time').textContent, credit: s.querySelector('figcaption').textContent, img: !!im }; }""", _g(gid))
+    assert got["full"] and got["onTop"] and got["img"], got
+    assert got["when"] == when and credit in got["credit"], got
+
+
+@then('the map of "{gid}" is tilted, its place not under the card')
+def step_walk_tilted(context, gid):
+    context.page.wait_for_function("""(g) => { const e = document.querySelector(g), pin = e.querySelector(".lc-map-pin[aria-pressed='true']"), card = e.querySelector('.lc-dg-story').getBoundingClientRect(), n = e.querySelector('.maplibregl-ctrl-compass .maplibregl-ctrl-icon');
+      const p = pin.getBoundingClientRect(); return p.left > 0 && p.right < card.left && p.top > 0 && p.bottom < innerHeight && /rotateX\\((5|6)\\d/.test(n.style.transform); }""", arg=_g(gid), timeout=20_000)
+
+
+@when('I press the key "{key}" in the walk')
+def step_walk_key(context, key):
+    context.page.keyboard.press(key)
+
+
+@then('its note has "{words}" in bold')
+def step_walk_bold(context, words):
+    expect(context.page.locator(".lc-dg-story strong")).to_have_text(words, timeout=15_000)
+
+
+@when('I swipe the card of "{gid}" to the next stop')
+def step_walk_swipe(context, gid):
+    b = context.page.locator(_g(gid) + " .lc-dg-story h3").bounding_box()
+    context.page.mouse.move(b["x"] + 150, b["y"] + 5)
+    context.page.mouse.down()
+    context.page.mouse.move(b["x"] + 20, b["y"] + 8, steps=4)
+    context.page.mouse.up()
+
+
+@then('the walk "{gid}" is back in its page, on "{title}"')
+def step_walk_back(context, gid, title):
+    got = context.page.evaluate("""(g) => { const e = document.querySelector(g), r = e.getBoundingClientRect(); return { wide: r.width === innerWidth && r.top === 0, story: !!document.querySelector('.lc-dg-story'), pop: e.hasAttribute('popover'),
+      scroll: document.documentElement.style.overflow, row: e.querySelector('.lc-dg-gitem:not([hidden]) b').textContent }; }""", _g(gid))
+    assert got == {"wide": False, "story": False, "pop": False, "scroll": "", "row": title}, got
+    context.page.wait_for_function("(g) => document.activeElement === document.querySelector(g + ' .lc-dg-playbtn')", arg=_g(gid), timeout=5_000)
+
+
+@then('the card of "{gid}" lies at the bottom, the map in sight above it')
+def step_walk_phone(context, gid):
+    context.page.wait_for_function("""(g) => { const e = document.querySelector(g), s = e.querySelector('.lc-dg-story'); if (!s) return false; const c = s.getBoundingClientRect(), b = e.querySelector('.lc-dg-pbar').getBoundingClientRect(), p = e.querySelector(".lc-map-pin[aria-pressed='true']").getBoundingClientRect();
+      return c.top > innerHeight * .35 && c.bottom <= b.top + 1 && b.bottom <= innerHeight + 1 && p.bottom < c.top && p.top > 0 && document.documentElement.scrollWidth <= innerWidth; }""", arg=_g(gid), timeout=20_000)
+
+
+@when('the walk of "{gid}" reaches its end')
+def step_walk_end(context, gid):
+    context.page.evaluate("() => { window.lcChartPlayScale = 0.04; }")
+    context.page.wait_for_selector(_g(gid) + "[data-play='played']", timeout=20_000)

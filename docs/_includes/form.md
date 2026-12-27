@@ -211,6 +211,8 @@ Auto-included by docs/_layouts/default.html.
 
   /* a URL that IS a picture: an image extension, or an image-ish field name
      (photo/image/pic/avatar) — URL APIs like placedog carry no extension */
+  window.lcIsPicture = function (k, v) { return isImageValue(k, v); };   /* the immersive walk's cards ask too (dataset.md) */
+  window.lcSafeWords = function (h) { return lcSafeHtml(h); };
   function isImageValue(key, v) {
     return typeof v === "string" && /^https?:\/\//i.test(v) &&
       (/\.(png|jpe?g|gif|webp|svg|avif)([?#]|$)/i.test(v) ||

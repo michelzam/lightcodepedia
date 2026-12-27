@@ -9,6 +9,7 @@ class Map(Block):
     tiles    = Attr(str, "liberty")         # the map's look — liberty (colours, the default), bright, positron (quiet grey)
     pitch    = Attr(float, 0)               # tilt, in degrees — 0 seen from above
     bearing  = Attr(float, 0)               # rotation, in degrees — 0 north up
+    past     = Attr(str)                    # the place as it was — "1900, 1955": those years and today, a word each; the first one opens
     fit      = Attr(bool, True)             # frames all the markers; false keeps lat, lng and zoom
     engine   = Attr(str)                    # leaflet draws it with Leaflet and OpenStreetMap instead
     bindicon = Attr(str, "📍")              # the dot the form moves
