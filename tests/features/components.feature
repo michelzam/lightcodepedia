@@ -924,7 +924,7 @@ Feature: Component gallery behaviors
     And I wait for the page to be interactive
     Then the map of "ballparks_map" has the pins "Fenway Park, Wrigley Field, Dodger Stadium, Camden Yards, T-Mobile Park, American Family Field, Citi Field"
     And every pin of "ballparks_map" stands inside its map
-    And the views of "ballparks_map" are "Rows, Columns, Chart, Map"
+    And the views of "ballparks_map" are "Rows, Columns, Chart, Map, Calendar"
     And a check still counts 7 rows in "ballparks_map"
     And on a phone the name of the lit pin of "ballparks_map" is not cut
     When I tap the pin "American Family Field" of "ballparks_map"
@@ -955,6 +955,62 @@ Feature: Component gallery behaviors
     When I navigate to "/components/dataset"
     And I wait for the page to be interactive
     Then "ballparks_map" says the map cannot be drawn, and lists its 7 rows
+
+  Scenario: 📅 a grid as a calendar — each row on its day, the day's rows under it, the month follows the pick
+    Michel, 2026-12-27: "How about a calendar view?" → "go calendar view, with the typical week".
+    Given today is "2027-03-03"
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the calendar "semester_cal" shows "Mar 2027" with "10: Quiz 2 | 12: Course survey, 10:00 Demo — team A, 10:30 Demo — team B, +2 more | 22: Break starts"
+    And a check still counts 13 rows in "semester_cal"
+    When in the calendar "semester_cal" I press "+2 more"
+    Then under "semester_cal" stand the rows "Course survey, Demo — team A, Demo — team B, Demo — team C, Demo — team D"
+    When in the calendar "semester_cal" I press "the month after"
+    Then the calendar "semester_cal" shows "Apr 2027" with "16: Quiz 3"
+    And "semester_cal" is as tall as it was in March
+    When in the calendar "semester_cal" I press "Today"
+    And in the calendar "semester_cal" I press "Quiz 2"
+    And I pick the row after in "semester_cal"
+    Then the day picked in "semester_cal" is "Friday, Mar 12, 2027 · 5"
+    When I play "semester_cal" up to "Feb 12"
+    Then the calendar "semester_cal" shows "Feb 2027" with "5: Team formed | 12: Quiz 1"
+    When I stop "semester_cal"
+    Then the calendar "semester_cal" shows "Mar 2027" with "10: Quiz 2 | 12: Course survey, 10:00 Demo — team A, 10:30 Demo — team B, +2 more | 22: Break starts"
+
+  Scenario: 📅 it opens on the nearest month that holds rows, and on a phone a day is dots, then its rows
+    Given today is "2026-12-27"
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the calendar "semester_cal" shows "Jan 2027" with "25: First day of class"
+    When I am on a narrow screen
+    Then the days of "semester_cal" show dots, not names
+    When I tap the day "2027-01-25" of "semester_cal"
+    Then under "semester_cal" stand the rows "First day of class"
+
+  Scenario: 📅 one calendar, several clocks — Milwaukee and Paris, summer time counted
+    Michel, 2026-12-27: "Make sure the calendar has multiple timezones (ex mke & paris) configurables".
+    Given today is "2027-03-03"
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And a grid of calls stands on the page, for "Milwaukee: America/Chicago, Paris"
+    Then the calendar "plain_calls" shows "Mar 2027" with "11: 10:00 Before | 15: 10:00 Between | 28: Fair | 31: 20:00 Late"
+    When in the calendar "plain_calls" I press "Paris"
+    Then the calendar "plain_calls" shows "Mar 2027" with "11: 17:00 Before | 15: 16:00 Between | 28: Fair"
+    When in the calendar "plain_calls" I press "the month after"
+    Then the calendar "plain_calls" shows "Apr 2027" with "1: 03:00 Late"
+    When in the calendar "plain_calls" I press "03:00 Late"
+    Then the hours under "plain_calls" read "03:00 Paris · 20:00 Milwaukee (Wed)"
+    When a grid of calls stands on the page, for "Atlantis"
+    Then "plain_calls" warns that "Atlantis" is no time zone
+
+  Scenario: 📅 days of the week make a typical week, as a marketplace writes them
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the week "my_week_cal" shows "Mon: 06:00 Early run | Tue: 16:00 Study group, 18:30 Chess club | Thu: 17:00 Pickup soccer | Sat: 09:00 Farmers market, 10:00 Gym with Riley | Sun: Family dinner"
+    When a grid of offers stands on the page, one of them "any evening"
+    And I show "plain_offers" as "Calendar"
+    Then the week "plain_offers" shows "Wed: 19:00 Guitar | Fri: Bike repair" and says "1 with no day of the week, not drawn"
+    And "tickets_grid" does not offer "Calendar"
 
   Scenario: ▶ the rows come in by their dates, in every view, and a check still reads them all
     Michel, 2026-12-24: "add a play button when there is a timestamp or date column to animate it … I expect

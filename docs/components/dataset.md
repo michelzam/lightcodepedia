@@ -664,7 +664,7 @@ Feature: A class wears a dataset
 
 ## 👁 One button for every view
 
-The same rows can be seen six ways, and one discreet button in the grid's
+The same rows can be seen seven ways, and one discreet button in the grid's
 corner offers them. It wears the icon of the view that is on; tap it:
 
 | View | Offered when | What the reader picks |
@@ -675,6 +675,7 @@ corner offers them. It wears the icon of the view that is on; tap it:
 | 🕸 **Graph** | two columns can be the ends of a link | where each row starts and ends, ⇄, what an arrow says |
 | 📊 **Chart** | a state, an enum, a reference, a date or a text that comes back | one bar per what, its height, bars or a line |
 | 🗺️ **Map** | the rows hold a `lat` and a `lng` | nothing |
+| 📅 **Calendar** | the rows hold a date, or a day of the week | which one, when there are several |
 
 Nothing to write: every grid with a `source=` has it, unless rows are all it
 can show. The reader's choice is kept on their device, and a check reads the
@@ -1025,6 +1026,82 @@ class Ballpark(Object, source="ballparks"):
 
 For places with no grid, or a point that moves, use [Map](/components/map).
 
+## 📅 A grid as a calendar
+
+Rows that hold a **date** can be seen on their days: the view's button offers it
+by itself, and `view="calendar" by="due"` starts there, on that column.
+
+```yaml
+- { what: First day of class, due: "2027-01-25", kind: class }
+- { what: Team formed, due: "2027-02-05", kind: project }
+- { what: Quiz 1, due: "2027-02-12", kind: quiz }
+- { what: Pitch, due: "2027-02-26", kind: project }
+- { what: Quiz 2, due: "2027-03-10", kind: quiz }
+- { what: Demo — team A, due: "2027-03-12 10:00", kind: project }
+- { what: Demo — team B, due: "2027-03-12 10:30", kind: project }
+- { what: Demo — team C, due: "2027-03-12 11:00", kind: project }
+- { what: Demo — team D, due: "2027-03-12 11:30", kind: project }
+- { what: Course survey, due: "2027-03-12", kind: class }
+- { what: Break starts, due: "2027-03-22", kind: class }
+- { what: Quiz 3, due: "2027-04-16", kind: quiz }
+- { what: Final project, due: "2027-05-07", kind: project }
+```
+{: .dataset #semester format="yaml" }
+
+```python
+class Deadline(Object, source="semester"):
+    """⏰ Something due, on its day."""
+    what = Attr(str)
+    due = Attr(str)
+    kind = Attr(str, enum=["class:slategray:", "quiz:crimson:", "project:royalblue:"])
+```
+{: .model }
+
+[the semester's deadlines](#)
+{: .datagrid source="Deadline" view="calendar" by="due" timezones="Milwaukee: America/Chicago, Paris: Europe/Paris" #semester_cal }
+
+- **Tap a row** to pick it: its day's rows are listed under the calendar, and a
+  form that follows the grid follows it. Tap a day, or **+2 more**, for the whole day.
+- **‹ ›** change the month and **Today** comes back. It opens on this month when
+  it holds rows, else on the nearest one that does.
+- On a phone a day shows dots; tap it to read its rows.
+- A row wears its color, a state's or an enum's, and its time when it has one.
+  A row with no date is counted under the calendar.
+
+### Several time zones
+
+A class in Milwaukee, a guest in Paris: **`timezones="Milwaukee: America/Chicago,
+Paris: Europe/Paris"`** puts one button per place on the calendar. Tap Paris, and
+every hour, and its day when it changes, is Paris's; the choice is kept on the
+reader's device. The list under the calendar says the hour in every place.
+
+- The **first** zone is the one the times are written in. A time that carries its
+  own zone (`2027-03-12T16:00Z`) is read as such.
+- The name before `:` is yours. A zone named after the city needs none: `Paris`.
+- Summer time is counted, on each date. A day with no hour is the same day everywhere.
+
+### A typical week
+
+When the column says a **day of the week** (`Mon 18:00`, `Saturday`, `Fri 6 pm`), the
+same view draws one week, Monday to Sunday, each day by the hour.
+
+```
+what,when,where
+Early run,Mon 06:00,lake path
+Chess club,Tue 18:30,library
+Study group,Tue 16:00,library
+Pickup soccer,Thu 17:00,north field
+Farmers market,Sat 09:00,main street
+Gym with Riley,Sat 10:00,campus gym
+Family dinner,Sunday,home
+```
+{: .dataset #my_week format="csv" }
+
+[my week](#)
+{: .datagrid source="my_week" view="calendar" by="when" #my_week_cal }
+
+The calendar only shows; a date is changed in the table or the form.
+
 ## ▶ Play the rows, in any view
 
 A grid whose rows hold a **date** wears **▶** beside its view's button. A tap,
@@ -1147,10 +1224,12 @@ Feature: A default can be a function
 | `.datagrid` | `height="…"` | px | A scrolling table with a sticky header instead of pages — wins over `rows` |
 | `.datagrid` | `url` column | URL string | Hidden column; makes rows clickable links |
 | `.datagrid` | UTC stamp cells | `…T…Z` strings | Print in the reader's local time, UTC on hover (data unchanged) |
-| `.datagrid` | `views="…"` | `rows, columns, crossref, graph, chart, map` | The views its corner button offers; all it can take unless said; one alone: no button |
+| `.datagrid` | `views="…"` | `rows, columns, crossref, graph, chart, map, calendar` | The views its corner button offers; all it can take unless said; one alone: no button |
 | `.datagrid` | `view="graph"` + `by="start, end"` | two columns | Each row a link between two nodes — see [A grid as a graph](#-a-grid-as-a-graph) |
 | `.datagrid` | `view="chart"` + `by="col"` | a field, or a date | A bar per value, or a line over the days — see [A grid as a chart](#-a-grid-as-a-chart) |
 | `.datagrid` | `view="map"` | — | A pin per place, for rows with `lat` and `lng` — see [A grid as a map](#-a-grid-as-a-map) |
+| `.datagrid` | `timezones="…"` | `Milwaukee: America/Chicago, Paris: Europe/Paris` | A calendar's clocks, the first the one its times are written in — see [Several time zones](#several-time-zones) |
+| `.datagrid` | `view="calendar"` + `by="due"` | a date, or a weekday | Each row on its day, in a month or a typical week — see [A grid as a calendar](#-a-grid-as-a-calendar) |
 | `.datagrid` | `measure="…"` | `count` · `sum(col)` · `avg(col)` · `min(col)` · `max(col)` · `rows` | What a graph's arrow or a chart's bar says; `rows` draws one arrow per row |
 | `.datagrid` | `type="…"` | `bar`, `line` | How a chart is drawn |
 | `.datagrid` | `play="…"` | a column, seconds, `false` | ▶ the rows come in by date, in any view; there by itself when a column holds dates |

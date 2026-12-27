@@ -1,4 +1,5 @@
 import re
+import datetime
 from behave import when, then
 from playwright.sync_api import expect
 
@@ -961,6 +962,8 @@ def _unfold_and_click(context, fid, css):
 
 @when('I run the feature "{fid}"')
 def step_run_feature_by_id(context, fid):
+    # the card is drawn after "load": clicking at once found nothing on a busy machine (2026-12-27)
+    context.page.locator('[data-lc-id="%s"]' % fid).first.wait_for(state="attached", timeout=20_000)
     got = _unfold_and_click(context, fid, ".lc-feature-run")
     assert got == "clicked", got
 
@@ -2931,3 +2934,99 @@ def step_gm_down(context):
 def step_gm_failed(context, gid, n):
     context.page.wait_for_function("(g) => (document.querySelector(g + ' .lc-dg-map') || {}).textContent?.includes('cannot be drawn')", arg=_g(gid), timeout=20_000)
     assert _in_sight(context, gid, ".lc-dg-gitem") == n
+
+
+# 📅 a grid as a calendar (2026-12-27) ───────────────────────────────
+@given('today is "{day}"')
+def step_cal_today(context, day):
+    y, m, d = [int(x) for x in day.split("-")]
+    context.page.clock.set_fixed_time(datetime.datetime(y, m, d, 18, 0, tzinfo=datetime.timezone.utc))
+
+
+def _cal(context, gid):
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-cchip", state="attached", timeout=20_000)
+    return context.page.evaluate("""(g) => [...document.querySelectorAll(g + ' .lc-dg-cday')].map(d =>
+      [d.querySelector('.lc-dg-cdn')?.textContent, [...d.querySelectorAll('.lc-dg-cchip, .lc-dg-cmore')].map(b => b.textContent).join(', ')]).filter(x => x[1]).map(x => x.join(': ')).join(' | ')""", _g(gid))
+
+
+@then('the calendar "{gid}" shows "{month}" with "{days}"')
+def step_cal_month(context, gid, month, days):
+    got = _cal(context, gid)
+    head = context.page.locator(_g(gid) + " .lc-dg-cnav b").inner_text()
+    assert (head, got) == (month, days), (head, got)
+
+
+@then('the week "{gid}" shows "{days}"')
+def step_cal_week(context, gid, days):
+    got = _cal(context, gid)
+    want, _, note = days.partition('" and says "')
+    assert got == want, got
+    assert context.page.locator(_g(gid) + " .lc-dg-cday").count() == 7
+    if note:
+        said = context.page.locator(_g(gid) + " .lc-dg-gnote").inner_text()
+        assert said == note, said
+
+
+@when('in the calendar "{gid}" I press "{name}"')
+def step_cal_press(context, name, gid):
+    box = context.page.locator(_g(gid) + " .lc-dg-cal")
+    context.cal_tall = box.evaluate("b => b.offsetHeight")
+    context.page.locator(_g(gid)).get_by_role("button", name=name, exact=True).first.click()
+
+
+@then('"{gid}" is as tall as it was in March')
+def step_cal_tall(context, gid):
+    now = context.page.locator(_g(gid) + " .lc-dg-cal").evaluate("b => b.offsetHeight")
+    assert now == context.cal_tall, (now, context.cal_tall)
+
+
+@when('I pick the row after in "{gid}"')
+def step_cal_next(context, gid):
+    context.page.evaluate("(g) => { document.querySelector(g)._lcRow.next(); }", _g(gid))
+
+
+@then('the day picked in "{gid}" is "{words}"')
+def step_cal_day(context, gid, words):
+    got = context.page.locator(_g(gid) + " .lc-dg-ghead").inner_text()
+    assert got == words, got
+
+
+@then('the days of "{gid}" show dots, not names')
+def step_cal_dots(context, gid):
+    assert _in_sight(context, gid, ".lc-dg-cchip") == 0 and _in_sight(context, gid, ".lc-dg-cdots") == 1
+
+
+@when('I tap the day "{day}" of "{gid}"')
+def step_cal_tap(context, day, gid):
+    context.page.locator(_g(gid) + f" .lc-dg-cday[data-day='{day}']").click()
+
+
+@when('a grid of offers stands on the page, one of them "any evening"')
+def step_cal_offers(context):
+    context.page.evaluate("""() => {
+      window.lcDatasets.offers = [{ what: "Guitar", when: "Wed 7 pm" }, { what: "Bike repair", when: "friday" }, { what: "Babysitting", when: "any evening" }];
+      const h = document.createElement('div'); h.innerHTML = '<p class="datagrid" source="offers" id="plain_offers"><a href="#">offers</a></p>';
+      document.querySelector("[data-lc-id='my_week_cal']").before(h); window.lcScanElement(h); }""")
+    context.page.wait_for_selector(_g("plain_offers") + " .lc-dg-viewbtn", timeout=10_000)
+
+
+@when('a grid of calls stands on the page, for "{zones}"')
+def step_cal_calls(context, zones):
+    context.page.evaluate("""(z) => {
+      const old = document.getElementById('calls_here'); if (old) old.remove();
+      window.lcDatasets.calls = [{ what: "Before", at: "2027-03-11 10:00" }, { what: "Between", at: "2027-03-15T15:00:00Z" }, { what: "Fair", at: "2027-03-28" }, { what: "Late", at: "2027-03-31 20:00" }];
+      const h = document.createElement('div'); h.id = 'calls_here'; h.innerHTML = '<p class="datagrid" source="calls" view="calendar" id="plain_calls" timezones="' + z + '"><a href="#">calls</a></p>';
+      document.querySelector("[data-lc-id='my_week_cal']").before(h); window.lcScanElement(h); }""", zones)
+    context.page.wait_for_selector(_g("plain_calls") + " .lc-dg-cal", timeout=10_000)
+
+
+@then('the hours under "{gid}" read "{words}"')
+def step_cal_hours(context, gid, words):
+    got = context.page.locator(_g(gid) + " .lc-dg-gitem:visible small").first.inner_text()
+    assert got == words, got
+
+
+@then('"{gid}" warns that "{zone}" is no time zone')
+def step_cal_odd(context, gid, zone):
+    said = context.page.locator(_g(gid) + " .lc-dg-gnote").inner_text()
+    assert f'"{zone}" is no time zone' in said, said
