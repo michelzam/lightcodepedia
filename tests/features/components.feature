@@ -1334,3 +1334,9 @@ Feature: Component gallery behaviors
     When I choose "Noon" in the outline
     Then the section "noon" is open, in sight and lit in the outline
     And the outline's list is closed
+
+  Scenario: No page's example closes its own box early
+    Michel, 2026-12-27: "page agent in the components looks a bit strange".
+    An example holding ``` blocks was itself fenced with ```: it ended at the
+    first inner block, and the rest of the page fell into a code block.
+    Then every example that holds a block is fenced longer than that block

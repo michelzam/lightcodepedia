@@ -229,7 +229,7 @@ temperature: 0.3
 above is never touched: give it a **cell expression** and the agent reads
 that VALUE at Ask time — no copy-paste, always current.
 
-```markdown
+````markdown
 ```markdown
 (the learner's draft)
 ```
@@ -239,7 +239,7 @@ that VALUE at Ask time — no copy-paste, always current.
 system: You are the coordinator. End with VERDICT: n/8.
 ```
 {: .agent #desk bound="{=cv1.source}" }
-```
+````
 
 The header says, in one line, what the agent reads — `🔗 reads cv1 ⓘ`, the
 components its expression reaches. Hover it, or tap it on a phone, and the

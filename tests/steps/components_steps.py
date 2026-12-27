@@ -3253,3 +3253,30 @@ def step_pair_go_on(context, gid, k):
 def step_pair_melts(context, title):
     context.page.wait_for_function("() => { const p = document.querySelector('.lc-dg-thennow.lc-dg-seen'), o = p && +p.lastChild.style.opacity; return p && o > 0.05 && o < 0.95; }", timeout=20_000, polling=50)
     context.page.wait_for_function("(t) => { const h = document.querySelector('.lc-dg-story h3'); return h && h.textContent === t && !document.querySelector('.lc-dg-thennow'); }", arg=title, timeout=20_000)
+
+
+# ── an example's fence outlasts the fences it shows (2026-12-27) ────────────
+@then("every example that holds a block is fenced longer than that block")
+def step_fences_nest(context):
+    import glob, os, re
+    docs = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "docs")
+    bad, seen = [], 0
+    for path in sorted(glob.glob(os.path.join(docs, "**", "*.md"), recursive=True)):
+        rel = os.path.relpath(path, docs)
+        if rel.split(os.sep)[0].startswith("_"):
+            continue
+        seen += 1
+        opened = None                       # (fence, line)
+        for i, line in enumerate(open(path, encoding="utf-8"), 1):
+            m = re.match(r"^(`{3,}|~{3,})\s*(\S*)", line)
+            if not m:
+                continue
+            fence, info = m.groups()
+            if opened is None:
+                opened = (fence, i)
+            elif fence[0] == opened[0][0] and len(fence) >= len(opened[0]):
+                if info:
+                    bad.append("%s:%d opens a block inside the one of line %d" % (rel, i, opened[1]))
+                opened = None if not info else opened
+    assert seen > 50, "only %d pages read" % seen
+    assert not bad, "\n".join(bad[:10])
