@@ -128,6 +128,11 @@ Auto-included by docs/_layouts/default.html.
 .lc-agent-own-msg { color: #b3261e; font-size: 0.85em; flex-basis: 100%; }
 .lc-agent-own-msg:empty { display: none; }
 .lc-agent-own-note { font-size: 0.8em; color: #555; margin: 0.2em 0 0; }
+.lc-agent-ring-row[data-off="1"] .lc-agent-ring-name, .lc-agent-ring-row[data-off="1"] .lc-agent-ring-held { color: #595959; }
+.lc-agent-ring-test { flex-basis: 100%; font-size: 0.85em; color: #555; overflow-wrap: anywhere; }
+.lc-agent-ring-test:empty { display: none; }
+.lc-agent-ring-test[data-ok="1"] { color: #2e7d32; }
+.lc-agent-ring-test[data-ok="0"] { color: #b3261e; }
 .lc-agent-ring-first { color: #b45309; font-size: 0.85em; font-weight: 600; }
 .lc-agent-ring-row button[type="button"] { background: white; color: #555; border: 1px solid #ccc; padding: 0.3em 0.7em; border-radius: 4px; cursor: pointer; font-size: 0.82em; }
 .lc-agent-ring-row button[type="button"]:hover { border-color: #0066cc; color: #0066cc; }
@@ -197,16 +202,40 @@ Auto-included by docs/_layouts/default.html.
      manager, keyed by provider so keychain entries never collide). The old
      silent borrow of the editor's GitHub PAT died with GitHub Models —
      a repo key is not a model key. */
-  var SHARED = { tokens: {}, listeners: [] };
+  var SHARED = { tokens: {}, off: {}, listeners: [] };
   /* Persisted per provider, like the course key (lc_ed_pat) — the energy
      key is saved once, at the join door or any desk, and every page after
      opens connected (Michel 2026-08-03: 'saved automatically as the other
      keys'). In-memory-only was the GitHub-PAT-era posture; an AI key is
      scoped to spending its own free quota, and re-pasting it on every page
      was the actual risk — learners give up. */
-  function getSharedToken(pid) {
+  function heldKey(pid) {
     if (SHARED.tokens[pid]) return SHARED.tokens[pid];
     try { return localStorage.getItem("lc_ai_key_" + pid) || null; } catch (e) { return null; }
+  }
+  /* HELD IS NOT ACTIVE (Michel, 2026-12-27: "an option to test and another
+     one to deactivate each key there, without removing it"). heldKey is what
+     the device keeps; getSharedToken is what may be USED — nothing, while the
+     key is deactivated. Every asker reads the second, so a deactivated key is
+     never spent: no ★, no fallback, no crew, no Doc. Only the ring, which
+     paints and tests it, reads the first. */
+  function isOff(pid) {
+    if (SHARED.off[pid] != null) return SHARED.off[pid];
+    try { return localStorage.getItem("lc_ai_off_" + pid) === "1"; } catch (e) { return false; }
+  }
+  function markOff(pid, off) {
+    SHARED.off[pid] = !!off;
+    try {
+      if (off) localStorage.setItem("lc_ai_off_" + pid, "1");
+      else localStorage.removeItem("lc_ai_off_" + pid);
+    } catch (e) {}
+  }
+  function getSharedToken(pid) { return isOff(pid) ? null : heldKey(pid); }
+  /* `stay` (4th word to the listeners): the hand is on the ring — repaint,
+     never fold it away */
+  function setActive(pid, on) {
+    markOff(pid, !on);
+    SHARED.listeners.forEach(function (cb) { try { cb(pid, getSharedToken(pid), '', true); } catch (e) {} });
   }
   /* `why` travels with a CLEARED key: the panel that discovers a dead key
      writes its explanation into .lc-agent-status, which lives inside the chat
@@ -214,7 +243,10 @@ Auto-included by docs/_layouts/default.html.
      reached the DOM and was erased in the same tick, so a learner was sent
      back to the paste box with no idea why. Hand the reason to the listeners
      and they can put it on the form that is actually asking. */
+  var TESTS = {};
   function setSharedToken(pid, v, why) {
+    if (!v || v !== heldKey(pid)) markOff(pid, false);   /* a new key is meant to be used; the same one keeps its state */
+    delete TESTS[pid];                                   /* a verdict belongs to the key it was given to */
     SHARED.tokens[pid] = v;
     try {
       if (v) localStorage.setItem("lc_ai_key_" + pid, v);
@@ -517,7 +549,7 @@ Auto-included by docs/_layouts/default.html.
       if (at >= 0) { try { localStorage.removeItem('lc_ai_model_' + id); } catch (e) {} }   /* a model you typed outranks one the desk healed to */
       writeOwns(list);
       applyOwn();
-      setSharedToken(id, key || getSharedToken(id) || NO_KEY);
+      setSharedToken(id, key || heldKey(id) || NO_KEY);
       if (at < 0) setFirst(id);      /* the engine you just added is the one you meant */
       return '';
     },
@@ -548,6 +580,12 @@ Auto-included by docs/_layouts/default.html.
     var ids = ringIds();
     for (var i = 0; i < ids.length; i++) if (getSharedToken(ids[i])) return ids[i];
     return '';
+  }
+  /* the keys kept but deactivated, and the one sentence that says so when
+     none is left to answer */
+  function restingIds() { return ringIds().filter(function (id) { return heldKey(id) && isOff(id); }); }
+  function restingLine() {
+    return restingIds().length ? 'Your keys are kept, and all deactivated. Activate one below to ask.' : '';
   }
   function setFirst(id) {
     try { if (id) localStorage.setItem('lc_ai_first', id); else localStorage.removeItem('lc_ai_first'); } catch (e) {}
@@ -711,7 +749,7 @@ Auto-included by docs/_layouts/default.html.
   window.lcAgentAsk = function (cfg, userText) {
     cfg = cfg || {};
     var tok = getSharedToken(resolveEngine(cfg).id);
-    if (!tok) return Promise.resolve({ text: '', error: 'no AI key on this device', unsent: true });
+    if (!tok) return Promise.resolve({ text: '', error: restingIds().length ? 'every AI key on this device is deactivated (🔑 to activate one)' : 'no AI key on this device', unsent: true });
     return (window.lcProvidersReady || Promise.resolve()).then(function () { return ask(tok, cfg, userText, null); });
   };
 
@@ -960,7 +998,16 @@ Auto-included by docs/_layouts/default.html.
     ready: function () { return !!firstHeld(DEFAULT_PROVIDER); },
     /* a key pasted at a door or the guide goes to the engine the ring names
        for this learner — the same identity the agents will look under */
-    connect: function (key) { if (key) setSharedToken(window.lcBotAsk.engine().id, String(key).trim()); },
+    connect: function (key) {
+      if (!key) return;
+      var id = window.lcBotAsk.engine().id;
+      markOff(id, false);
+      setSharedToken(id, String(key).trim());
+    },
+    /* keys kept but deactivated: a door offers to activate one, rather than
+       ask for a key the device already holds */
+    resting: function () { return restingIds().map(function (id) { return { id: id, name: PROVIDERS[id].name || id }; }); },
+    activate: function (id) { setActive(id, true); },
     disconnect: function () { setSharedToken(window.lcBotAsk.engine().id, null); },
     onChange: onSharedTokenChange,
     ask: function (botName, question, opts) {
@@ -1227,6 +1274,41 @@ Auto-included by docs/_layouts/default.html.
         '<p class="lc-agent-own-note">Kept on this device only, never in a file: address, model and key. The key is sent to that address alone. A model on this computer: http://localhost:…/v1, no key needed. Another plain http:// address works only once your browser allows insecure content for this site.</p>' +
       '</details>';
   }
+  /* 🧪 TEST ONE KEY: a tiny question, asked the way every agent asks (same
+     wire, same retry, same healing of a retired model) — a list of models
+     would answer some engines without looking at the key. `fallback: id`
+     leaves the ladder nobody else to turn to: the verdict is this key's own.
+     A refused key is reported and KEPT; removing it is the person's call. */
+  function testLine(id) {
+    var t = TESTS[id];
+    return !t ? '' : t.busy ? '… testing' : t.text;
+  }
+  function showTest(id) {
+    document.querySelectorAll('.lc-agent-ring-row').forEach(function (row) {
+      if (row.getAttribute('data-pid') !== id) return;
+      var out = row.querySelector('.lc-agent-ring-test'), btn = row.querySelector('[data-test]');
+      if (!out) return;
+      out.textContent = testLine(id);
+      out.setAttribute('data-ok', TESTS[id] && !TESTS[id].busy ? (TESTS[id].ok ? '1' : '0') : '');
+      if (btn) btn.disabled = !!(TESTS[id] && TESTS[id].busy);
+    });
+  }
+  function testKey(id, cfg) {
+    var key = heldKey(id), t0 = Date.now(), mine = { busy: true };
+    if (!key || (TESTS[id] && TESTS[id].busy)) return;
+    TESTS[id] = mine;
+    showTest(id);
+    var probe = { system: 'Answer with one word.', provider: id, exact: true, fallback: id, max_tokens: 64 };
+    if (id === 'custom') { probe.base_url = cfg.base_url; probe.model = cfg.model; }
+    ask(key, probe, 'Say ok.', null).then(function (r) {
+      if (r.usage && window.lcTokens) window.lcTokens.add(r.usage);
+      if (TESTS[id] !== mine) return;          /* the key changed meanwhile */
+      TESTS[id] = r.error
+        ? { ok: false, text: '✗ ' + (r.unauthorized ? 'Key refused (401) by ' + resolveEngine(probe).host + '. It is kept: forget it to paste another.' : r.error) }
+        : { ok: true, text: '✓ works · ' + ((r.engine && r.engine.model) || '') + ' · ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s' + (r.healed ? ' · 🩹 ' + r.healed : '') };
+      showTest(id);
+    });
+  }
   function paintRing(panel, cfg) {
     var box = panel.querySelector('.lc-agent-ring');
     if (!box) return;
@@ -1235,18 +1317,21 @@ Auto-included by docs/_layouts/default.html.
     var star = firstHeld(cfg.provider || DEFAULT_PROVIDER);
     box.innerHTML = ids.map(function (id) {
       var pv = PROVIDERS[id] || {};
-      var held = !!getSharedToken(id);
+      var held = !!heldKey(id), off = held && isOff(id);
       var name = escapeHtml(pv.name || id) + (pv.free ? '<small>free tier</small>' : '') +
         (pv.own && ownIsPlainHttp(pv.base) ? '<small class="lc-agent-own-http" title="' + escapeHtml(OWN_HTTP_HINT) + '">⚠ http</small>' : '');
-      return '<form class="lc-agent-ring-row" data-pid="' + escapeHtml(id) + '" data-held="' + (held ? '1' : '0') + '" autocomplete="on">' +
+      return '<form class="lc-agent-ring-row" data-pid="' + escapeHtml(id) + '" data-held="' + (held ? '1' : '0') + '"' + (off ? ' data-off="1"' : '') + ' autocomplete="on">' +
         '<span class="lc-agent-ring-name">' + (held && id === star ? '★ ' : '') + name + '</span>' +
         '<input type="text" name="username" value="lc-' + escapeHtml(id) + '" autocomplete="username" tabindex="-1" readonly aria-label="Key account name, used by your password manager">' +
         (held
-          ? '<span class="lc-agent-ring-held">' + (getSharedToken(id) === NO_KEY ? '✓ no key needed' : '✓ key saved') + '</span>' +
-            (id === star ? '<span class="lc-agent-ring-first">answers first</span>'
+          ? '<span class="lc-agent-ring-held">' + (off ? '⏸ deactivated' : heldKey(id) === NO_KEY ? '✓ no key needed' : '✓ key saved') + '</span>' +
+            (off ? '' : id === star ? '<span class="lc-agent-ring-first">answers first</span>'
                          : '<button type="button" data-first="' + escapeHtml(id) + '">★ answer first</button>') +
-            (getSharedToken(id) === NO_KEY ? '' : '<button type="button" data-forget="' + escapeHtml(id) + '">forget</button>') +
-            (pv.own ? '<button type="button" data-own-edit="' + escapeHtml(id) + '">edit</button><button type="button" data-own-remove="' + escapeHtml(id) + '">remove engine</button>' : '')
+            '<button type="button" data-test="' + escapeHtml(id) + '" title="Asks this engine one tiny question with this key">test</button>' +
+            '<button type="button" data-active="' + escapeHtml(id) + '" title="' + (off ? 'Use this key again' : 'Keep this key, and stop using it') + '">' + (off ? 'activate' : 'deactivate') + '</button>' +
+            (heldKey(id) === NO_KEY ? '' : '<button type="button" data-forget="' + escapeHtml(id) + '">forget</button>') +
+            (pv.own ? '<button type="button" data-own-edit="' + escapeHtml(id) + '">edit</button><button type="button" data-own-remove="' + escapeHtml(id) + '">remove engine</button>' : '') +
+            '<span class="lc-agent-ring-test" role="status" aria-live="polite"></span>'
           : '<input type="password" name="password" class="lc-agent-token" autocomplete="current-password" placeholder="' + escapeHtml(pv.key_hint || 'sk-...') + '" required aria-label="' + escapeHtml(pv.key_name || id) + '">' +
             '<button type="submit">Save</button>' +
             (pv.key_url ? '<a class="lc-agent-help" href="' + escapeHtml(pv.key_url) + '" target="_blank" rel="noopener">get a key</a>' : '') +
@@ -1280,6 +1365,18 @@ Auto-included by docs/_layouts/default.html.
     });
     box.querySelectorAll('[data-forget]').forEach(function (b) {
       b.addEventListener('click', function () { setSharedToken(b.getAttribute('data-forget'), null); });
+    });
+    box.querySelectorAll('[data-test]').forEach(function (b) {
+      showTest(b.getAttribute('data-test'));   /* a verdict survives a repaint */
+      b.addEventListener('click', function () { testKey(b.getAttribute('data-test'), cfg); });
+    });
+    box.querySelectorAll('[data-active]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-active');
+        setActive(id, isOff(id));
+        /* the repaint replaced the button: the keyboard stays on it */
+        var again = box.querySelector('[data-active="' + id + '"]'); if (again) again.focus();
+      });
     });
     box.querySelectorAll('[data-first]').forEach(function (b) {
       b.addEventListener('click', function () { setFirst(b.getAttribute('data-first')); });
@@ -1318,7 +1415,7 @@ Auto-included by docs/_layouts/default.html.
     var paint = function () { paintRing(auth, cfg); };
     auth.hidden = held();
     key.addEventListener('click', function () { auth.hidden = !auth.hidden; key.classList.remove('lc-agent-key-alert'); paint(); });
-    onSharedTokenChange(function () { paint(); if (held()) auth.hidden = true; });
+    onSharedTokenChange(function (pid, v, why, stay) { paint(); if (!held()) auth.hidden = false; else if (!stay) auth.hidden = true; });
     /* the ring arriving late folds a desk that holds a key; it never unfolds one */
     document.addEventListener('lc-providers', function () { paint(); if (held()) auth.hidden = true; });
     paint();
@@ -1982,7 +2079,7 @@ Auto-included by docs/_layouts/default.html.
       authMsg.hidden = !why;
     }
     function showChat() { authForm.hidden = true; body.hidden = false; sayOnForm(''); }
-    function showAuth(why) { paintRing(panel, cfg); authForm.hidden = false; body.hidden = true; sayOnForm(why); }
+    function showAuth(why) { paintRing(panel, cfg); authForm.hidden = false; body.hidden = true; sayOnForm(why || restingLine()); }
 
     // Initial state from the ring: any held key opens the desk
     paintRing(panel, cfg);
@@ -1990,8 +2087,14 @@ Auto-included by docs/_layouts/default.html.
     document.addEventListener('lc-providers', function () { paintRing(panel, cfg); });
 
     // React to any desk changing any key: the ring repaints, the door follows
-    onSharedTokenChange(function(pid, v, why){
+    onSharedTokenChange(function(pid, v, why, stay){
       paintRing(panel, cfg);
+      /* a key (de)activated: the ring stays open under the hand, and the
+         last answer stays on the page */
+      if (stay) {
+        if (myToken()) { body.hidden = false; sayOnForm(''); } else showAuth();
+        return;
+      }
       /* the reason rides along, because this repaint is what used to erase it */
       if (myToken()) { if (authForm.hidden === false && !why) showChat(); }
       else { response.innerHTML = ''; status.innerHTML = ''; showAuth(why); }

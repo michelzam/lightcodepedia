@@ -1074,6 +1074,17 @@ come beside it, or under it on a phone.
   photo: https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Milwaukee_August_2023_30_%28North_Point_Water_Tower%29.jpg/500px-Milwaukee_August_2023_30_%28North_Point_Water_Tower%29.jpg
   lat: 43.05971
   lng: -87.87987
+- title: A banker's palace
+  year: 1876
+  note: "Built of grey sandstone for Alexander Mitchell, who came from Scotland and made a fortune here. The telegraph poles, the horses and the mud are gone; **the building is not**."
+  credit: "W. H. Sherman, 19th century, public domain"
+  now_credit: "Freekee, 2009, public domain"
+  photo: https://upload.wikimedia.org/wikipedia/commons/thumb/b/bd/Milwaukee_Mitchell_Building.jpg/960px-Milwaukee_Mitchell_Building.jpg
+  now: https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Mitchell_Building_Mke_May09.jpg/960px-Mitchell_Building_Mke_May09.jpg
+  match: "10 40, 90 40, 90 78, 10 78 = 8.7 41.2, 90.6 40.9, 92.8 92.1, 6.4 89.3"
+  bearing: 140
+  lat: 43.03722
+  lng: -87.90861
 - title: The lighthouse steps back
   year: 1888
   note: "The bluff was wearing away, so a new tower rose **100 feet inland**, with the lantern room of 1855 on top. In 1912 it was raised again, above the trees."
@@ -1088,6 +1099,17 @@ come beside it, or under it on a phone.
   photo: https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Lake_Front_Depot_1898_LOC_ds.00203.jpg/960px-Lake_Front_Depot_1898_LOC_ds.00203.jpg
   lat: 43.03894
   lng: -87.89972
+- title: A tower for the city
+  year: 1895
+  note: "City Hall stayed the tallest building in Milwaukee until 1973. Same street, same tower: the shop signs left, the cars came."
+  credit: "Detroit Photographic Co., about 1900, public domain"
+  now_credit: "Zonafan39, 2013, CC BY-SA 3.0"
+  photo: https://upload.wikimedia.org/wikipedia/commons/4/4f/Milwaukee_City_Hall_Old_Public_Domain_Photo.jpg
+  now: https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Milwaukee_City_Hall_from_the_south.jpg/960px-Milwaukee_City_Hall_from_the_south.jpg
+  match: "43.3 34, 50.6 34, 49.3 66.2, 44 66.2 = 42.5 26.1, 58.3 26, 55.3 75.2, 43.4 75.2"
+  bearing: -34
+  lat: 43.0417
+  lng: -87.9098
 - title: The bridge to nowhere opens
   year: 1977
   note: "Built from 1970 to 1972, the Hoan Bridge waited five years for its roads. People called it *the bridge to nowhere*."
@@ -1105,7 +1127,7 @@ come beside it, or under it on a phone.
 ```
 {: .dataset #lakefront format="yaml" }
 
-[Milwaukee, along the lake](#)
+[Milwaukee, then and now](#)
 {: .datagrid source="lakefront" view="map" flyover="true" height="300" #lakefront_walk }
 
 - **The columns** it reads: `title` (or `name`), `photo` (or `image`), `note`,
@@ -1115,9 +1137,19 @@ come beside it, or under it on a phone.
 - **To tell it live**: ❚❚ holds the show and the turn, **← →** or a swipe on the
   card go from stop to stop, **✕** or Escape leaves. The last stop stays until
   you do.
-- Each stop lasts ten seconds; `play="rows, 90"` makes the whole walk last 90.
+- Each stop lasts ten seconds, fourteen when the walk has a then and now;
+  `play="rows, 90"` makes the whole walk last 90.
 - `zoom`, `pitch` and `bearing` columns say how one place is seen.
 - Any walk on a map can go there: **⛶** in the bar, while it plays.
+- **Then and now**: a row with a `now` picture beside its `photo` — the same view,
+  today. The map gets there and looks the same way (`bearing`, 0 is north), the
+  old picture comes over it, melts into today's, and the walk flies on. The slider
+  in the card goes back and forth between the two. Two rows here do it: *A banker's
+  palace* and *A tower for the city*.
+- **To lay one picture on the other**, give `match` four points seen on both, in %
+  from the left and from the top: `"x y, x y, x y, x y = x y, x y, x y, x y"`, the
+  old picture first. Take them on one flat side, such as the corners of a façade.
+  `now_credit` says who took today's.
 - The buildings are plain volumes, and today's only: on a map of the
   [past](#the-past) the ground is flat.
 

@@ -2280,6 +2280,20 @@ Auto-included by docs/_layouts/default.html.
         askDoc(elId, av, q);
       });
       setTimeout(function () { ta.focus(); }, 50);
+    } else if (window.lcBotAsk && window.lcBotAsk.resting && window.lcBotAsk.resting().length) {
+      /* keys kept but deactivated (Michel, 2026-12-27): offer them, never
+         ask for a key this device already holds */
+      panel.innerHTML = '<p class="lc-guide-ask-hint">Your AI keys are kept, and all deactivated.</p><div class="lc-guide-ask-row"></div>';
+      window.lcBotAsk.resting().forEach(function (e) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = 'Activate ' + e.name;
+        b.addEventListener('click', function () {
+          window.lcBotAsk.activate(e.id);
+          panel.remove();
+          openAskPanel(elId, av);   /* reopen in question state */
+        });
+        panel.querySelector('.lc-guide-ask-row').appendChild(b);
+      });
     } else {
       /* the brain names its own provider: the guide must ask for the SAME
          key the agents use, under the SAME keychain identity, or the

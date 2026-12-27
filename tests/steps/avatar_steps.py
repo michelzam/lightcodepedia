@@ -628,3 +628,21 @@ def step_bubble_on_screen(context):
     }""", context.lc_bubble_of)
     assert got["top"] >= 0, "the bubble is cut at the top of the screen: %r" % got
     assert got["top"] >= got["charBottom"] - 2 and got["bottom"] <= got["h"], "the bubble did not move under the character: %r" % got
+
+
+# ── keys kept but deactivated, at the guide's door (2026-12-27) ─────────────
+@then('the ask panel offers "{label}" and no box for a key')
+def step_panel_offers(context, label):
+    panel = context.page.locator(".lc-guide-ask")
+    expect(panel.get_by_role("button", name=label)).to_be_visible()
+    expect(panel.locator("input")).to_have_count(0)
+
+
+@when('I take the ask panel\'s "{label}"')
+def step_panel_take(context, label):
+    context.page.locator(".lc-guide-ask").get_by_role("button", name=label).click()
+
+
+@then("the ask panel is ready for a question")
+def step_panel_ready(context):
+    expect(context.page.locator(".lc-guide-ask textarea")).to_be_visible()

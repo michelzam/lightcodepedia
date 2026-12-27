@@ -379,7 +379,7 @@ The check is live truth against the API, never cached. Done steps reopen via
     /* the energy key as the DEVICE already holds it — agent.md owns the slot,
        so ask it; the raw read is the fallback when the engine isn't on the page */
     function haveEnergyKey() {
-      if (window.lcBotAsk && window.lcBotAsk.ready) { try { return !!window.lcBotAsk.ready(); } catch (e) {} }
+      if (window.lcBotAsk && window.lcBotAsk.ready) { try { return !!window.lcBotAsk.ready() || window.lcBotAsk.resting().length > 0; } catch (e) {} }
       try { return !!localStorage.getItem("lc_ai_key_" + ENERGY.id); } catch (e) { return false; }
     }
 

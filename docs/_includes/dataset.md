@@ -257,6 +257,14 @@ button.lc-dg-cdn { cursor: pointer; color: #1f2937; font-weight: 600; }
   @keyframes lc-dg-tell { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
 }
 @media (prefers-reduced-motion: reduce) { .lc-dg-story article { animation: none; } }
+/* 🕰 THEN AND NOW: the old picture over the place it shows, melting into today's */
+.lc-dg-thennow { position: absolute; z-index: 3; overflow: hidden; border-radius: 10px; background: #0f172a; box-shadow: 0 10px 40px rgba(15,23,42,.45); opacity: 0; transform: scale(.94); transition: opacity .9s, transform .9s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+.lc-dg-thennow.lc-dg-seen { opacity: 1; transform: none; }
+.lc-dg-thennow img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; max-width: none; margin: 0; transform-origin: 0 0; }
+.lc-dg-melt { display: flex; align-items: center; gap: .6em; margin: .7em 0 0; font-size: .85em; color: #475569; }
+.lc-dg-melt input { flex: 1; min-width: 0; height: 28px; margin: 0; accent-color: #0066cc; }
+.lc-dg-told small { display: block; margin: .5em 0 0; font-size: .72em; color: #64748b; }
+@media (prefers-reduced-motion: reduce) { .lc-dg-thennow { transform: none; transition: none; } }
 /* a row on its way from one view to the next */
 .lc-dg-ghost { position: fixed; z-index: 900; box-sizing: border-box; pointer-events: none; overflow: hidden; background: #fff; border: 1px solid #cbd5e1; border-left: 4px solid var(--lc-day, #94a3b8); border-radius: 6px; color: #1f2937; font: 600 12px/20px system-ui, sans-serif; padding: 0 .4em; white-space: nowrap; box-shadow: 0 2px 8px rgba(15,23,42,.14); }
 .lc-dg-cdots { display: none; gap: 3px; justify-content: center; pointer-events: none; }
@@ -2810,7 +2818,53 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     /* 🎬 IMMERSIVE (Michel, 2026-12-27: "showing events with images and notes in an emersing way" → "Go
        immersive walk"): the walk takes the whole screen — flyover="true" at once, else ⛶ in the show's
        bar. The browser's top layer holds it (popover), so no frame, tab or column of the page cuts it */
-    var immersed = false, story = null, storyRow = null;
+    var immersed = false, story = null, storyRow = null, pair = null;
+    /* 🕰 THEN AND NOW (Michel, 2026-12-27: "position the camera as the bearing and morph them, from past to
+       present, then fly over the next photo"): a row with a `now` picture beside its `photo`. The map gets
+       there first, looking the same way; the old picture comes over it, melts into today's, and leaves with
+       the stop. `match` says four points seen on both, in % — "x y, x y, x y, x y = x y, x y, x y, x y",
+       old first — and today's picture is laid on the old one by them */
+    function pairFit(P, Q) {   /* the plane that carries the four points Q onto P, as CSS writes it */
+      var M = [], i, j, k;
+      for (i = 0; i < 4; i++) { var x = Q[i][0], y = Q[i][1], u = P[i][0], v = P[i][1]; M.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]); }
+      for (i = 0; i < 8; i++) {
+        for (k = i, j = i + 1; j < 8; j++) if (Math.abs(M[j][i]) > Math.abs(M[k][i])) k = j;
+        var t = M[i]; M[i] = M[k]; M[k] = t; if (Math.abs(M[i][i]) < 1e-9) return "";   /* three of them in line: no plane */
+        for (j = 0; j < 8; j++) if (j !== i) { var f = M[j][i] / M[i][i]; for (k = i; k < 9; k++) M[j][k] -= f * M[i][k]; }
+      }
+      var h = M.map(function (m, n) { return m[8] / m[n]; });
+      return "matrix3d(" + [h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, 1].join(",") + ")";
+    }
+    function pairOf(r, pic, now, host, slide) {
+      var box = document.createElement("div"), a = new Image(), b = new Image(), mine = { hand: false }, got = 0, timer = 0;
+      box.className = "lc-dg-thennow"; box.setAttribute("aria-hidden", "true"); b.alt = a.alt = ""; box.appendChild(b); box.appendChild(a);
+      var pts = String(r.match || "").split("=").map(function (h) { return h.split(",").map(function (q) { return q.trim().split(/\s+/).map(Number); }).filter(function (q) { return q.length === 2 && q.every(isFinite); }); });
+      var four = pts.length === 2 && pts[0].length === 4 && pts[1].length === 4;
+      function wide(P) { return Math.abs(P.reduce(function (t, q, k) { var n = P[(k + 1) % 4]; return t + q[0] * n[1] - n[0] * q[1]; }, 0)); }
+      var far = four && wide(pts[1]) < wide(pts[0]);   /* the photo taken closer is the frame, so that the other fills it to the edges */
+      function fit() {   /* as large as the place beside the card allows, the frame's own shape */
+        if (got < 2 || !story) return;
+        var f = four && !far ? b : a, g = f === a ? b : a, F = pts[f === a ? 0 : 1], G = pts[f === a ? 1 : 0];
+        var phone = window.innerWidth <= 700, H = host.clientHeight - (pBar ? pBar.offsetHeight : 0), top = phone ? 58 : 20, w = phone ? host.clientWidth - 16 : host.clientWidth - story.offsetWidth - 60, h = (phone ? H - story.offsetHeight - 18 : H - 20) - top;
+        var k = f.naturalWidth / f.naturalHeight, bw = Math.min(w, h * k), bh = bw / k;
+        box.style.width = bw + "px"; box.style.height = bh + "px"; box.style.left = (phone ? 8 : 20) + (w - bw) / 2 + "px"; box.style.top = top + (h - bh) / 2 + "px";
+        if (!four) return;
+        var gh = bw * g.naturalHeight / g.naturalWidth, m = pairFit(F.map(function (q) { return [q[0] * bw / 100, q[1] * bh / 100]; }), G.map(function (q) { return [q[0] * bw / 100, q[1] * gh / 100]; }));
+        if (m) { g.style.height = gh + "px"; g.style.transform = m; }
+      }
+      mine.melt = function (v) { v = Math.max(0, Math.min(1, v)); a.style.opacity = 1 - v; slide.value = Math.round(v * 100); slide.setAttribute("aria-valuetext", v < .5 ? "then" : "now"); };
+      mine.show = function (on) { box.classList.toggle("lc-dg-seen", on && got === 2); };
+      mine.at = function (u, last) {   /* the stop's own clock, 0 to 1: the flight, the old picture, the melt, today's, the way out */
+        if (u > .34) mine.show(last || u < .95);
+        if (!mine.hand) mine.melt((u - .5) / .28);
+      };
+      mine.soon = function (ms) { clearTimeout(timer); timer = setTimeout(function () { mine.show(true); }, ms); };   /* led by hand: it comes, and waits for the slider */
+      mine.end = function () { clearTimeout(timer); window.removeEventListener("resize", fit); box.classList.remove("lc-dg-seen"); setTimeout(function () { box.remove(); }, 900); if (pair === mine) pair = null; };
+      slide.addEventListener("input", function () { mine.hand = true; mine.melt(slide.value / 100); mine.show(true); });
+      [a, b].forEach(function (x) { x.onload = function () { got++; fit(); }; x.onerror = function () { slide.parentNode.remove(); mine.end(); }; });
+      a.src = r[pic]; b.src = r[now]; window.addEventListener("resize", fit); host.appendChild(box); mine.melt(0);
+      return mine;
+    }
     function immerse() {
       if (immersed) return; immersed = true;
       el.classList.add("lc-dg-immersed"); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", gridTitle || bindId);
@@ -2824,7 +2878,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       el.classList.remove("lc-dg-immersed"); ["role", "aria-modal", "aria-label"].forEach(function (k) { el.removeAttribute(k); });
       document.documentElement.style.overflow = "";
       document.removeEventListener("keydown", wideKeys, true); document.removeEventListener("focusin", wideFocus);
-      if (story) story.remove(); story = storyRow = null;
+      if (story) story.remove(); story = storyRow = null; if (pair) pair.end();
       setTimeout(function () { var b = el.isConnected && el.querySelector(".lc-dg-playbtn"); if (b) { b.focus({ preventScroll: true }); el.scrollIntoView({ block: "nearest" }); } }, 0);
     }
     function wideKeys(e) {   /* ← → the stops, space holds, Escape leaves */
@@ -3411,7 +3465,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       function bitsOf(r, but) {   /* a row in a few words, its name first */
         return cols.filter(function (c) { return but.indexOf(c) < 0; }).map(function (c) {
           var f = gField(c), v = r[c];
-          if (v == null || v === "" || window.lcIsPicture && window.lcIsPicture(c, v)) return "";   /* a picture's address says nothing in a line of words */
+          if (v == null || v === "" || window.lcIsPicture && window.lcIsPicture(c, v) || r.now && c === "match") return "";   /* a picture's address says nothing in a line of words */
           return f && f.state ? window.lcStateLook(model, v).label : f && f.dress ? window.lcEnumLook(f, v).label : f && f.t === "datetime" ? window.lcTimeShort(v) : fText(r, c);
         }).filter(Boolean);
       }
@@ -3562,7 +3616,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           if (immersed) tell(i);
           var phone = window.innerWidth <= 700;
           if (playing.flown !== playing.k + "|" + immersed) { playing.flown = playing.k + "|" + immersed;   /* the rows repainted: the camera is already on its way */
-          mDraw.fly(p.id, { over: immersed, still: function () { return !playing || playing.paused; }, pad: !immersed || !story ? null : phone ? { bottom: Math.round(story.offsetHeight) + 10 } : { right: story.offsetWidth + 20 }, zoom: +sorted[i].zoom || 0, pitch: +sorted[i].pitch || 0, bearing: +sorted[i].bearing || 0, ms: playStop1() * 550 });
+          mDraw.fly(p.id, { over: immersed, still: function () { return !playing || playing.paused; }, pad: !immersed || !story ? null : phone ? { bottom: Math.round(story.offsetHeight) + 10 } : { right: story.offsetWidth + 20 }, zoom: +sorted[i].zoom || 0, pitch: +sorted[i].pitch || 0, bearing: +sorted[i].bearing || 0, ms: playStop1() * (pair ? 330 : 550) });
           mDraw.year(playYear(sorted[i])); }
         } else mDraw.light(p ? p.id : "");
         bodyEl.querySelector(".lc-dg-ghead").textContent = p ? (p.rows.length > 1 ? p.rows.length + " rows here" : "") : i >= 0 ? "no place, not drawn" : "";
@@ -3574,18 +3628,19 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (!story) {
           story = document.createElement("div"); story.className = "lc-dg-story"; story.setAttribute("aria-live", "polite");
           var x0 = null;
-          story.addEventListener("pointerdown", function (e) { x0 = [e.clientX, e.clientY]; });
+          story.addEventListener("pointerdown", function (e) { x0 = e.target.tagName === "INPUT" ? null : [e.clientX, e.clientY]; });
           story.addEventListener("pointerup", function (e) {   /* a swipe on it: the next stop, or the one before */
             var dx = x0 ? e.clientX - x0[0] : 0, dy = x0 ? e.clientY - x0[1] : 0, k = playing && playing.k + (dx < 0 ? 1 : -1); x0 = null;
             if (playing && Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy) && k >= 0 && k < playing.n) el._lcPlayTo(k, true);
           });
         }
         if (story.parentNode !== bodyEl) bodyEl.appendChild(story);
-        if (storyRow === r) return; storyRow = r;
-        var pic = Object.keys(r).filter(function (c) { return window.lcIsPicture && window.lcIsPicture(c, r[c]); })[0], day = dayCols()[0], title = named(/^(title|name|what|event)$/i) || cols[0], note = named(/^(note|notes|story|text|description|words)$/i), by = named(/^credits?$/i), alt = named(/^alt$/i);
+        if (storyRow === r) return; storyRow = r; if (pair) pair.end();
+        var now = playNow(r), pic = Object.keys(r).filter(function (c) { return c !== now && window.lcIsPicture && window.lcIsPicture(c, r[c]); })[0], two = now && pic, day = dayCols()[0], title = named(/^(title|name|what|event)$/i) || cols[0], note = named(/^(note|notes|story|text|description|words)$/i), by = named(/^credits?$/i), alt = named(/^alt$/i);
         var a = document.createElement("article"), v = day && dayOf(r, day), when = !v && named(/^(year|when)$/i);
-        a.innerHTML = (pic ? "<figure><img src='" + esc(r[pic]) + "' alt='" + esc(alt ? r[alt] : "") + "' draggable='false'>" + (by ? "<figcaption>" + esc(r[by]) + "</figcaption>" : "") + "</figure>" : "")
-          + "<div class='lc-dg-told'>" + (v ? "<time>" + esc(dayName(msOf(v), "day") + ", " + v.slice(0, 4)) + "</time>" : when ? "<time>" + esc(r[when]) + "</time>" : "") + "<h3>" + esc(r[title]) + "</h3>" + (note ? "<div class='lc-dg-note'></div>" : "") + "</div>";
+        a.innerHTML = (pic && !two ? "<figure><img src='" + esc(r[pic]) + "' alt='" + esc(alt ? r[alt] : "") + "' draggable='false'>" + (by ? "<figcaption>" + esc(r[by]) + "</figcaption>" : "") + "</figure>" : "")
+          + "<div class='lc-dg-told'>" + (v ? "<time>" + esc(dayName(msOf(v), "day") + ", " + v.slice(0, 4)) + "</time>" : when ? "<time>" + esc(r[when]) + "</time>" : "") + "<h3>" + esc(r[title]) + "</h3>" + (note ? "<div class='lc-dg-note'></div>" : "")
+          + (two ? "<div class='lc-dg-melt'><span>then</span><input type='range' min='0' max='100' value='0' aria-label='from then to now'><span>now</span></div>" + (by || r.now_credit ? "<small>" + [by && "Then: " + r[by], r.now_credit && "Now: " + r.now_credit].filter(Boolean).map(esc).join("<br>") + "</small>" : "") : "") + "</div>";
         if (note) {
           var n = a.querySelector(".lc-dg-note"), words = String(r[note]), say = function () { n.innerHTML = window.lcSafeWords(window.marked.parse(words)); };
           n.innerHTML = "<p></p>"; n.firstChild.textContent = words;
@@ -3593,7 +3648,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         }
         var img = a.querySelector("img"); if (img) img.addEventListener("error", function () { img.closest("figure").remove(); });
         story.textContent = ""; story.appendChild(a);
-        var nx = sorted[i + 1]; if (nx && pic && nx[pic]) new Image().src = nx[pic];   /* the next picture is already there when its turn comes */
+        if (two) { pair = pairOf(r, pic, now, bodyEl, a.querySelector(".lc-dg-melt input")); if (playing && playing.paused) pair.soon(playStop1() * 340); }
+        var nx = sorted[i + 1]; [pic, now].forEach(function (c) { if (nx && c && nx[c]) new Image().src = nx[c]; });   /* the next picture is already there when its turn comes */
       }
       function mapWire(trs) {
         mBox._lcSync = mapSync;
@@ -3811,6 +3867,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         playHands();
       }
       function playSay() { return playing.walk ? (playing.k + 1) + " / " + playing.n : dayName(playing.at, playing.unit); }
+      function playNow(r) { return window.lcIsPicture && window.lcIsPicture("now", r.now) ? "now" : ""; }   /* the same view, today */
       function playStop1() { return playing.secs * (window.lcChartPlayScale || 1) / playSpeed / playing.n; }   /* the seconds of one stop */
       function playYear(r) { var v = playCols[0] ? dayOf(r, playCols[0]) : /^\d{4}$/.test(r.year) ? String(r.year) : ""; return v ? +v.slice(0, 4) : null; }   /* a map with past= shows each row's own year */
       function playTo(k, byHand) {   /* the show at its k-th moment; a hand on the slider holds it there */
@@ -4347,7 +4404,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           if (playing) { playStop(); return; }
           var ts = playWalk ? [] : playTimes(), n = playWalk ? slice.length : ts.length; if (n < 2) return;
           bodyEl.style.minHeight = bodyEl.offsetHeight + "px";   /* the page under it never jumps */
-          var secs = playSaid.secs || (playWalk ? n * (mapOn ? overAttr ? 10 : 4 : formOn ? 2.5 : 1.5) : Math.max(3, Math.min(10, n * 0.6)));
+          var secs = playSaid.secs || (playWalk ? n * (mapOn ? overAttr ? sorted.some(playNow) ? 14 : 10 : 4 : formOn ? 2.5 : 1.5) : Math.max(3, Math.min(10, n * 0.6)));
           var span = ts[ts.length - 1] - ts[0], timed = ts.some(function (t) { var d = new Date(t); return d.getHours() || d.getMinutes(); });
           playing = { walk: playWalk, n: n, ts: ts, k: 0, f: 0, secs: secs, paused: false, at: playWalk ? null : ts[0], first: true, unit: timed && span < 60 * 864e5 ? "time" : span > 330 * 864e5 ? "month" : "day" };
           el.setAttribute("data-play", "playing"); if (playWalk && mapOn && overAttr) immerse(); if (playWalk) el._lcPick(0); playPaint(); if (immersed) pBar.firstChild.focus(); playing.first = false;
@@ -4359,6 +4416,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             if (j >= playing.n && immersed) { playing.paused = playing.over = true; playing.f = (playing.n - .001) / playing.n; el.setAttribute("data-play", "played"); playEnd(); j = playing.k; }   /* the last stop stays until the reader leaves */
             if (j >= playing.n) { playStop(); el.setAttribute("data-play", "played"); return; }
             if (j !== playing.k) el._lcPlayTo(j);
+            if (pair && !playing.paused) pair.at(playing.f * playing.n - playing.k, playing.k === playing.n - 1);
             playing.raf = requestAnimationFrame(step);
           };
           playing.raf = requestAnimationFrame(step);

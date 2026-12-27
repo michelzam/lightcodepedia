@@ -1272,3 +1272,49 @@ def step_add_own_nokey(context, name, base, model):
 @when('I make "{pid}" answer first on the desk\'s ring')
 def step_make_first(context, pid):
     context.page.locator('[data-lc-id="desk"] [data-first="%s"]' % pid).click()
+
+
+# ── 🧪 test and ⏸ deactivate, per key (2026-12-27) ──────────────────────────
+def _ring_row(context, pid):
+    return context.page.locator('[data-lc-id="desk"] .lc-agent-ring-row[data-pid="%s"]' % pid)
+
+
+@given('the key for "{pid}" is deactivated on this device')
+def step_key_off(context, pid):
+    context.page.add_init_script("localStorage.setItem('lc_ai_off_%s','1');" % pid)
+
+
+@when('I press "{label}" on the ring\'s "{pid}" row')
+def step_ring_press(context, label, pid):
+    row = _ring_row(context, pid)
+    if not row.is_visible():
+        step_open_ring(context)
+    row.get_by_role("button", name=label, exact=True).click()
+    expect(row).to_be_visible()      # the ring stays open under the hand
+
+
+@then('the ring\'s "{pid}" row reads "{text}" and its key is still on this device')
+def step_ring_reads(context, pid, text):
+    expect(_ring_row(context, pid).locator(".lc-agent-ring-held")).to_contain_text(text)
+    assert context.page.evaluate("k => localStorage.getItem(k)", "lc_ai_key_" + pid) == "k-" + pid
+
+
+@then('the ring\'s "{pid}" row says "{text}"')
+def step_ring_says(context, pid, text):
+    expect(_ring_row(context, pid).locator(".lc-agent-ring-test")).to_contain_text(text, timeout=10_000)
+
+
+@then('only "{host}" was asked')
+def step_only_asked(context, host):
+    assert {s["host"] for s in context.sent} == {host}, context.sent
+
+
+@then('"{host}" was never asked')
+def step_never_asked(context, host):
+    assert context.asked_hosts and not any(host in h for h in context.asked_hosts), context.asked_hosts
+
+
+@then('the guide has no key to use, and offers to activate "{ids}"')
+def step_guide_resting(context, ids):
+    got = context.page.evaluate("() => [window.lcBotAsk.ready(), window.lcBotAsk.resting().map(e => e.id).join(', ')]")
+    assert got == [False, ids], got

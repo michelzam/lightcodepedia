@@ -1042,12 +1042,30 @@ Feature: Component gallery behaviors
     Then the walk "lakefront_walk" fills the screen and tells "A tower for the water", "1874", "Michael Barera, CC BY-SA 4.0"
     And the map of "lakefront_walk" is tilted, its place not under the card
     When I press the key "ArrowRight" in the walk
+    And I press the key "ArrowRight" in the walk
     Then the walk "lakefront_walk" fills the screen and tells "The lighthouse steps back", "1888", "Michael Barera, CC BY-SA 4.0"
     And its note has "100 feet inland" in bold
     When I swipe the card of "lakefront_walk" to the next stop
     Then the walk "lakefront_walk" fills the screen and tells "Trains beside the lake", "1890", "public domain"
     When I press the key "Escape" in the walk
     Then the walk "lakefront_walk" is back in its page, on "Trains beside the lake"
+
+  Scenario: 🎬 then and now — the old picture comes over the place, laid on today's by four points, and melts into it
+    Michel, 2026-12-27: "position the camera as the bearing and morph them, from past to present, then fly over the
+    next photo", "find or curate a few old/new overlaping photos, then add them to the example".
+    Given the pictures of the walk are small ones of ours
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I start the immersive walk of "lakefront_walk"
+    And I press the key "ArrowRight" in the walk
+    Then "A banker's palace" shows its old picture over the map of "lakefront_walk", clear of the card, both credited
+    And the four points of the old picture lie on those of today's
+    When I slide from then to now
+    Then today's picture alone is there, and the walk "lakefront_walk" is still at stop 2
+    When I swipe the card of "lakefront_walk" to the next stop
+    Then no picture lies over the map any more
+    When the show of "lakefront_walk" goes on from stop 5
+    Then the picture melts by itself, then the walk flies on to "The bridge to nowhere opens"
 
   Scenario: 🎬 on a phone the card comes from the bottom, and the last stop stays until the reader leaves
     Given the pictures of the walk are small ones of ours

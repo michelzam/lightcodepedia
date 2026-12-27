@@ -107,6 +107,36 @@ Feature: Avatar — speaking overlay instructor
     Then the key prompt names the AI provider, not GitHub
     And the saved-password identity matches the agents'
 
+  Scenario: With every key deactivated, the guide offers to activate one, and asks for none
+    Michel, 2026-12-27: a key can rest without being removed; the guide's door
+    must not then ask for a key this device already holds.
+
+    Given I have a clean browser page
+    And keys for "gemini" and "groq" are saved on this device, "groq" answering first
+    And the key for "gemini" is deactivated on this device
+    And the key for "groq" is deactivated on this device
+    And a marked shim is preinstalled
+    And the GitHub contents API serves "courses/demo/mod/guide.md" with the document:
+      """
+      # Guided page
+
+      Some prose.
+
+      ```yaml
+      bot: doc
+      script:
+        - say: "Hello."
+      stories: {}
+      ```
+      {: .avatar #guide dock="true" size="115" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/mod/guide.md"
+    And I wait for the page to be interactive
+    And I open the guide's ask panel
+    Then the ask panel offers "Activate Groq" and no box for a key
+    When I take the ask panel's "Activate Groq"
+    Then the ask panel is ready for a question
+
   Scenario: A story can show the gear on a part instead of describing where it is
     Michel, 2026-09-18: Doc has verbs, and x-ray is one. Rather than "move
     the mouse over the desk and press the gear that appears", the story

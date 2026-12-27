@@ -592,6 +592,20 @@ providers:
     free: true
 ```
 
+### 🧪 Test a key, or give it a rest
+
+Each key you hold has two more buttons on the ring:
+
+- **test** asks that engine one tiny question with that key, and answers on
+  the row: **✓ works**, with the model and the time it took, or **✗** and the
+  engine's own reason. It costs a few tokens. A refused key is kept.
+- **deactivate** keeps the key and stops using it: no agent, no crew and no
+  Doc asks that engine, even when the others are busy. **activate** brings it
+  back, with its ★ if it had one. You can test a deactivated key.
+
+**forget** is the one that removes a key. With every key deactivated, the desk
+says so, and waits for you to activate one.
+
 ### 🖥 Your own engines, on this device only
 
 A model you serve yourself (on this computer, on another machine of yours,

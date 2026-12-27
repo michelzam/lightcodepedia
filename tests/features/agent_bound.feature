@@ -1287,3 +1287,96 @@ Feature: The agent's bound= knob — legacy pinned, expressions added
     And I make "own" answer first on the desk's ring
     And I ask the "desk" agent "Encore"
     Then the last question went to "mac2.example.com" for model "gpt-oss-120b-MXFP4-Q8" with key "sk-mine"
+
+  # Michel, 2026-12-27: "add in the avatar key ring an option to test and
+  # another one to deactivate each key there (without remove it?)"
+  Scenario: A deactivated key is kept and never asked, until it is activated again
+    Given I have a clean browser page
+    And keys for "gemini" and "groq" are saved on this device, "groq" answering first
+    And every engine answers "bonjour" and records what it was sent
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: One.
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    And I open the desk's ring
+    And I press "deactivate" on the ring's "groq" row
+    Then the ring's "groq" row reads "deactivated" and its key is still on this device
+    And the desk is connected through "generativelanguage.googleapis.com"
+    When I ask the "desk" agent "Bonjour"
+    Then only "generativelanguage.googleapis.com" was asked
+    When I press "deactivate" on the ring's "gemini" row
+    Then the desk asks for a key and explains "all deactivated"
+    And the guide has no key to use, and offers to activate "groq, gemini"
+    When I press "activate" on the ring's "groq" row
+    Then the desk is connected through "api.groq.com"
+    When I ask the "desk" agent "Encore"
+    Then the last question went to "api.groq.com" for model "openai/gpt-oss-120b" with key "k-groq"
+
+  Scenario: A deactivated key never steps in for a busy engine
+    Given I have a clean browser page
+    And keys for "gemini" and "groq" are saved on this device, "gemini" answering first
+    And the key for "groq" is deactivated on this device
+    And "generativelanguage.googleapis.com" answers 503 while "api.groq.com" answers "hello"
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: One.
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    And I ask the desk agent into the void "hi"
+    Then the agent says "503"
+    And "api.groq.com" was never asked
+
+  Scenario: Testing a key asks its own engine, and the row says what it answered
+    Given I have a clean browser page
+    And keys for "gemini" and "groq" are saved on this device, "groq" answering first
+    And the key for "gemini" is deactivated on this device
+    And every engine answers "ok" and records what it was sent
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: One.
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    And I open the desk's ring
+    And I press "test" on the ring's "gemini" row
+    Then the ring's "gemini" row says "✓ works"
+    And only "generativelanguage.googleapis.com" was asked
+    And the ring's "gemini" row reads "deactivated" and its key is still on this device
+
+  Scenario: A key that fails its test says why, and is kept
+    Given I have a clean browser page
+    And keys for "gemini" and "groq" are saved on this device, "groq" answering first
+    And the model endpoint answers with status 401 saying "API key not valid"
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: One.
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    And I open the desk's ring
+    And I press "test" on the ring's "groq" row
+    Then the ring's "groq" row says "✗ Key refused (401) by api.groq.com"
+    And the ring's "groq" row reads "key saved" and its key is still on this device

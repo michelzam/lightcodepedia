@@ -3207,3 +3207,49 @@ def step_walk_phone(context, gid):
 def step_walk_end(context, gid):
     context.page.evaluate("() => { window.lcChartPlayScale = 0.04; }")
     context.page.wait_for_selector(_g(gid) + "[data-play='played']", timeout=20_000)
+
+
+@then('"{title}" shows its old picture over the map of "{gid}", clear of the card, both credited')
+def step_pair_there(context, title, gid):
+    context.page.wait_for_function("""([g, t]) => { const e = document.querySelector(g), h = e.querySelector('.lc-dg-story h3'), p = e.querySelector('.lc-dg-thennow.lc-dg-seen'); if (!h || h.textContent !== t || !p) return false;
+      const b = p.getBoundingClientRect(), c = e.querySelector('.lc-dg-story').getBoundingClientRect(); return b.width > 200 && b.left >= 0 && b.right <= c.left && b.top >= 0 && getComputedStyle(p).opacity === '1' && p.lastChild.style.opacity === '1'; }""", arg=[_g(gid), title], timeout=20_000)
+    expect(context.page.locator(".lc-dg-story small")).to_have_text(re.compile("Then: W. H. Sherman.*Now: Freekee"))
+
+
+@then("the four points of the old picture lie on those of today's")
+def step_pair_match(context):
+    off = context.page.evaluate("""() => { const p = document.querySelector('.lc-dg-thennow'), at = (im, x, y) => { const m = new DOMMatrix(getComputedStyle(im).transform), q = m.transformPoint(new DOMPoint(x * im.offsetWidth / 100, y * im.offsetHeight / 100)); return [q.x / q.w, q.y / q.w]; };
+      const then = [[10, 40], [90, 40], [90, 78], [10, 78]], now = [[8.7, 41.2], [90.6, 40.9], [92.8, 92.1], [6.4, 89.3]];
+      return Math.max(...then.map((q, k) => { const a = at(p.lastChild, ...q), b = at(p.firstChild, ...now[k]); return Math.hypot(a[0] - b[0], a[1] - b[1]); })); }""")
+    assert off < 1.5, off
+
+
+@when("I slide from then to now")
+def step_pair_slide(context):
+    context.page.locator(".lc-dg-melt input").focus()
+    context.page.keyboard.press("End")
+
+
+@then('today\'s picture alone is there, and the walk "{gid}" is still at stop {k:d}')
+def step_pair_now(context, gid, k):
+    got = context.page.evaluate("(g) => { const p = document.querySelector('.lc-dg-thennow'); return [p.lastChild.style.opacity, p.classList.contains('lc-dg-seen'), +document.querySelector(g + ' .lc-dg-pbar input').value + 1]; }", _g(gid))
+    assert got == ["0", True, k], got
+
+
+@then("no picture lies over the map any more")
+def step_pair_gone(context):
+    expect(context.page.locator(".lc-dg-thennow")).to_have_count(0, timeout=10_000)
+
+
+@when('the show of "{gid}" goes on from stop {k:d}')
+def step_pair_go_on(context, gid, k):
+    context.page.evaluate("() => { window.lcChartPlayScale = 0.5; }")
+    at = context.page.locator(_g(gid) + " .lc-dg-pbar input")
+    at.evaluate("(x, k) => { x.value = k; x.dispatchEvent(new Event('input', { bubbles: true })); }", k - 1)
+    context.page.locator(_g(gid) + " .lc-dg-pbar button").first.click()
+
+
+@then('the picture melts by itself, then the walk flies on to "{title}"')
+def step_pair_melts(context, title):
+    context.page.wait_for_function("() => { const p = document.querySelector('.lc-dg-thennow.lc-dg-seen'), o = p && +p.lastChild.style.opacity; return p && o > 0.05 && o < 0.95; }", timeout=20_000, polling=50)
+    context.page.wait_for_function("(t) => { const h = document.querySelector('.lc-dg-story h3'); return h && h.textContent === t && !document.querySelector('.lc-dg-thennow'); }", arg=title, timeout=20_000)
