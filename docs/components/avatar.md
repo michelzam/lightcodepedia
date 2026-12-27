@@ -127,7 +127,7 @@ On a [grid](/components/dataset), Doc can show the same rows another way with
 - { at: deals, do: view, with: back }
 ```
 
-Also `columns: stage`, `crossref: stage, priority` and `rows`. Nothing is
+Also `columns: stage`, `crossref: stage, priority`, `map` and `rows`. Nothing is
 kept: a view the reader chose is still theirs after the tour. **`play`** presses
 the grid's own ▶, so the grid needs a date.
 

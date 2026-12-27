@@ -2851,3 +2851,83 @@ def step_one_fixed_python(context):
     found = set(re.findall(r"micropython-webassembly-pyscript@([^/\"'`\s]*)", context.page.content()))
     assert len(found) == 1, "the page names %s" % (sorted(found) or "no MicroPython")
     assert re.match(r"^\d+\.\d+\.\d+", next(iter(found))), "not a fixed version: %s" % found
+
+
+# 🗺️ a grid as a map (2026-12-26) ────────────────────────────────────
+def _pins(context, gid):
+    context.page.wait_for_selector(_g(gid) + " .lc-map-pin", state="attached", timeout=20_000)
+    return context.page.evaluate("(g) => [...document.querySelectorAll(g + ' .lc-map-pin')].filter(p => getComputedStyle(p).display !== 'none').map(p => p.lastChild.textContent)", _g(gid))
+
+
+@then('the map of "{gid}" has the pins "{names}"')
+def step_gm_pins(context, gid, names):
+    got = _pins(context, gid)
+    assert sorted(got) == sorted(_split(names)), got
+
+
+@then('"{gid}" maps the pins "{names}" and says "{head}" and "{note}"')
+def step_gm_says(context, gid, names, head, note):
+    step_gm_pins(context, gid, names)
+    said = context.page.evaluate("(g) => ['.lc-dg-gcap', '.lc-dg-gnote'].map(s => document.querySelector(g + ' ' + s).textContent)", _g(gid))
+    assert said == [head, note], said
+
+
+@then('every pin of "{gid}" stands inside its map')
+def step_gm_inside(context, gid):
+    out = context.page.evaluate("""(g) => { const m = document.querySelector(g + ' .lc-dg-map').getBoundingClientRect();
+      const ps = [...document.querySelectorAll(g + ' .lc-map-pin')].map(p => p.getBoundingClientRect());
+      const xs = ps.map(p => p.left);
+      return { out: ps.filter(p => p.left < m.left || p.right > m.right || p.top < m.top || p.bottom > m.bottom).length, wide: Math.max(...xs) - Math.min(...xs) }; }""", _g(gid))
+    assert out["out"] == 0 and out["wide"] > 150, out
+
+
+@when('I tap the pin "{name}" of "{gid}"')
+def step_gm_tap(context, name, gid):
+    p = context.page.locator(_g(gid) + " .lc-map-pin", has=context.page.get_by_text(name, exact=True))
+    p.scroll_into_view_if_needed()
+    p.click()
+
+
+@then('on a phone the name of the lit pin of "{gid}" is not cut')
+def step_gm_phone(context, gid):
+    context.page.set_viewport_size({"width": 390, "height": 800})
+    context.page.wait_for_timeout(1000)
+    ok = context.page.evaluate("(g) => { const m = document.querySelector(g + ' .lc-dg-map').getBoundingClientRect(), s = document.querySelector(g + ' .lc-map-pin[aria-pressed=true] span').getBoundingClientRect(); return s.width > 0 && s.left >= m.left && s.right <= m.right; }", _g(gid))
+    assert ok
+
+
+@then('the lit pin of "{gid}" is "{name}"')
+def step_gm_lit(context, gid, name):
+    _pins(context, gid)
+    got = context.page.evaluate("(g) => [...document.querySelectorAll(g + ' .lc-map-pin[aria-pressed=true]')].map(p => p.lastChild.textContent)", _g(gid))
+    assert got == [name], got
+
+
+@when("a grid of stops stands on the page, two at one spot and one nowhere")
+def step_gm_stops(context):
+    context.page.evaluate("""() => {
+      window.lcDatasets.stops = [
+        { stop: "Library", Latitude: "43.0389", Longitude: "-87.9065" }, { stop: "Cafe", Latitude: "43.0389", Longitude: "-87.9065" },
+        { stop: "Harbor", Latitude: "43.0300", Longitude: "-87.8950" }, { stop: "Online", Latitude: "", Longitude: "" }];
+      const h = document.createElement('div'); h.innerHTML = '<p class="datagrid" source="stops" id="plain_stops"><a href="#">stops</a></p>';
+      document.querySelector("[data-lc-id='ballparks_map']").before(h); window.lcScanElement(h); }""")
+    context.page.wait_for_selector(_g("plain_stops") + " .lc-dg-viewbtn", timeout=10_000)
+
+
+@then('"{gid}" does not offer "{view}"')
+def step_gm_not(context, gid, view):
+    step_vp_open(context, gid)
+    names = context.page.locator(_VP + " .lc-dg-vrow").inner_text()
+    context.page.keyboard.press("Escape")
+    assert view not in names, names
+
+
+@given("the map engine cannot be reached")
+def step_gm_down(context):
+    context.page.route("**/maplibre-gl@*/dist/maplibre-gl.js", lambda r: r.abort())
+
+
+@then('"{gid}" says the map cannot be drawn, and lists its {n:d} rows')
+def step_gm_failed(context, gid, n):
+    context.page.wait_for_function("(g) => (document.querySelector(g + ' .lc-dg-map') || {}).textContent?.includes('cannot be drawn')", arg=_g(gid), timeout=20_000)
+    assert _in_sight(context, gid, ".lc-dg-gitem") == n

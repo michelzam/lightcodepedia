@@ -918,6 +918,44 @@ Feature: Component gallery behaviors
     When I set "measure" to "sum of price" in the views
     Then the chart "swaps_chart" says "Dec 1 3, Dec 2 108, Dec 3 0, Dec 4 12, Dec 5 12, Dec 6 0, Dec 7 10, Dec 8 55, Dec 9 5"
 
+  Scenario: 🗺️ a grid as a map — a pin per place; the pin picks the row, the row lights the pin
+    Michel, 2026-12-26: "a new view for the datagrids > maps, when gps coordinates are available" → "go map view".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the map of "ballparks_map" has the pins "Fenway Park, Wrigley Field, Dodger Stadium, Camden Yards, T-Mobile Park, American Family Field, Citi Field"
+    And every pin of "ballparks_map" stands inside its map
+    And the views of "ballparks_map" are "Rows, Columns, Chart, Map"
+    And a check still counts 7 rows in "ballparks_map"
+    And on a phone the name of the lit pin of "ballparks_map" is not cut
+    When I tap the pin "American Family Field" of "ballparks_map"
+    Then under "ballparks_map" stand the rows "American Family Field"
+    And the lit pin of "ballparks_map" is "American Family Field"
+    When I show "ballparks_map" as "Rows"
+    And I pick the row 2 of "ballparks_map"
+    And I show "ballparks_map" as "Map"
+    Then the lit pin of "ballparks_map" is "Wrigley Field"
+    When I play "ballparks_map" up to "Apr 1992"
+    Then the map of "ballparks_map" has the pins "Fenway Park, Wrigley Field, Dodger Stadium, Camden Yards"
+    When I stop "ballparks_map"
+    Then the map of "ballparks_map" has the pins "Fenway Park, Wrigley Field, Dodger Stadium, Camden Yards, T-Mobile Park, American Family Field, Citi Field"
+
+  Scenario: 🗺️ rows at one spot share a pin, a row with no place is counted, and no coordinates means no map
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And a grid of stops stands on the page, two at one spot and one nowhere
+    And I show "plain_stops" as "Map"
+    Then "plain_stops" maps the pins "Library, Harbor" and says "3 rows in 2 places" and "1 with no place, not drawn"
+    When I tap the pin "Library" of "plain_stops"
+    Then under "plain_stops" stand the rows "Library, Cafe"
+    And the views of "tickets_two" are "Rows, Columns"
+    And "swaps_chart" does not offer "Map"
+
+  Scenario: 🗺️ a map that cannot be drawn leaves its rows to read
+    Given the map engine cannot be reached
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then "ballparks_map" says the map cannot be drawn, and lists its 7 rows
+
   Scenario: ▶ the rows come in by their dates, in every view, and a check still reads them all
     Michel, 2026-12-24: "add a play button when there is a timestamp or date column to animate it … I expect
     this to work in all views, including the graph one".

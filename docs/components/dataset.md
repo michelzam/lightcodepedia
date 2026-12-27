@@ -664,7 +664,7 @@ Feature: A class wears a dataset
 
 ## 👁 One button for every view
 
-The same rows can be seen five ways, and one discreet button in the grid's
+The same rows can be seen six ways, and one discreet button in the grid's
 corner offers them. It wears the icon of the view that is on; tap it:
 
 | View | Offered when | What the reader picks |
@@ -674,6 +674,7 @@ corner offers them. It wears the icon of the view that is on; tap it:
 | ▦ **Crossref** | two of these, or references to other classes | the columns and the rows, ⇄ swap |
 | 🕸 **Graph** | two columns can be the ends of a link | where each row starts and ends, ⇄, what an arrow says |
 | 📊 **Chart** | a state, an enum, a reference, a date or a text that comes back | one bar per what, its height, bars or a line |
+| 🗺️ **Map** | the rows hold a `lat` and a `lng` | nothing |
 
 Nothing to write: every grid with a `source=` has it, unless rows are all it
 can show. The reader's choice is kept on their device, and a check reads the
@@ -983,6 +984,47 @@ A `.chart` stays the tool for a drawing beside a grid, one that follows it, or
 a journey: see [Chart](/components/chart). This view is a look at the rows you
 already have.
 
+## 🗺️ A grid as a map
+
+Rows that hold a **`lat`** and a **`lng`** can be seen on a map: the view's
+button offers it by itself, and `view="map"` starts there.
+
+```yaml
+- { name: Fenway Park, city: Boston, opened: "1912-04-20", roof: open, lat: 42.3467, lng: -71.0972 }
+- { name: Wrigley Field, city: Chicago, opened: "1914-04-23", roof: open, lat: 41.9484, lng: -87.6553 }
+- { name: Dodger Stadium, city: Los Angeles, opened: "1962-04-10", roof: open, lat: 34.0739, lng: -118.2400 }
+- { name: Camden Yards, city: Baltimore, opened: "1992-04-06", roof: open, lat: 39.2839, lng: -76.6217 }
+- { name: T-Mobile Park, city: Seattle, opened: "1999-07-15", roof: retractable, lat: 47.5914, lng: -122.3325 }
+- { name: American Family Field, city: Milwaukee, opened: "2001-04-06", roof: retractable, lat: 43.0280, lng: -87.9712 }
+- { name: Citi Field, city: New York, opened: "2009-04-13", roof: open, lat: 40.7571, lng: -73.8458 }
+```
+{: .dataset #ballparks format="yaml" }
+
+```python
+class Ballpark(Object, source="ballparks"):
+    """⚾ A baseball park, and the day of its first game."""
+    name = Attr(str)
+    city = Attr(str)
+    opened = Attr(str)
+    roof = Attr(str, enum=["open:seagreen:", "retractable:royalblue:"])
+    lat = Attr(float)
+    lng = Attr(float)
+```
+{: .model }
+
+[seven ballparks](#)
+{: .datagrid source="Ballpark" view="map" height="340" #ballparks_map }
+
+- **Tap a pin**: its row is listed under the map and picked, so a form that
+  follows the grid follows the pin. Pick a row elsewhere: its pin lights up.
+- Rows at the same spot share one pin, with their number on it.
+- A pin wears its row's color, a state's or an enum's.
+- `latitude`, `longitude` and `lon` are read too. A row with no place is
+  counted under the map.
+- **▶** works here as everywhere: the parks above appear by opening day.
+
+For places with no grid, or a point that moves, use [Map](/components/map).
+
 ## ▶ Play the rows, in any view
 
 A grid whose rows hold a **date** wears **▶** beside its view's button. A tap,
@@ -1105,9 +1147,10 @@ Feature: A default can be a function
 | `.datagrid` | `height="…"` | px | A scrolling table with a sticky header instead of pages — wins over `rows` |
 | `.datagrid` | `url` column | URL string | Hidden column; makes rows clickable links |
 | `.datagrid` | UTC stamp cells | `…T…Z` strings | Print in the reader's local time, UTC on hover (data unchanged) |
-| `.datagrid` | `views="…"` | `rows, columns, crossref, graph, chart` | The views its corner button offers; all it can take unless said; one alone: no button |
+| `.datagrid` | `views="…"` | `rows, columns, crossref, graph, chart, map` | The views its corner button offers; all it can take unless said; one alone: no button |
 | `.datagrid` | `view="graph"` + `by="start, end"` | two columns | Each row a link between two nodes — see [A grid as a graph](#-a-grid-as-a-graph) |
 | `.datagrid` | `view="chart"` + `by="col"` | a field, or a date | A bar per value, or a line over the days — see [A grid as a chart](#-a-grid-as-a-chart) |
+| `.datagrid` | `view="map"` | — | A pin per place, for rows with `lat` and `lng` — see [A grid as a map](#-a-grid-as-a-map) |
 | `.datagrid` | `measure="…"` | `count` · `sum(col)` · `avg(col)` · `min(col)` · `max(col)` · `rows` | What a graph's arrow or a chart's bar says; `rows` draws one arrow per row |
 | `.datagrid` | `type="…"` | `bar`, `line` | How a chart is drawn |
 | `.datagrid` | `play="…"` | a column, seconds, `false` | ▶ the rows come in by date, in any view; there by itself when a column holds dates |

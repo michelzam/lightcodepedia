@@ -109,6 +109,11 @@ Eiffel Tower,48.8584,2.2945
 - [ ] The zoom attribute is ignored — it always starts at 12.
 {: .quiz }
 
+## ▦ Rows that are already in a grid
+
+A [grid](/components/dataset) whose rows hold `lat` and `lng` offers this map
+as one of its views: no second list, nothing to write.
+
 ## 🌐 Tiles and attribution
 
 The map uses OpenStreetMap tiles, free to use with the required attribution shown at bottom-right. The © OpenStreetMap contributors notice is added automatically.

@@ -2264,7 +2264,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
        view="graph" by="start, end"; measure= what an arrow says: count (the default), sum(price),
        avg, min, max, or rows — one arrow per row. A chart's bars say the same measure */
     var viewsSaid = (el.getAttribute("views") || "").toLowerCase().split(",").map(function (x) { return x.trim(); }).filter(Boolean);
-    var graphSaid = viewAttr === "graph", chartSaid = viewAttr === "chart", measureAttr = (el.getAttribute("measure") || "count").trim();
+    var graphSaid = viewAttr === "graph", chartSaid = viewAttr === "chart", mapSaid = viewAttr === "map", measureAttr = (el.getAttribute("measure") || "count").trim();
     var typeAttr = (el.getAttribute("type") || "").trim().toLowerCase();   /* 📊 a chart's bars or line */
     /* ▶ PLAY (Michel, 2026-12-24: "add a play button when there is a timestamp or date column to animate
        it … in all views, including the graph one"): the rows come in one after another, by a date they
@@ -2401,21 +2401,23 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     /* the reader's own choice of view, per page and grid, wins over the author's */
     var cardLayout = function () { try { var v = localStorage.getItem(viewKey + ":card"); return v === "beside" || v === "behind" ? v : "below"; } catch (e) { return "below"; } };
     var viewKey = "lc_view:" + location.pathname + "#" + (el.getAttribute("data-lc-id") || el.getAttribute("data-bind") || "");
-    var colView = viewAttr === "columns" || viewAttr === "crossref", graphView = graphSaid, chartView = chartSaid;
+    var colView = viewAttr === "columns" || viewAttr === "crossref", graphView = graphSaid, chartView = chartSaid, mapView = mapSaid;
     /* ONE BUTTON FOR EVERY VIEW (Michel, 2026-12-24: "grid, columns, matrix and graph are alternative
        views. A single discrete button should be able to offer the switch by default … the view switch
        should be available"): each view the rows can take is offered on every bound grid; the author's
        view= and by= say where it starts, views="rows, columns" narrows the offer, one alone locks it */
-    var viewBorn = graphSaid ? "graph" : chartSaid ? "chart" : colView ? (rowsAttr ? "crossref" : "columns") : "rows";
+    var viewBorn = graphSaid ? "graph" : chartSaid ? "chart" : mapSaid ? "map" : colView ? (rowsAttr ? "crossref" : "columns") : "rows";
     var mayView = function (v) { return !viewsSaid.length || viewsSaid.indexOf(v) >= 0 || v === viewBorn; };
     var mine = function (k) { try { return localStorage.getItem(viewKey + k); } catch (e) { return null; } };
     var vk = mine("");
-    if (vk && (mayView(vk) || vk === "columns" && mayView("crossref"))) { colView = vk === "columns"; graphView = vk === "graph"; chartView = vk === "chart"; }
+    if (vk && (mayView(vk) || vk === "columns" && mayView("crossref"))) { colView = vk === "columns"; graphView = vk === "graph"; chartView = vk === "chart"; mapView = vk === "map"; }
     /* the reader's own start and end, a chart's own field and look, a stack's layout: kept beside the view */
     var mineObj = function (k) { try { return JSON.parse(mine(k) || "{}") || {}; } catch (e) { return {}; } };
     var gMine = mineObj(":graph"), cMine = mineObj(":chart"), lMine = mineObj(":layout"), measureMine = mine(":measure") || "", playMine = mine(":play") || "";
     if (mayView("columns")) { if ("stack" in lMine) stackOn = !!lMine.stack; if ("lines" in lMine) linesOn = +lMine.lines || 0; }
     var chartDraw = null, chartWatch = null;
+    var mBox = null, mDraw = null;   /* 🗺 the map outlives a repaint too; it leaves with its view */
+    if (window.lcRegisterCleanup) window.lcRegisterCleanup(el, function () { if (mDraw) mDraw.remove(); mDraw = mBox = null; });
     var gBox = null, gDraw = null, gNode = null;   /* the drawing outlives a repaint: nodes glide, never jump */
     var keepRow = null;   /* the row picked before the view changed: the same one after */
     var dragKey = null;
@@ -2546,7 +2548,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
 
     /* DOC SHOWS THE ROWS ANOTHER WAY (Michel, 2026-12-25: "include a meaningful quick demo of the graph,
        chart and play"): a view borrowed for a moment, never kept — "graph: segment → stage",
-       "chart: avg(chance) by segment", "columns: stage", "crossref: stage, priority", "rows"; "back"
+       "chart: avg(chance) by segment", "map", "columns: stage", "crossref: stage, priority", "rows"; "back"
        gives the reader's own view again. A view the author does not offer is not shown */
     var held = null;
     el._lcViewAs = function (spec) {
@@ -2555,15 +2557,15 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       if (v === "back") {
         if (!held) return false;
         playStop();
-        graphView = held.g; chartView = held.c; colView = held.k; byChoice = held.by; rowsChoice = held.rows; gMine = held.gm; cMine = held.cm; measureMine = held.m;
+        graphView = held.g; chartView = held.c; mapView = held.mp; colView = held.k; byChoice = held.by; rowsChoice = held.rows; gMine = held.gm; cMine = held.cm; measureMine = held.m;
         held = null;
       } else {
         if (!VIEWS[v] || V.list().indexOf(v) < 0) return false;
         var two = rest.split(/\s*(?:→|->|,)\s*/).filter(Boolean), bar = /^(.*?)\s*\bby\s+([\w.]+)$/.exec(rest);
         if (v === "graph" && two.length !== 2) return false;
         playStop();
-        if (!held) held = { g: graphView, c: chartView, k: colView, by: byChoice, rows: rowsChoice, gm: gMine, cm: cMine, m: measureMine };
-        graphView = v === "graph"; chartView = v === "chart"; colView = v === "columns" || v === "crossref";
+        if (!held) held = { g: graphView, c: chartView, mp: mapView, k: colView, by: byChoice, rows: rowsChoice, gm: gMine, cm: cMine, m: measureMine };
+        graphView = v === "graph"; chartView = v === "chart"; mapView = v === "map"; colView = v === "columns" || v === "crossref";
         if (v === "graph") gMine = { from: two[0], to: two[1] };
         if (v === "chart") { cMine = bar ? { by: bar[2] } : {}; measureMine = bar && bar[1] || "count"; }
         if (v === "columns") { rowsChoice = ""; if (two[0]) byChoice = two[0]; }
@@ -2573,7 +2575,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       render((window.lcDatasets || {})[bindId] || lastData);
       return true;
     };
-    var VIEWS = { rows: ["▤", "Rows"], columns: ["▥", "Columns"], crossref: ["▦", "Crossref"], graph: ["🕸", "Graph"], chart: ["📊", "Chart"] };
+    var VIEWS = { rows: ["▤", "Rows"], columns: ["▥", "Columns"], crossref: ["▦", "Crossref"], graph: ["🕸", "Graph"], chart: ["📊", "Chart"], map: ["🗺️", "Map"] };
     function viewPanel(anchor) {
       var old = document.querySelector(".lc-dg-viewpanel"), same = old && old._lcFor === el;
       document.querySelectorAll(".lc-dg-menu").forEach(function (m) { if (m._lcClose) m._lcClose(); else m.remove(); });
@@ -2585,7 +2587,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       var keep = function (k, v) { try { if (v == null) localStorage.removeItem(viewKey + k); else localStorage.setItem(viewKey + k, v); } catch (e) {} };
       var show = function () {   /* the choice made: kept for this reader on this device, and drawn */
         held = null;   /* Doc's borrowed view is the reader's now */
-        keep("", graphView ? "graph" : chartView ? "chart" : colView ? "columns" : "rows");
+        keep("", graphView ? "graph" : chartView ? "chart" : mapView ? "map" : colView ? "columns" : "rows");
         keep(":by", byChoice || null); keep(":rows", rowsChoice); keep(":graph", JSON.stringify(gMine));
         keep(":chart", JSON.stringify(cMine)); keep(":layout", JSON.stringify(lMine)); keep(":measure", measureMine || null); keep(":play", playMine || null);
         keepRow = el._lcRow ? el._lcRow.current() : null; gNode = null;
@@ -2597,7 +2599,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           var a = gMine.from || (rowsAttr ? byAttr : ""), b = gMine.to || rowsAttr;
           if (!a || !b) { pend = { from: a, to: b }; return; }
         }
-        graphView = v === "graph"; chartView = v === "chart"; colView = v === "columns" || v === "crossref";
+        graphView = v === "graph"; chartView = v === "chart"; mapView = v === "map"; colView = v === "columns" || v === "crossref";
         if (v === "columns") { rowsChoice = ""; if (V.byCands.indexOf(V.byF) < 0) byChoice = V.byCands[0]; }
         if (v === "crossref" && V.now !== "crossref") {
           var by = V.byF || V.dims[0];
@@ -2621,7 +2623,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           if (k === "swap") { v = o.from; o.from = o.to; o.to = v; }
           else { var other = k === "from" ? "to" : "from"; if (o[other] === v) o[other] = o[k]; o[k] = v; }
           if (!o.from || !o.to) return;
-          gMine.from = o.from; gMine.to = o.to; pend = null; graphView = true; colView = chartView = false; show();
+          gMine.from = o.from; gMine.to = o.to; pend = null; graphView = true; colView = chartView = mapView = false; show();
         }
       };
       var paint = function () {
@@ -3040,7 +3042,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         sorted = grouped;
       }
       var G = graphView ? graphOf() : null, graphOn = !!G && !G.why;
-      var C = chartView && data.length ? chartOf() : null, chartOn = !!C, listed = graphOn || chartOn;   /* a drawing, its rows listed under it */
+      var C = chartView && data.length ? chartOf() : null, chartOn = !!C;
+      var M = mapView && data.length ? mapOf() : null, mapOn = !!M, listed = graphOn || chartOn || mapOn;   /* a drawing, its rows listed under it */
       var picks = listed ? ".lc-dg-gitem" : colsOn ? ".lc-dg-card" : "tbody tr";   /* what shows a row here */
       var total = sorted.length, pp = colsOn || listed ? (total || 1) : (perPage || total || 1);
       var pages = Math.max(1, Math.ceil(total / pp));
@@ -3132,8 +3135,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         try { d.innerHTML = tableHtml(); } finally { sorted = keep[0]; slice = keep[1]; }
         return d;
       };
-      var html = graphOn ? graphHtml() : chartOn ? chartHtml() : colsOn ? (rowF ? matrixHtml() : boardHtml()) + vgripHtml() : tableHtml();
+      var html = graphOn ? graphHtml() : chartOn ? chartHtml() : mapOn ? mapHtml() : colsOn ? (rowF ? matrixHtml() : boardHtml()) + vgripHtml() : tableHtml();
       if (G && G.why && (graphSaid || !data.length)) html = "<p class='lc-dg-say' role='status'>🕸 " + esc(G.why) + "</p>" + html;
+      if (mapSaid && mapView && data.length && !M) html = "<p class='lc-dg-say' role='status'>🗺️ no row here holds a lat and a lng</p>" + html;
       /* 🕸 THE GRAPH: a node per value met in the start or the end column, once (an object when the
          column is a reference), an arrow per pair and direction with its number; drawn by the
          elastic engine the sitemap uses. A row with no start or no end draws no arrow: it is counted under. */
@@ -3185,7 +3189,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         return { likely: likely, others: ends.filter(function (c) { return likely.indexOf(c) < 0; }) };
       }
       function viewList() {   /* the views these rows can take, less what views= leaves out */
-        return viewList.is = viewList.is || ["rows"].concat(byCands.length ? ["columns"] : [], dims.length > 1 ? ["crossref"] : [], data.length && mayView("graph") && (graphOn || gEnds().length > 1) ? ["graph"] : [], data.length && mayView("chart") && chartBys().length ? ["chart"] : []).filter(mayView);
+        return viewList.is = viewList.is || ["rows"].concat(byCands.length ? ["columns"] : [], dims.length > 1 ? ["crossref"] : [], data.length && mayView("graph") && (graphOn || gEnds().length > 1) ? ["graph"] : [], data.length && mayView("chart") && chartBys().length ? ["chart"] : [], mayView("map") && placeAt() ? ["map"] : []).filter(mayView);
       }
       function graphOf() {
         var all = gAll(), has = function (c) { return c && all.indexOf(c) >= 0; };
@@ -3240,11 +3244,12 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         }
         return out;
       }
-      function gColor(l) {   /* the rows' own colour — their state, else a dressed value — when they all wear the same */
-        var c = [model && model.state].concat(cols).filter(function (c) { var f = c && gField(c); return f && c !== G.from && c !== G.to && (f.state ? model.sdress : f.dress && Object.keys(f.dress).length); })[0];
+      function gColor(l) { return colorOf(l.rows, [G.from, G.to]); }
+      function colorOf(rows, but) {   /* the rows' own colour — their state, else a dressed value — when they all wear the same */
+        var c = [model && model.state].concat(cols).filter(function (c) { var f = c && gField(c); return f && but.indexOf(c) < 0 && (f.state ? model.sdress : f.dress && Object.keys(f.dress).length); })[0];
         if (!c) return "";
-        var dress = gField(c).state ? model.sdress : gField(c).dress, v = gVal(sorted[l.rows[0]], c);
-        if (!l.rows.every(function (i) { return gVal(sorted[i], c) === v; })) return "";
+        var dress = gField(c).state ? model.sdress : gField(c).dress, v = gVal(sorted[rows[0]], c);
+        if (!rows.every(function (i) { return gVal(sorted[i], c) === v; })) return "";
         return inkOf(dress[v] && dress[v].color);
       }
       function inkOf(col) { return col && window.CSS && CSS.supports("color", col) ? "color-mix(in srgb, " + col + " 75%, #334155)" : ""; }
@@ -3262,13 +3267,16 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           + (note.length ? "<p class='lc-dg-gnote'>" + esc(note.join(" · ")) + "</p>" : "")
           + rowsUnder([G.from, G.to]);
       }
+      function bitsOf(r, but) {   /* a row in a few words, its name first */
+        return cols.filter(function (c) { return but.indexOf(c) < 0; }).map(function (c) {
+          var f = gField(c), v = r[c];
+          if (v == null || v === "") return "";
+          return f && f.state ? window.lcStateLook(model, v).label : f && f.dress ? window.lcEnumLook(f, v).label : f && f.t === "datetime" ? window.lcTimeShort(v) : fText(r, c);
+        }).filter(Boolean);
+      }
       function rowsUnder(but) {   /* every row, hidden until its arrow or its bar is picked */
         return "<p class='lc-dg-ghead' aria-live='polite'></p><div class='lc-dg-glist'>" + sorted.map(function (r, i) {
-              var shown = cols.filter(function (c) { return but.indexOf(c) < 0; }), bits = shown.map(function (c) {
-                var f = gField(c), v = r[c];
-                if (v == null || v === "") return "";
-                return f && f.state ? window.lcStateLook(model, v).label : f && f.dress ? window.lcEnumLook(f, v).label : f && f.t === "datetime" ? window.lcTimeShort(v) : fText(r, c);
-              }).filter(Boolean);
+              var bits = bitsOf(r, but);
               return "<button type='button' class='lc-dg-gitem' data-row='" + i + "' hidden><b>" + esc(bits[0] || r.obj || "row " + (i + 1)) + "</b>" + bits.slice(1, 6).map(function (b) { return "<small>" + esc(b) + "</small>"; }).join("") + "</button>";
             }).join("") + "</div>";
       }
@@ -3370,6 +3378,55 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         chartDraw.light(b ? b.id : "");
         bodyEl.querySelector(".lc-dg-ghead").textContent = b ? b.label + " · " + b.rows.length + (C.bars.indexOf(b) < 0 ? " · not drawn" : "") : i >= 0 ? "not drawn" : "";
       }
+      /* 🗺 THE MAP (Michel, 2026-12-26: "a new view for the datagrids > maps, when gps coordinates are
+         available"): a pin per place, wearing its rows' colour; rows at one spot share it, with their
+         number. map.md reads the coordinates and draws; a row with none is counted under */
+      function placeAt() {   /* the two columns that say where, or null */
+        if (placeAt.is !== undefined) return placeAt.is;
+        var r = window.lcPlaceOf && data.filter(window.lcPlaceOf)[0];
+        return placeAt.is = r ? window.lcPlaceCols(r) : null;
+      }
+      function mapOf() {
+        var at = placeAt(); if (!at) return null;
+        var m = { at: at, pins: [], of: [], loose: 0 }, by = {};
+        sorted.forEach(function (r, i) {
+          var p = window.lcPlaceOf(r); if (!p) { m.loose++; return; }
+          var id = p.lat.toFixed(5) + "," + p.lon.toFixed(5);
+          if (!by[id]) m.pins.push(by[id] = { id: id, lat: p.lat, lon: p.lon, rows: [] });
+          by[id].rows.push(i); m.of[i] = by[id];
+        });
+        return m;
+      }
+      function mapHtml() {
+        var many = function (n, one) { return n + " " + one + (n === 1 ? "" : "s"); };
+        return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the rows' aria-label='filter the rows'></div>" : "")
+          + "<p class='lc-dg-gcap'>" + many(sorted.length - M.loose, "row") + " in " + many(M.pins.length, "place") + "</p>"
+          + "<div class='lc-dg-gslot'></div>" + vgripHtml()
+          + (M.loose ? "<p class='lc-dg-gnote'>" + M.loose + " with no place, not drawn</p>" : "") + rowsUnder(M.at);
+      }
+      function mapPaint() {
+        if (!mBox) { mBox = document.createElement("div"); mBox.className = "lc-dg-map"; mBox.setAttribute("role", "group"); mBox.setAttribute("aria-label", "map: a pin per place"); }
+        bodyEl.querySelector(".lc-dg-gslot").replaceWith(mBox);
+        if (!mDraw || !mDraw.dead) mBox.style.height = (el._lcH || height || 340) + "px";
+        if (!mDraw) mDraw = window.lcMapView(mBox, { onPick: function (id) { mBox._lcPick(id); }, onFail: function () { mBox._lcSync(); } });
+        mDraw.set(M.pins.map(function (p) {
+          return { id: p.id, lat: p.lat, lon: p.lon, n: p.rows.length, color: colorOf(p.rows, M.at), label: bitsOf(sorted[p.rows[0]], M.at)[0] || "row " + (p.rows[0] + 1) };
+        }));
+      }
+      function mapSync() {   /* the picked row's pin is lit, the rows of its place listed */
+        var items = bodyEl.querySelectorAll(".lc-dg-gitem"), sel = bodyEl.querySelector(".lc-dg-gitem.lc-dg-selected"), i = sel ? +sel.getAttribute("data-row") : -1, p = M.of[i];
+        items.forEach(function (x, k) { x.hidden = !mDraw.dead && (p ? p.rows.indexOf(k) < 0 : k !== i); });
+        mDraw.light(p ? p.id : "");
+        bodyEl.querySelector(".lc-dg-ghead").textContent = p ? (p.rows.length > 1 ? p.rows.length + " rows here" : "") : i >= 0 ? "no place, not drawn" : "";
+      }
+      function mapWire(trs) {
+        mBox._lcSync = mapSync;
+        mBox._lcPick = function (id) {
+          var p = M.pins.filter(function (x) { return x.id === id; })[0], sel = bodyEl.querySelector(".lc-dg-gitem.lc-dg-selected");
+          if (p && !(sel && p.rows.indexOf(+sel.getAttribute("data-row")) >= 0)) trs[p.rows[0]].click(); else mapSync();
+        };
+        trs.forEach(function (x) { x.addEventListener("click", mapSync); });
+      }
       /* ▶ ONE MOMENT OF THE PLAY, in the view that is on: the rows that had come by then — the others
          keep their place in the page and in what a check reads */
       function playPaint() {
@@ -3399,6 +3456,9 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             if (playing && C.date && !some(b.rows).length && C.bars.slice(k).every(function (x) { return !some(x.rows).length; })) s.val = null;   /* a day not there yet: the line stops before it */
             return s;
           }));
+        } else if (mapOn) {
+          var come = {}; M.pins.forEach(function (p) { come[p.id] = some(p.rows).length; });
+          mDraw.only(playing ? come : null);
         } else if (colsOn) {
           var n = function (c, v) { return here.filter(function (i) { return (slice[i][c] == null ? "" : String(slice[i][c])) === v; }).length; };
           bodyEl.querySelectorAll(".lc-dg-col, .lc-dg-mx th[data-val]").forEach(function (x) {
@@ -3732,7 +3792,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
          under itself, the card that follows its picked row — the page's own card
          (form.md, master=), nothing written in the page. A grid a card already
          follows needs none. */
-      var viewNow = graphOn ? "graph" : chartOn ? "chart" : colsOn ? (rowF ? "crossref" : "columns") : "rows";
+      var viewNow = graphOn ? "graph" : chartOn ? "chart" : mapOn ? "map" : colsOn ? (rowF ? "crossref" : "columns") : "rows";
       var playCols = playSaid.on ? dayCols().filter(function (c) { var a = {}, n = 0; data.forEach(function (r) { var v = dayOf(r, c); if (v && !a[v]) { a[v] = 1; n++; } }); return n > 1; }) : [];
       var playCol = [playMine, playSaid.col].concat(playCols).filter(function (c) { return c && playCols.indexOf(c) >= 0; })[0] || "";
       var playLoose = playCol ? slice.filter(function (r) { return !dayOf(r, playCol); }).length : 0;
@@ -3823,6 +3883,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       bodyEl.querySelectorAll(".lc-dg-card[data-key]").forEach(function (c) { was[c.getAttribute("data-key")] = c.getBoundingClientRect(); });
       bodyEl.innerHTML = html;
       if (graphOn) graphPaint();
+      if (mapOn) mapPaint(); else if (mDraw) { mDraw.remove(); mDraw = mBox = null; }
       if (chartOn) chartPaint(); else if (chartWatch) { chartWatch.disconnect(); chartWatch = null; }
       playEnd = playPaint;
       if (playCol) {
@@ -3884,6 +3945,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       if (vg && window.lcDgVGrip) window.lcDgVGrip(el, vg, function () {
         /* the graph and the chart too (Michel, 2026-12-25: "add a resizer even when I have a chart"):
            they draw at a height they are given, so the grip hands them the new one */
+        if (mapOn) return mDraw.dead ? null : { getBoundingClientRect: function () { return mBox.getBoundingClientRect(); },
+          style: { set height(v) { el._lcH = parseInt(v, 10) || 0; mBox.style.height = (el._lcH || height || 340) + "px"; } } };
         if (graphOn || chartOn) {
           var drawn = bodyEl.querySelector(graphOn ? ".lc-dg-graph svg" : ".lc-dg-cview");
           if (!drawn) return null;
@@ -3908,7 +3971,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         var box = bodyEl.querySelector(":scope > .lc-dg-scroll"), tb = bodyEl.querySelector(":scope > .lc-dg-table");
         if (!box && tb) { box = document.createElement("div"); box.className = "lc-dg-scroll"; tb.parentNode.insertBefore(box, tb); box.appendChild(tb); }
         return box;
-      }, graphOn || chartOn ? "height" : "maxHeight", graphOn ? height || 380 : chartOn ? height || 260 : stackOn && colsOn && !rowF ? 0 : height);
+      }, listed ? "height" : "maxHeight", graphOn ? height || 380 : mapOn ? height || 340 : chartOn ? height || 260 : stackOn && colsOn && !rowF ? 0 : height);
       if (el._lcH && stackOn && colsOn && !rowF) { var lay = bodyEl.querySelector(".lc-dg-stack"); if (lay) { lay.style.overflowY = "auto"; lay.style.maxHeight = el._lcH + "px"; } }
       if (editable) {
         el.querySelectorAll("td.lc-dg-edit").forEach(function (td) {
@@ -4863,7 +4926,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           trs.forEach(function (x) { x.classList.remove("lc-dg-selected"); });
           if (trs[i]) trs[i].classList.add("lc-dg-selected");
           selKey = keyOf(slice[i]) || "i:" + i;
-          if (graphOn) graphSync(); else if (chartOn) chartSync();
+          if (graphOn) graphSync(); else if (chartOn) chartSync(); else if (mapOn) mapSync();
           if (lcId && window.lcMasterDetail) window.lcMasterDetail.publish(lcId, slice[i] || null);
           return slice[i] || null;
         }
@@ -5005,6 +5068,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           trs[curIndex()].classList.add("lc-dg-selected");
         if (graphOn) { graphWire(trs); graphSync(); }
         if (chartOn) { trs.forEach(function (x) { x.addEventListener("click", chartSync); }); chartSync(); }
+        if (mapOn) { mapWire(trs); mapSync(); }
       }
     }
 

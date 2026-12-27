@@ -24,7 +24,7 @@ class Datagrid(Block):
     detail_of    = Attr(str, column="detail-of")  # the older name of master
     source       = Attr("Dataset")               # the dataset it shows, or file:path
     master       = Attr("Datagrid")              # the grid whose picked row filters this one
-    view         = Attr(str)                     # where it starts — rows, columns (cards, one column per value), crossref (two fields), graph (each row an arrow between two nodes), chart (a bar per value)
+    view         = Attr(str)                     # where it starts — rows, columns (cards, one column per value), crossref (two fields), graph (each row an arrow between two nodes), chart (a bar per value), map (a pin per place, for rows with lat and lng)
     views        = Attr(str)                     # the views its button offers — "rows, columns"; one alone: no button; all of them unless said
     by           = Attr(str, of="source")        # the state or enum the columns stand on; two fields, "columns, rows", make a crossref — or a graph's "start, end", or the field a chart draws a bar for
     measure      = Attr(str, "count")            # what a graph's arrow or a chart's bar says: count, sum(col), avg(col), min(col), max(col); rows: an arrow per row
