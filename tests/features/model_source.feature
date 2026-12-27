@@ -338,6 +338,14 @@ Feature: A class wears a dataset — the grid dresses the rows
     Then the form "family_card" shows a field "Until"
     And the grid "family_grid" has the columns "family, dog, stage, since"
 
+  Scenario: A subclass inherits the list's columns — its row keeps what is typed, its card shows them
+    Michel, 2026-12-27, Build AI, module 6, page 1: "if i add a company in the grid, the first column, Family shows
+    no value, after I added it, and the form show no inherited fields".
+    When I add a "Foster" with New under "family_grid"
+    And I type "Proof" and press Enter, without clicking
+    Then the last row of "family_grid" holds "Proof" under "family", and so does the dataset "calls"
+    And the card "family_card" lists the fields "Until, Family, Dog, Since, Stage", with "Proof" in "Family"
+
   Scenario: A diagram in a section accordion draws the class the pad declares
     Michel, 2026-10-16: "a diagram scoped to the Family class in an
     accordion later in the page" — a heading accordion moves its parts, so

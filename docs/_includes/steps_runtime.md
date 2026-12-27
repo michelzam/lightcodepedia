@@ -2980,6 +2980,20 @@ def _lc_source_fields(cls, row0, src):
         return
     cls._lc_fields = ([fmap[c] for c in order if c in fmap]
                       + [f for f in cls._lc_fields if f.n not in order])
+    # THE LIST'S COLUMNS ARE INHERITED (Michel, 2026-12-27, Build AI module 6: "if i
+    # add a company … Family shows no value … the form show no inherited fields"): a
+    # subclass took its copy of the fields before the list arrived, so its card
+    # missed them and a value typed in its row was dropped
+    for k in _lc_subs(cls):
+        own = getattr(k, "_lc_fmap", None)
+        if own is None or own is fmap or getattr(k, "_lc_harvested_for", None) is not k:
+            continue          # not looked at yet: it will take them with the rest
+        new = [f for f in cls._lc_fields if f.n not in own]
+        if new:
+            for f in new:
+                own[f.n] = f
+            k._lc_fields = [own[f.n] for f in cls._lc_fields] + [f for f in k._lc_fields if f.n not in fmap]
+            _lc_model_spec_push(k)
 
 
 def _lc_forget(o):

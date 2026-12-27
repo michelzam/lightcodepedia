@@ -1867,3 +1867,16 @@ def step_touch_swipe(context, col, gid, other):
 @when('I press and drag the header "{col}" of "{gid}" before "{other}" with a finger')
 def step_touch_drag(context, col, gid, other):
     _touch_drag(context, col, gid, other, 400)
+
+
+@then('the last row of "{gid}" holds "{val}" under "{col}", and so does the dataset "{ds}"')
+def step_last_row_holds(context, gid, val, col, ds):
+    context.page.wait_for_function("""([g, v, c, d]) => { const t = [...document.querySelectorAll(`[data-lc-id='${g}'] tbody tr`)].pop().querySelector(`td[data-col='${c}']`);
+      const r = window.lcDatasets[d]; return t && t.textContent.trim() === v && String(r[r.length - 1][c]) === v; }""", arg=[gid, val, col, ds], timeout=10_000)
+
+
+@then('the card "{fid}" lists the fields "{names}", with "{val}" in "{name}"')
+def step_card_lists(context, fid, names, val, name):
+    context.page.wait_for_function("""([f, ns, v, n]) => { const rows = [...document.querySelectorAll(`.lc-form[data-lc-id='${f}'] .ag-row`)].filter(r => r.querySelector(".lc-form-label-cell"))
+        .sort((a, b) => a.getAttribute("row-index") - b.getAttribute("row-index")).map(r => [...r.querySelectorAll(".ag-cell")].map(x => x.innerText.trim())).filter(r => r[0]);
+      return rows.map(r => r[0]).join(", ") === ns && rows.some(r => r[0] === n && r[1] === v); }""", arg=[fid, names, val, name], timeout=10_000)
