@@ -28,6 +28,19 @@ Auto-included by docs/_layouts/default.html.
 .lc-map-pin[aria-pressed="true"] i, .lc-map-pin:focus-visible i { outline: 3px solid #0066cc; }
 .lc-map-pin:focus { outline: none; }
 .lc-map-pin.lc-map-later { display: none; }
+/* ✈️ the arrows from pin to pin, under the pins */
+.lc-map-arrows { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.lc-map-arrows g { color: #334155; outline: none; cursor: pointer; }
+.lc-map-arrows path { fill: none; stroke: currentColor; stroke-linecap: round; }
+.lc-map-arrows .lc-map-halo { stroke: #fff; opacity: .75; }
+.lc-map-arrows .lc-map-hit { stroke: transparent; stroke-width: 22px; pointer-events: stroke; }
+.lc-map-arrows polygon { fill: currentColor; stroke: #fff; stroke-width: 1px; }
+.lc-map-arrows text { font: 700 12px/1 system-ui, sans-serif; fill: #1f2937; stroke: #fff; stroke-width: 4px; paint-order: stroke; text-anchor: middle; dominant-baseline: central; }
+.lc-map-arrows.lc-map-some g:not([aria-pressed="true"]) { opacity: .4; }
+.lc-map-arrows g:focus-visible .lc-map-halo { stroke: #0066cc; opacity: 1; }
+.lc-map-arrows g.lc-map-going .lc-map-line { stroke-dasharray: 1; animation: lc-map-go var(--lc-go, 1.5s) ease-in-out both; }
+@keyframes lc-map-go { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .lc-map-arrows g.lc-map-going .lc-map-line { animation: none; } }
 /* 🕰 the years, words over the map's corner */
 .lc-map-years { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; background: #fff; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.25); font: 500 13px/1 system-ui, sans-serif; }
 .lc-map-years button { border: 0; border-radius: 6px; background: none; color: #475569; font: inherit; min-height: 28px; padding: 0 .6em; cursor: pointer; }
@@ -56,6 +69,70 @@ Auto-included by docs/_layouts/default.html.
     return isNaN(la) || isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180 ? null : { lat: la, lon: lo };
   }
   window.lcPlaceOf = placeOf; window.lcPlaceCols = placeCols;
+  /* every pair a list holds: lat, lng — and start_lat, start_lng beside end_lat, end_lng */
+  window.lcPlacePairs = function (ks) {
+    var part = function (k, re) { var m = re.exec(k); return m && (m[1] || "") + "|" + (m[3] || ""); };
+    var lo = {}; ks.forEach(function (k) { var n = part(k, /^(.*_)?(lon|lng|long|longitude)(_.*)?$/i); if (n != null && !lo[n]) lo[n] = k; });
+    return ks.map(function (k) { var n = part(k, /^(.*_)?(lat|latitude)(_.*)?$/i); return n != null && lo[n] ? [k, lo[n]] : null; }).filter(Boolean);
+  };
+
+  /* A PLACE BY ITS NAME (Michel, 2026-12-28: "places (towns, countries, etc)"): countries, US states,
+     towns above 15,000 people, airports' and cities' codes. The list is ours (tools/places.py; GeoNames,
+     CC BY), read once, when a grid's views are opened: no name leaves the page, no key, no quota.
+     Two towns of one name: the larger, unless the text says which — "Paris, TX", "Portland, Maine" */
+  var _places = null, _placesQ = null;
+  function plain(t) {
+    return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ß/g, "ss").replace(/ø/g, "o").replace(/ł/g, "l").replace(/\./g, "").replace(/[-’'`]/g, " ").replace(/^st /, "saint ").replace(/\s+/g, " ").trim();
+  }
+  window.lcPlacesLoad = function (then) {   /* then(true) once the names are known, then(false) when they cannot be read */
+    if (_places) { then(true); return; }
+    if (_placesQ) { _placesQ.push(then); return; }
+    _placesQ = [then];
+    var done = function (ok) { var q = _placesQ; _placesQ = null; q.forEach(function (f) { f(ok); }); };
+    fetch("{{ '/assets/places.txt' | relative_url }}").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); }).then(function (t) {
+      var P = { C: {}, S: {}, T: {}, A: {}, cc: {}, st: {} }, others = [];
+      ["C", "S", "T", "A", "cc", "st"].forEach(function (k) { P[k] = Object.create(null); });
+      t.split("\n").forEach(function (l) {
+        var x = l.split("|"); if (x.length < 4) return;
+        if (x[0] === "O") { others.push(x); return; }
+        var o = { cc: x[2], adm: x[3], lat: +x[4], lon: +x[5] }, k = x[0] === "A" ? x[1] : plain(x[1]);
+        if (x[0] === "T") { (P.T[k] = P.T[k] || []).push(o); return; }
+        P[x[0]][k] = o;
+        if (x[0] === "C") P.cc[x[2]] = P.cc[x[3]] = o;
+        if (x[0] === "S") P.st[x[3]] = o;
+      });
+      others.forEach(function (x) { var at = (P.T[plain(x[2])] || []).filter(function (o) { return o.cc === x[3]; })[0], k = plain(x[1]); if (at) P.T[k] = [at].concat(P.T[k] || []); });
+      /* the countries as other languages say them, from the browser itself */
+      ["en", "fr", "es", "de", "it"].forEach(function (lang) {
+        try { var say = new Intl.DisplayNames([lang], { type: "region" }); Object.keys(P.cc).forEach(function (c) { if (c.length === 2) { var k = plain(say.of(c)); if (!P.C[k]) P.C[k] = P.cc[c]; } }); } catch (e) {}
+      });
+      [["USA", "US"], ["United States of America", "US"], ["UK", "GB"], ["Great Britain", "GB"], ["England", "GB"], ["UAE", "AE"], ["Turkey", "TR"], ["Czech Republic", "CZ"], ["Holland", "NL"], ["Ivory Coast", "CI"], ["Burma", "MM"]].forEach(function (x) { P.C[plain(x[0])] = P.cc[x[1]]; });
+      _places = P; done(true);
+    }).catch(function () { done(false); });
+  };
+  /* where a text is, or null. as: "country" or "state" when the column's own name says so (FR, WI are read then) */
+  window.lcPlaceNamed = function (text, as) {
+    var P = _places, t = String(text == null ? "" : text).trim(); if (!t || t.length > 80) return null;
+    var g = /^\(?\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?$/.exec(t);
+    if (g) return /\./.test(t) && Math.abs(+g[1]) <= 90 && Math.abs(+g[2]) <= 180 ? { lat: +g[1], lon: +g[2] } : null;
+    if (!P) return null;
+    var k = plain(t);
+    if (as === "country" && P.cc[t.toUpperCase()]) return P.cc[t.toUpperCase()];
+    if (as === "state" && (P.S[k] || P.st[t.toUpperCase()])) return P.S[k] || P.st[t.toUpperCase()];
+    var city = P.T[k] || P.T[k.replace(/ city$/, "")];
+    if (P.C[k]) return P.C[k];
+    if (P.S[k] && k !== "new york" && k !== "washington") return P.S[k];
+    if (city) return city[0];
+    /* "Portland, Maine" · "Paris, France" · "2200 E Kenwood Blvd, Milwaukee, WI 53211" */
+    var part = t.split(",").map(function (x) { return x.replace(/\b\d[\d-]*\b/g, "").trim(); }).filter(Boolean);
+    for (var i = 0; i < part.length - 1; i++) {
+      var towns = P.T[plain(part[i])] || [], in1 = part[i + 1], up = in1.replace(/\./g, "").toUpperCase(), st = P.S[plain(in1)] || P.st[up], c = P.C[plain(in1)] || P.cc[up];
+      var hit = towns.filter(function (o) { return st && o.cc === "US" && o.adm === st.adm || c && o.cc === c.cc; })[0];
+      if (hit) return hit;
+    }
+    return null;
+  };
+  window.lcPlaceCode = function (t) { return _places && _places.A[String(t).trim().toUpperCase()] || null; };
 
   var _maplibreQ = null, _maplibreNo = [];
   function loadMapLibre(cb, no) {
@@ -207,7 +284,7 @@ Auto-included by docs/_layouts/default.html.
      coordinates are available" → "go map view"): dataset.md hands the pins, this draws them.
      Pins are { id, lat, lon, label, n, color }; the drawing outlives the grid's repaints */
   window.lcMapView = function (box, o) {
-    var pins = [], marks = {}, m = null, lit = "", shown = null, gone = false, away = null, wait = [], api, stop = 0, turning = false;
+    var pins = [], links = [], drawn = {}, svg = null, litArrows = [], going = "", marks = {}, m = null, lit = [], shown = null, gone = false, away = null, wait = [], api, stop = 0, turning = false;
     var paint = function () {
       if (!m) return;
       var keep = {}, fresh = false;
@@ -225,14 +302,74 @@ Auto-included by docs/_layouts/default.html.
         k.el.classList.toggle("lc-map-many", many); k.el.classList.toggle("lc-map-later", !n);
         k.el.firstChild.textContent = many ? n : ""; k.el.lastChild.textContent = p.label;
         k.el.style.setProperty("--lc-pin", p.color || "#b91c1c");
-        k.el.setAttribute("aria-label", say); k.el.setAttribute("aria-pressed", String(p.id === lit));
+        k.el.setAttribute("aria-label", say); k.el.setAttribute("aria-pressed", String(lit.indexOf(p.id) >= 0));
       });
       Object.keys(marks).forEach(function (id) { if (!keep[id]) { marks[id].mk.remove(); delete marks[id]; fresh = true; } });
       if (fresh && !m.moved()) m.fit();
-      sides();
+      sides(); arrows();
     };
-    var sides = function () {
-      if (m) pins.forEach(function (p) { if (marks[p.id]) marks[p.id].el.classList.toggle("lc-map-left", m.map.project([p.lon, p.lat]).x > box.clientWidth / 2); });
+    /* ✈️ THE GRAPH OVER THE MAP (Michel, 2026-12-28: "display the graph over the map, as an option"): an arrow
+       from pin to pin, { id, s, t, label, width, color, say }; out and back bend each to its own side. Drawn
+       over the tiles and under the pins, it follows the map as it moves; a map tilted low hides them */
+    var arrows = function () {
+      if (!m) return;
+      var NS = "http://www.w3.org/2000/svg";
+      if (!svg && links.length) {
+        svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "lc-map-arrows"); svg.setAttribute("role", "group"); svg.setAttribute("aria-label", "arrows");
+        m.map.getCanvas().after(svg); m.map.on("move", place);
+      }
+      if (!svg) return;
+      var keep = {};
+      links.forEach(function (l) {
+        keep[l.id] = 1; var g = drawn[l.id], now = shown && shown.arrows ? shown.arrows[l.id] : l, down = null;
+        if (!g) {
+          g = drawn[l.id] = document.createElementNS(NS, "g"); g.setAttribute("role", "button"); g.setAttribute("tabindex", "0"); g.setAttribute("data-from", l.s); g.setAttribute("data-to", l.t);
+          g.innerHTML = "<path class='lc-map-halo'></path><path class='lc-map-line' pathLength='1'></path><polygon></polygon><path class='lc-map-hit'></path><text></text>";
+          g.addEventListener("pointerdown", function (e) { down = [e.clientX, e.clientY]; });
+          g.addEventListener("click", function (e) { e.stopPropagation(); if (down && Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) > 6) return; o.onArrow(l.id); });   /* the map dragged from an arrow picks nothing */
+          g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); o.onArrow(l.id); } });
+          svg.appendChild(g);
+        }
+        g.style.display = now ? "" : "none"; if (!now) return;
+        g.style.color = l.color || ""; g.setAttribute("aria-label", l.say); g.setAttribute("aria-pressed", String(litArrows.indexOf(l.id) >= 0));
+        g.classList.toggle("lc-map-going", going === l.id);
+        g.children[0].style.strokeWidth = now.width + 3 + "px"; g.children[1].style.strokeWidth = now.width + "px"; g.children[4].textContent = now.label; g._w = now.width;
+      });
+      Object.keys(drawn).forEach(function (id) { if (!keep[id]) { drawn[id].remove(); delete drawn[id]; } });
+      svg.classList.toggle("lc-map-some", litArrows.length > 0);
+      place();
+    };
+    var place = function () {
+      svg.style.display = m.map.getPitch() > 50 ? "none" : "";
+      var at = {}, spot = function (id) { return at[id] = at[id] || (marks[id] ? m.map.project(marks[id].mk.getLngLat()) : null); }, same = {};
+      links.forEach(function (l) {
+        var g = drawn[l.id], a = spot(l.s), b = spot(l.t); if (!g || !a || !b) return;
+        var key = l.s + "|" + l.t, nth = same[key] = (same[key] || 0) + 1, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), d, c, e, f, mid, w = 5 + g._w;
+        var home = l.s === l.t; g.setAttribute("visibility", home || len > 34 ? "visible" : "hidden"); if (!home && len <= 34) return;
+        if (home) {
+          var r = 26 + nth * 10; f = { x: a.x - 7, y: a.y - 13 }; e = { x: a.x + 9, y: a.y - 13 }; c = { x: a.x + r, y: a.y - 13 - r }; mid = { x: a.x, y: a.y - 13 - r * .75 };
+          d = "M" + f.x + " " + f.y + "C" + (a.x - r) + " " + c.y + " " + c.x + " " + c.y + " ";
+        } else {
+          var bend = Math.min(90, len * .22) + (nth - 1) * 16, px = a.x + dx / 2 + dy / len * bend, py = a.y + dy / 2 - dx / len * bend; c = { x: px, y: py };
+          var toward = function (p, n) { var q = Math.hypot(c.x - p.x, c.y - p.y) || 1; return { x: p.x + (c.x - p.x) / q * n, y: p.y + (c.y - p.y) / q * n }; };
+          f = toward(a, 13); e = toward(b, 14); mid = { x: (f.x + 2 * c.x + e.x) / 4, y: (f.y + 2 * c.y + e.y) / 4 };
+          d = "M" + f.x + " " + f.y + "Q" + c.x + " " + c.y + " ";
+        }
+        var u = Math.hypot(e.x - c.x, e.y - c.y) || 1, ux = (e.x - c.x) / u, uy = (e.y - c.y) / u, back = { x: e.x - ux * w, y: e.y - uy * w };
+        d += back.x + " " + back.y;
+        [0, 1, 3].forEach(function (k) { g.children[k].setAttribute("d", d); });
+        g.children[2].setAttribute("points", [e.x, e.y, back.x - uy * w * .6, back.y + ux * w * .6, back.x + uy * w * .6, back.y - ux * w * .6].join(" "));
+        g.children[4].setAttribute("x", mid.x); g.children[4].setAttribute("y", mid.y);
+      });
+    };
+    var sides = function () {   /* a name never leaves the map, and stands off the lit arrow when there is room */
+      if (!m) return; var x = {}, l = links.filter(function (a) { return litArrows.length === 1 && a.id === litArrows[0] && a.s !== a.t; })[0];
+      pins.forEach(function (p) { x[p.id] = m.map.project([p.lon, p.lat]).x; });
+      pins.forEach(function (p) {
+        if (!marks[p.id]) return; var left = x[p.id] > box.clientWidth / 2, end = l && (l.s === p.id ? l.t : l.t === p.id ? l.s : ""), need = 40 + p.label.length * 8;
+        if (end) { if (x[end] > x[p.id] && x[p.id] > need) left = true; else if (x[end] < x[p.id] && box.clientWidth - x[p.id] > need) left = false; }
+        marks[p.id].el.classList.toggle("lc-map-left", left);
+      });
     };
     var fail = function () {
       if (gone) return;
@@ -242,10 +379,10 @@ Auto-included by docs/_layouts/default.html.
     };
     api = {
       dead: false,
-      set: function (list) { pins = list; paint(); },
+      set: function (list, arrowList) { pins = list; links = arrowList || []; paint(); },
       only: function (counts) { shown = counts || null; paint(); },   /* ▶ the rows that had come by then */
-      light: function (id, still) {
-        lit = id; paint(); if (still) return;
+      light: function (id, still, arrowIds) {   /* one pin, or both ends of an arrow */
+        lit = [].concat(id || []); litArrows = arrowIds || []; if (!still) going = ""; paint(); if (still || lit.length > 1) return; id = lit[0];
         var p = pins.filter(function (x) { return x.id === id; })[0];
         if (p && m) try { if (!m.map.getBounds().contains([p.lon, p.lat])) m.map.panTo([p.lon, p.lat]); } catch (e) {}
       },
@@ -270,8 +407,17 @@ Auto-included by docs/_layouts/default.html.
         };
         requestAnimationFrame(round);
       },
+      /* the walk along an arrow: both its ends in sight, and it draws itself */
+      along: function (id, v) {
+        var l = links.filter(function (x) { return x.id === id; })[0], ends = l && [l.s, l.t].map(function (k) { return pins.filter(function (p) { return p.id === k; })[0]; }); if (!l || !m) return;
+        if (!away) away = { center: m.map.getCenter(), zoom: m.map.getZoom(), pitch: m.map.getPitch(), bearing: m.map.getBearing() };
+        stop++; turning = false; box.setAttribute("data-stop", id);
+        var b = new maplibregl.LngLatBounds([ends[0].lon, ends[0].lat], [ends[0].lon, ends[0].lat]).extend([ends[1].lon, ends[1].lat]), ms = Math.max(200, v.ms || 1500);
+        m.map.fitBounds(b, { padding: Math.min(70, box.clientHeight / 5), maxZoom: 11, duration: ms });
+        if (going !== id) { going = id; if (drawn[id]) drawn[id].classList.remove("lc-map-going"); } svg.style.setProperty("--lc-go", ms * 1.4 + "ms"); arrows();
+      },
       home: function () {
-        if (!away || !m) return;
+        going = ""; if (!away || !m) return;
         var back = away; away = null; stop++; box.removeAttribute("data-stop");
         m.map.easeTo(Object.assign({ duration: 700, padding: { top: 0, right: 0, bottom: 0, left: 0 } }, back));
       },

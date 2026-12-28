@@ -23,6 +23,10 @@ it too. The dialog leads with it and its QR encodes it (a shorter address
 draws a coarser square, read faster from the back of a room); a
 {: .qr here="true" } on a shared page encodes it and prints it. s/ is
 publish-excluded like share/. No other storage: the repo is the store.
+NO EMAIL ADDRESS IN A SHARED LIST (Michel, 2026-12-28: "Fix share button"):
+a list that travels (yml, csv, json…) leaves its addresses home, and the
+dialog says how many. The page's own words are the author's: an "ask us"
+address written in the page stays.
 -->
 <style>
 .lc-share-ov{position:fixed;inset:0;z-index:2147483645;background:rgba(10,10,20,.55);display:flex;align-items:center;justify-content:center;padding:20px}
@@ -91,6 +95,36 @@ html.lc-shared #lc-start-pill,html.lc-shared #lc-user-pill,html.lc-shared .lc-sl
     if (sha) body.sha = sha;
     return fetch(API + LAB + "/contents/" + path, { method: "PUT", headers: hdrs(), body: JSON.stringify(body) })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status + " committing " + path); return r.json(); });
+  }
+  /* every file of a share, its folders' too: { path, sha }. A page's lists may sit in a folder of
+     their own (crm/contacts.yml); seen from the top only, Refresh kept their old copy and Unshare
+     left them online while it said the link was dead (found 2026-12-28) */
+  function filesOf(items) {
+    var out = [], chain = Promise.resolve();
+    (items || []).forEach(function (f) {
+      if (f.type !== "dir") { out.push(f); return; }
+      chain = chain.then(function () { return fetch(API + LAB + "/contents/" + f.path, { headers: hdrs() }); })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status + " listing " + f.path); return r.json(); })
+        .then(filesOf).then(function (more) { out = out.concat(more); });
+    });
+    return chain.then(function () { return out; });
+  }
+  function drop(path, sha, message) {
+    return fetch(API + LAB + "/contents/" + path, { method: "DELETE", headers: hdrs(), body: JSON.stringify({ message: message, sha: sha }) })
+      .then(function (r) { if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status + " removing " + path + ": it is still online"); });
+  }
+  /* a list without its addresses: a cell that is one becomes empty, one inside a sentence reads
+     (email); where it was found (email_source) goes too */
+  var LIST = /\.(ya?ml|csv|tsv|json|ndjson|txt)$/i;
+  function withoutEmails(text) {
+    var n = 0;
+    text = text.replace(/[A-Za-z0-9._%+-]+(?:@|%40)(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/g, function (m, at, all) {
+      n++;
+      var before = /[^ ]?$/.exec(all.slice(all.lastIndexOf("\n", at) + 1, at).replace(/ +$/, ""))[0], after = /^ *([^ ]?)/.exec(all.slice(at + m.length))[1];
+      return (!before || /[:,;|\t"'\[-]/.test(before)) && (!after || /[,;|\t"'\]}#\r\n]/.test(after)) ? "" : "(email)";
+    });
+    text = text.replace(/^([ \t]*(?:-[ \t]+)?email_source:)[^\r\n]*/gm, "$1").replace(/("email_source"\s*:\s*)"[^"]*"/g, '$1""');
+    return { text: text, n: n };
   }
   /* the folder that already holds this page's share, if any */
   function findShare(srcPath) {
@@ -181,10 +215,12 @@ html.lc-shared #lc-start-pill,html.lc-shared #lc-user-pill,html.lc-shared .lc-sl
     return findShare(src.path).then(function (hit) {
       var id = hit ? hit.id : hex(6);
       var code = (hit && hit.short) || shortCode();
-      var existing = {};
-      (hit ? hit.files : []).forEach(function (f) { existing[f.name] = f.sha; });
+      var existing = {}, home = 0;   /* home: the addresses that stayed there */
       status(hit ? "Refreshing the share…" : "Sharing…");
-      return getFile(src.repo, src.path).then(function (data) {
+      return filesOf(hit ? hit.files : []).then(function (files) {
+        files.forEach(function (f) { existing[f.path.slice(("docs/share/" + id + "/").length)] = f.sha; });
+        return getFile(src.repo, src.path);
+      }).then(function (data) {
         var md = unb64(data.content);
         var page = withFrontMatter(md, src.path, code);
         var when = new Date().toISOString().slice(0, 10);
@@ -194,10 +230,13 @@ html.lc-shared #lc-start-pill,html.lc-shared #lc-user-pill,html.lc-shared .lc-sl
             rels.forEach(function (rel) {
               chain = chain.then(function () {
                 var from = (srcDir ? srcDir + "/" : "") + rel;
-                return getFile(src.repo, from).then(function (d) {
+                return getFile(src.repo, from).catch(function () { return null; /* a reference that is not a file of ours — leave it */ }).then(function (d) {
+                  if (!d) return null;
+                  var content = String(d.content || "").replace(/\s/g, "");
+                  if (LIST.test(rel)) { var w = withoutEmails(unb64(content)); home += w.n; content = b64(w.text); }
                   n++;
-                  return putFile("docs/share/" + id + "/" + rel, String(d.content || "").replace(/\s/g, ""), existing[rel.split("/").pop()], "share: " + rel + " travels with " + name);
-                }).catch(function () { /* a reference that is not a file of ours — leave it */ });
+                  return putFile("docs/share/" + id + "/" + rel, content, existing[rel.replace(/^\.\//, "")], "share: " + rel + " travels with " + name);
+                });
               });
             });
             /* the short page — written once; a refresh finds it there */
@@ -206,7 +245,7 @@ html.lc-shared #lc-start-pill,html.lc-shared #lc-user-pill,html.lc-shared .lc-sl
                 if (sha) return null;
                 return putFile("docs/s/" + code + ".html", b64(shortPage(id, name)), "", "share: short link /s/" + code + " → " + name);
               })
-              .then(function () { return { id: id, name: name, url: shareUrl(id, name), short: shortUrl(code), rels: n, refreshed: !!hit }; });
+              .then(function () { return { id: id, name: name, url: shareUrl(id, name), short: shortUrl(code), rels: n, home: home, refreshed: !!hit }; });
           });
       });
     });
@@ -222,17 +261,16 @@ html.lc-shared #lc-start-pill,html.lc-shared #lc-user-pill,html.lc-shared .lc-sl
         var sp = "docs/s/" + hit.short + ".html";
         chain = chain.then(function () { return fileSha(sp); }).then(function (sha) {
           if (!sha) return null;
-          return fetch(API + LAB + "/contents/" + sp, { method: "DELETE", headers: hdrs(),
-            body: JSON.stringify({ message: "unshare: short link /s/" + hit.short, sha: sha }) });
+          return drop(sp, sha, "unshare: short link /s/" + hit.short);
         });
       }
-      hit.files.forEach(function (f) {
-        chain = chain.then(function () {
-          return fetch(API + LAB + "/contents/" + f.path, { method: "DELETE", headers: hdrs(),
-            body: JSON.stringify({ message: "unshare: " + f.name, sha: f.sha }) });
-        });
-      });
-      return chain.then(function () { return true; });
+      /* the lists first, the page last: stopped half way, the page is still there to unshare again */
+      return chain.then(function () { return filesOf(hit.files); }).then(function (files) {
+        var c = Promise.resolve();
+        files.filter(function (f) { return f.name !== hit.name; }).concat(files.filter(function (f) { return f.name === hit.name; }))
+          .forEach(function (f) { c = c.then(function () { return drop(f.path, f.sha, "unshare: " + f.name); }); });
+        return c;
+      }).then(function () { return true; });
     });
   }
 
@@ -324,7 +362,7 @@ html.lc-shared #lc-start-pill,html.lc-shared #lc-user-pill,html.lc-shared .lc-sl
       share(status).then(function (r) {
         fill(r.url, r.short); buttons(true);
         goB.disabled = refB.disabled = offB.disabled = false;
-        status((r.refreshed ? "✅ Refreshed" : "✅ Shared") + (r.rels ? " with " + r.rels + " file" + (r.rels > 1 ? "s" : "") : "") + " — live in about a minute, same link every time.");
+        status((r.refreshed ? "✅ Refreshed" : "✅ Shared") + (r.rels ? " with " + r.rels + " file" + (r.rels > 1 ? "s" : "") : "") + (r.home ? ", " + r.home + " email address" + (r.home > 1 ? "es" : "") + " left out" : "") + " — live in about a minute, same link every time.");
       }).catch(function (e) { status("❌ " + e.message); goB.disabled = refB.disabled = offB.disabled = false; });
     }
     goB.addEventListener("click", doShare);

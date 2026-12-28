@@ -33,6 +33,7 @@ class Datagrid(Block):
     past         = Attr(str)                     # a map view's years — "1900, 1955, today", the first one opens; a play by date takes each row's own
     flyover      = Attr(bool)                    # a map's ▶ takes the whole screen: low over 3D buildings, each row's photo, note and credit beside it
     timezones    = Attr(str)                     # a calendar's clocks, the first the one its times are written in — "Milwaukee: America/Chicago, Paris: Europe/Paris"
+    show         = Attr(str)                     # what a calendar opens on: month · "month, day" · week · "2 days"
     chips        = Attr(str)                     # the chip values shown in columns — "field: a, b; other: c"
     verbs        = Attr(str)                     # the state's verbs as buttons on a card — "meet:🤝 Meet, adopt"
     fold         = Attr(str, of="source")        # fields behind a card's details fold, comma-separated

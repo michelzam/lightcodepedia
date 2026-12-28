@@ -873,7 +873,12 @@ Feature: Component gallery behaviors
     Then the grid "tickets_grid" shows rows again
     When I show "family_grid" as "Columns"
     And I show "family_grid" as "Rows"
-    Then the views are closed: nothing was left to choose
+    Then the views stay open, a little see-through, on "Rows"
+    When I show "family_grid" as "Form"
+    Then the views stay open, a little see-through, on "Form"
+    When I press Escape in the views
+    And I show "family_grid" as "Rows"
+    Then the reader's views are forgotten
 
   Scenario: 👁 one button offers the views a grid can take, and a check reads the same rows in each
     Michel, 2026-12-24: "grid, columns, matrix and graph are alternative views. A single discrete button should be
@@ -885,6 +890,7 @@ Feature: Component gallery behaviors
     And the views of "tickets_two" are "Rows, Columns"
     And the grid "tickets_locked" has no view button
     And in every view of "tickets_grid" a check reads the same count, heads and rows
+    When I press Escape in the views
     When I pick the row 2 of "tickets_grid"
     And I show "tickets_grid" as "Columns"
     Then the row picked in "tickets_grid" is still the second
@@ -931,6 +937,7 @@ Feature: Component gallery behaviors
     Then under "ballparks_map" stand the rows "American Family Field"
     And the lit pin of "ballparks_map" is "American Family Field"
     When I show "ballparks_map" as "Rows"
+    And I press Escape in the views
     And I pick the row 2 of "ballparks_map"
     And I show "ballparks_map" as "Map"
     Then the lit pin of "ballparks_map" is "Wrigley Field"
@@ -949,6 +956,105 @@ Feature: Component gallery behaviors
     Then under "plain_stops" stand the rows "Library, Cafe"
     And the views of "tickets_two" are "Rows, Columns"
     And "swaps_chart" does not offer "Map"
+
+  Scenario: 🗺️ a map by a place's name — a town, a country, a reference; what is not known is said
+    Michel, 2026-12-28: "make the map activable while selecting fields that represent either lat/long or places
+    (towns, countries, etc)" — on the flights, whose start is a town.
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the map of "pals_map" has the pins "Milwaukee | Paris, TX | Paris | São Paulo"
+    And "pals_map" says "5 rows in 4 places · by city" and "1 with no place, not drawn: Hogwarts"
+    When I open the views of "pals_map"
+    Then the views offer "City, Country" for "map"
+    When I set "map" to "Country" in the views
+    Then the map of "pals_map" has the pins "USA, France, Brazil, Greece"
+    When I press Escape in the views
+    And I show "flights_graph" as "Map"
+    Then the views offer "Start, Finish" for "map"
+    And the map of "flights_graph" has the pins "Milwaukee, New York, Paris"
+    And under "flights_graph" the first row says "Milwaukee"
+    When I set "map" to "Finish" in the views
+    Then the map of "flights_graph" has the pins "New York, Milwaukee, Paris, Rome"
+    When I press Escape in the views
+    And I show "flights_graph" as "Graph"
+    Then the reader's views are forgotten
+
+  Scenario: ✈️ the graph over the map — arrows from place to place, there or not as the reader likes
+    Michel, 2026-12-28: "Is there a way to display the graph over the map, as an option?" → "arrows on the map, as an
+    option, deactivable, since it is just another way to show both graph and map".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the map "flights_map" has the arrows "Milwaukee → New York: sum of seats 120 | New York → Milwaukee: sum of seats 90 | New York → Paris: sum of seats 420 | Paris → New York: sum of seats 210 | Paris → Rome: sum of seats 130"
+    When I tap the map's arrow "New York → Paris" of "flights_map"
+    Then under "flights_map" stand the rows "LC3, LC5"
+    When I tap the pin "Rome" of "flights_map"
+    Then under "flights_map" stand the rows "LC6"
+    When I open the views of "flights_map"
+    Then the views offer "Finish" for "mapto"
+    When I press swap in the views
+    Then the map "flights_map" has the arrow "Rome → Paris: sum of seats 130"
+    When I set "mapto" to "nothing" in the views
+    Then the map "flights_map" has no arrow
+    And the reader's views are forgotten
+
+  Scenario: 📅 a month and a day beside it — a row dragged to another day keeps its hour, dropped on an hour it takes it
+    Michel, 2026-12-28: "more calendar views (week, 2 days, month left + day right with d&d to move events, etc)".
+    Given today is "2027-03-10"
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then the calendar "agenda_cal" shows by the hour "Wed 10: 14:00 Demo rehearsal, 14:30 Call with Paris"
+    When in "agenda_cal" I drag "Call with Paris" to the day "2027-03-16"
+    Then in "agenda" the "starts" of "Call with Paris" is "2027-03-16 14:30"
+    When in "agenda_cal" I drag "Demo rehearsal" and press Escape
+    Then in "agenda" the "starts" of "Demo rehearsal" is "2027-03-10 14:00"
+    When I open the views of "agenda_cal"
+    And I set "show" to "a week, by the hour" in the views
+    And I press Escape in the views
+    Then the calendar "agenda_cal" shows by the hour "Mon 8: 09:00 Stand-up, 10:00 Design review | Tue 9: 08:30 Dentist | Wed 10: 14:00 Demo rehearsal | Thu 11: 11:00 Board demo | Fri 12: Report due"
+    When in "agenda_cal" I drag "Report due" to "2027-03-12" at 12:00
+    Then in "agenda" the "starts" of "Report due" is "2027-03-12 12:00"
+    When in the calendar "agenda_cal" I press "the week after"
+    Then the calendar "agenda_cal" shows by the hour "Tue 16: 14:30 Call with Paris | Thu 18: 13:00 Kickoff"
+    And the reader's views are forgotten
+
+  Scenario: 📅 a move across time zones, in a typical week, with its end — and none where nothing may be edited
+    Given today is "2027-03-10"
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And in the calendar "semester_cal" I press "Paris"
+    And in "semester_cal" I drag "Demo — team A" to the day "2027-03-16"
+    Then in "semester" the "due" of "Demo — team A" is "2027-03-16 11:00"
+    And in "my_week_cal" nothing can be dragged
+    When an editable grid of shifts stands on the page
+    And in "plain_shifts" I drag "Early" to the day "4"
+    Then in "shifts" the "when" of "Early" is "Fri 06:00"
+    And in "shifts" the "end" of "Early" is "08:00"
+    And the reader's views are forgotten
+
+  Scenario: 📅 on a phone, a row held a moment follows the finger
+    Given today is "2027-03-10"
+    And I am on a phone with a finger
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And in "agenda_cal" I hold "Demo rehearsal" and carry it to the day "2027-03-17"
+    Then in "agenda" the "starts" of "Demo rehearsal" is "2027-03-17 14:00"
+
+  Scenario: 🗺️ when the places cannot be read, the grid says so and stays a table
+    Given the list of places cannot be reached
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    Then "pals_map" is a table and says "the list of places could not be read"
+
+  Scenario: 📅 the calendar always says which date the rows stand on
+    Michel, 2026-12-28: "add calendar as option as well, where temporal fields could be picked for time dimension".
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I show "ballparks_map" as "Calendar"
+    Then the views offer "Opened" for "cal"
+    When I press Escape in the views
+    And I show "ballparks_map" as "Map"
+    Then the views offer "Lat, Lng | City" for "map"
+    And the reader's views are forgotten
 
   Scenario: 🗺️ a map that cannot be drawn leaves its rows to read
     Given the map engine cannot be reached

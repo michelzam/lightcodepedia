@@ -2470,7 +2470,7 @@ def step_vp_open(context, gid):
     b.wait_for(timeout=20_000)
     b.scroll_into_view_if_needed()
     b.click()
-    context.page.wait_for_selector(_VP, timeout=5_000)
+    context.page.wait_for_selector(_VP + ":not([aria-busy])", timeout=15_000)   # the places' names are read once
 
 
 @when('I show "{gid}" as "{view}"')
@@ -2507,7 +2507,8 @@ def _vp_options(context, knob):
 
 @then('the views offer "{names}" for "{knob}"')
 def step_vp_offer(context, names, knob):
-    assert _vp_options(context, knob) == _split(names), _vp_options(context, knob)
+    want = [x.strip() for x in names.split("|")] if "|" in names else _split(names)
+    assert _vp_options(context, knob) == want, _vp_options(context, knob)
 
 
 @then('the views offer "{names}" for "{knob}" and "{gid}" is still a table')
@@ -2516,9 +2517,16 @@ def step_vp_offer_table(context, names, knob, gid):
     assert context.page.locator(_g(gid) + " tbody tr").count() > 0 and context.page.locator(_g(gid) + " .lc-dg-graph").count() == 0
 
 
-@then("the views are closed: nothing was left to choose")
-def step_vp_closed(context):
-    assert context.page.locator(_VP).count() == 0
+@then('the views stay open, a little see-through, on "{view}"')
+def step_vp_stays(context, view):
+    p = context.page.evaluate("""() => { const p = document.querySelector('.lc-dg-viewpanel'); if (!p) return null;
+      return [p.querySelector("[aria-pressed='true']").lastChild.textContent, getComputedStyle(p).backgroundColor]; }""")
+    assert p and p[0] == view, p
+    assert 0.6 < float(p[1].split(",")[-1].strip(" )")) < 1, p
+
+
+@then("the reader's views are forgotten")
+def step_vp_forget(context):
     context.page.evaluate("() => Object.keys(localStorage).filter(k => k.startsWith('lc_view:')).forEach(k => localStorage.removeItem(k))")
 
 
@@ -2865,7 +2873,7 @@ def _pins(context, gid):
 @then('the map of "{gid}" has the pins "{names}"')
 def step_gm_pins(context, gid, names):
     got = _pins(context, gid)
-    assert sorted(got) == sorted(_split(names)), got
+    assert sorted(got) == sorted([x.strip() for x in names.split("|")] if "|" in names else _split(names)), got
 
 
 @then('"{gid}" maps the pins "{names}" and says "{head}" and "{note}"')
@@ -2923,6 +2931,23 @@ def step_gm_not(context, gid, view):
     names = context.page.locator(_VP + " .lc-dg-vrow").inner_text()
     context.page.keyboard.press("Escape")
     assert view not in names, names
+
+
+@then('"{gid}" says "{a}" and "{b}"')
+def step_gm_says(context, gid, a, b):
+    t = context.page.locator(_g(gid)).inner_text()
+    assert a in t and b in t, t
+
+
+@given("the list of places cannot be reached")
+def step_gm_noplaces(context):
+    context.page.route("**/assets/places.txt", lambda r: r.abort())
+
+
+@then('"{gid}" is a table and says "{words}"')
+def step_gm_table(context, gid, words):
+    context.page.wait_for_function("([g, w]) => (document.querySelector(g) || {}).textContent?.includes(w)", arg=[_g(gid), words], timeout=20_000)
+    assert context.page.locator(_g(gid) + " tbody tr").count() == 6
 
 
 @given("the map engine cannot be reached")
@@ -3280,3 +3305,155 @@ def step_fences_nest(context):
                 opened = None if not info else opened
     assert seen > 50, "only %d pages read" % seen
     assert not bad, "\n".join(bad[:10])
+
+
+@then('under "{gid}" the first row says "{words}"')
+def step_gm_first_row(context, gid, words):
+    t = context.page.locator(_g(gid) + " .lc-dg-gitem").first.text_content()
+    assert words in t and "town_" not in t, t
+
+
+def _arrows(context, gid):
+    context.page.wait_for_selector(_g(gid) + " .lc-map-pin", state="attached", timeout=20_000)
+    context.page.wait_for_timeout(400)
+    return context.page.evaluate("(g) => [...document.querySelectorAll(g + ' .lc-map-arrows g')].map(x => x.getAttribute('aria-label'))", _g(gid))
+
+
+@then('the map "{gid}" has the arrows "{arrows}"')
+def step_ma_all(context, gid, arrows):
+    assert sorted(_arrows(context, gid)) == sorted(x.strip() for x in arrows.split("|")), _arrows(context, gid)
+
+
+@then('the map "{gid}" has the arrow "{arrow}"')
+def step_ma_one(context, gid, arrow):
+    assert arrow in _arrows(context, gid), _arrows(context, gid)
+
+
+@then('the map "{gid}" has no arrow')
+def step_ma_none(context, gid):
+    assert _arrows(context, gid) == []
+
+
+@when('I tap the map\'s arrow "{name}" of "{gid}"')
+def step_ma_tap(context, name, gid):
+    """a real click, on the line itself, where no other arrow covers it"""
+    context.page.locator(_g(gid)).scroll_into_view_if_needed()
+    context.page.wait_for_timeout(700)
+    at = context.page.evaluate("""([g, n]) => { const a = [...document.querySelectorAll(g + ' .lc-map-arrows g')].find(x => x.getAttribute('aria-label').startsWith(n));
+      const p = a.children[3], l = p.getTotalLength(), m = p.getScreenCTM();
+      for (const k of [.5, .4, .6, .3, .7, .2, .8]) { const q = p.getPointAtLength(l * k).matrixTransform(m); if (a.contains(document.elementFromPoint(q.x, q.y))) return [q.x, q.y]; } }""", [_g(gid), name])
+    assert at, "the arrow is covered everywhere"
+    context.page.mouse.click(*at)
+    context.page.wait_for_timeout(400)
+
+
+@then('the calendar "{gid}" shows by the hour "{days}"')
+def step_ch_shows(context, gid, days):
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-chours", timeout=20_000)
+    context.page.wait_for_timeout(300)
+    got = context.page.evaluate("""(g) => { const b = document.querySelector(g + ' .lc-dg-chours'), say = x => [...x.children].map(c => c.textContent).join(' ') || x.textContent;
+      return [...b.querySelectorAll('.lc-dg-chtop > [data-day]')].map(d => [d.querySelector('b').textContent, [...d.querySelectorAll('[data-pick]')].map(x => x.textContent)
+        .concat([...b.querySelector("[data-hours='" + d.dataset.day + "']").querySelectorAll('[data-pick]')].map(x => x.firstChild.textContent + ' ' + x.lastChild.textContent)).join(', ')]).filter(x => x[1]).map(x => x.join(': ')).join(' | '); }""", _g(gid))
+    assert got == days, got
+
+
+def _grip(context, gid, name):
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-cal [data-pick]", state="attached", timeout=20_000)
+    el = context.page.locator(_g(gid) + " .lc-dg-cal .lc-dg-chours [data-grab], " + _g(gid) + " .lc-dg-cal .lc-dg-cday [data-grab]").filter(has_text=name).last
+    context.page.locator(_g(gid)).evaluate("e => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 95, behavior: 'instant' })")
+    el.scroll_into_view_if_needed()
+    context.page.wait_for_timeout(300)
+    b = el.bounding_box()
+    return b["x"] + min(20, b["width"] / 2), b["y"] + 8
+
+
+def _day_at(context, gid, day):
+    b = context.page.locator(_g(gid) + " .lc-dg-cday[data-day='%s']" % day).bounding_box()
+    return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+
+def _drag(context, a, b):
+    m = context.page.mouse
+    m.move(*a)
+    m.down()
+    m.move(a[0] + 6, a[1] + 6)
+    m.move(b[0], b[1], steps=5)
+
+
+@when('in "{gid}" I drag "{name}" to the day "{day}"')
+def step_ch_drag(context, gid, name, day):
+    a = _grip(context, gid, name)
+    _drag(context, a, _day_at(context, gid, day))
+    context.page.mouse.up()
+
+
+@when('in "{gid}" I drag "{name}" and press Escape')
+def step_ch_let_go(context, gid, name):
+    a = _grip(context, gid, name)
+    _drag(context, a, _day_at(context, gid, "2027-03-24"))
+    context.page.keyboard.press("Escape")
+    context.page.mouse.up()
+    context.page.wait_for_timeout(800)
+
+
+@when('in "{gid}" I drag "{name}" to "{day}" at {hour:d}:00')
+def step_ch_drag_hour(context, gid, name, day, hour):
+    a = _grip(context, gid, name)
+    r = context.page.locator(_g(gid) + " [data-hours='%s']" % day).bounding_box()
+    _drag(context, a, (r["x"] + 20, r["y"] + hour * 40 + 2))
+    context.page.mouse.up()
+
+
+@then('in "{ds}" the "{col}" of "{name}" is "{val}"')
+def step_ch_value(context, ds, col, name, val):
+    """what the list itself holds, once the edit went through"""
+    read = "([d, c, n]) => { const r = (window.lcDatasets[d] || []).find(x => Object.values(x).includes(n)); return r && String(r[c]); }"
+    for _ in range(30):
+        got = context.page.evaluate(read, [ds, col, name])
+        if got == val:
+            return
+        context.page.wait_for_timeout(200)
+    raise AssertionError(got)
+
+
+@then('in "{gid}" nothing can be dragged')
+def step_ch_fixed(context, gid):
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-cchip", state="attached", timeout=20_000)
+    assert context.page.locator(_g(gid) + " [data-grab]").count() == 0
+
+
+@when("an editable grid of shifts stands on the page")
+def step_ch_shifts(context):
+    context.page.evaluate("""() => {
+      window.lcDatasets.shifts = [{ who: "Early", when: "Mon 06:00", end: "08:00" }, { who: "Late", when: "Tue 18:00", end: "22:00" }];
+      const h = document.createElement('div'); h.innerHTML = '<p class="datagrid" source="shifts" view="calendar" editable="true" id="plain_shifts"><a href="#">shifts</a></p>';
+      document.querySelector("[data-lc-id='my_week_cal']").before(h); window.lcScanElement(h); }""")
+
+
+@given("I am on a phone with a finger")
+def step_ch_phone(context):
+    """touch is on before the page loads, as on a phone"""
+    context.page.set_viewport_size({"width": 390, "height": 844})
+    c = context.finger = context.page.context.new_cdp_session(context.page)
+    c.send("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 1})
+
+
+@when('in "{gid}" I hold "{name}" and carry it to the day "{day}"')
+def step_ch_hold(context, gid, name, day):
+    """real touch events: a short press, then the finger moves"""
+    context.page.wait_for_selector(_g(gid) + " .lc-dg-chours", timeout=20_000)
+    _grip(context, gid, name)
+    calm = """() => new Promise(ok => { let n = 0, t = performance.now(), end = t + 20000; const f = () => { const u = performance.now();
+      n = u - t < 80 ? n + 1 : 0; t = u; n > 30 || u > end ? ok(n > 30) : setTimeout(f, 40); }; f(); })"""
+    assert context.page.evaluate(calm), "the page never came to rest"
+    a, b = _grip(context, gid, name), _day_at(context, gid, day)
+    c = context.finger
+    send = lambda t, p: c.send("Input.dispatchTouchEvent", {"type": t, "touchPoints": [{"x": p[0], "y": p[1]}] if p else []})
+    top = context.page.evaluate("scrollY")
+    send("touchStart", a)
+    context.page.wait_for_timeout(550)
+    for k in range(1, 7):
+        send("touchMove", (a[0] + (b[0] - a[0]) * k / 6, a[1] + (b[1] - a[1]) * k / 6))
+        context.page.wait_for_timeout(30)
+    assert context.page.evaluate("scrollY") == top, "the page scrolled under the finger"
+    send("touchEnd", None)

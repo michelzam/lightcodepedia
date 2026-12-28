@@ -676,15 +676,18 @@ each row travels from its old place to its new one:
 | ▦ **Crossref** | two of these, or references to other classes | the columns and the rows, ⇄ swap |
 | 🕸 **Graph** | two columns can be the ends of a link | where each row starts and ends, ⇄, what an arrow says |
 | 📊 **Chart** | a state, an enum, a reference, a date or a text that comes back | one bar per what, its height, bars or a line |
-| 🗺️ **Map** | the rows hold a `lat` and a `lng` | nothing |
-| 📅 **Calendar** | the rows hold a date, or a day of the week | which one, when there are several |
+| 🗺️ **Map** | the rows hold a `lat` and a `lng`, or a column of places: towns, countries | what says where each row stands, and where it goes: an arrow |
+| 📅 **Calendar** | the rows hold a date, or a day of the week | the date each row stands on, and what it shows: a month, a month and a day, a week, 2 days |
+
+The panel stays open while you try one view after another, a little see-through
+so the rows show behind it; a tap elsewhere closes it.
 
 Nothing to write: every grid with a `source=` that holds rows has it. The reader's choice is kept on their device, and a check reads the
 same rows whatever view is on. For you, the author:
 
 - **`view=`** and **`by=`** say where it starts: `view="columns" by="stage"`,
   `view="crossref" by="columns, rows"`, `view="graph" by="start, end"`,
-  `view="chart" by="unit"`;
+  `view="chart" by="unit"`, `view="map" by="city"`;
 - **`views="rows, columns"`** offers only those; **`views="rows"`** takes the
   button away.
 
@@ -1039,6 +1042,52 @@ class Ballpark(Object, source="ballparks"):
   counted under the map.
 - **▶** works here as everywhere: the parks above appear by opening day.
 
+### Places by their name
+
+No coordinates? A column of **places** does as well: towns, countries, US
+states. Open the views, tap 🗺️ **Map**, and pick the column each row stands at;
+or write it: `view="map" by="city"`.
+
+```csv
+who,city,country,since
+Ana,Milwaukee,USA,2024-02-10
+Ben,"Paris, TX",USA,2025-06-01
+Cleo,Paris,France,2023-09-15
+Dev,São Paulo,Brazil,2026-01-20
+Eli,Milwaukee,USA,2026-03-04
+Fay,Hogwarts,Greece,2025-11-11
+```
+{: .dataset #pen_pals }
+
+[the pen pals, by city](#)
+{: .datagrid source="pen_pals" view="map" by="city" height="300" #pals_map }
+
+- **Two towns, one name**: the larger one, unless the text says which:
+  `Paris, TX`, `Portland, Maine`. An address that ends with its town and state
+  stands at the town.
+- A town has more than 15,000 people to be known. What is not found is named
+  under the map, never placed by guess.
+- Airports' and cities' codes (`MKE`, `NYC`), `43.03, -87.90` in one cell, and a
+  second pair of columns such as `start_lat`, `start_lng` are read too.
+- A **reference** stands where its object does: by its own `lat` and `lng`, else
+  by its name. The flights above can be seen by start or by finish.
+- The names are looked up in the page itself: none is sent anywhere.
+
+### Arrows on the map
+
+The graph over the map: in the views, **and goes to** joins two columns of
+places with arrows; **nothing** takes them away. To start there, `by=` names both columns:
+
+[the flights, over the map](#)
+{: .datagrid source="Flight" view="map" by="start, finish" measure="sum(seats)" height="340" #flights_map }
+
+- An arrow says what a [graph](#-a-grid-as-a-graph)'s does: how many rows, or a
+  number summed or averaged (`measure=`). **⇄** turns them round.
+- **Tap an arrow**: its rows are listed. Tap a town: all that leave it or reach it.
+- **▶** row after row follows each arrow in turn; by a date, they come as they did.
+- Past sixty arrows, the most travelled are drawn, and it is said.
+- Two pairs of coordinates do as well: `by="start_lat, start_lng, end_lat, end_lng"`.
+
 ### The walk
 
 In the views, set **▶ plays** to **row after row**, or write **`play="rows"`**:
@@ -1195,6 +1244,46 @@ class Deadline(Object, source="semester"):
 - A row wears its color, a state's or an enum's, and its time when it has one.
   A row with no date is counted under the calendar.
 
+### By the hour, and moved by hand
+
+**`show=`** says what the calendar opens on, and the reader changes it in the
+views: `month`, `month, day` (the month, and the picked day beside it), `week`,
+`2 days` (or `3 days`…).
+
+```yaml
+- { what: Stand-up, starts: "2027-03-08 09:00", minutes: 15, kind: team }
+- { what: Design review, starts: "2027-03-08 10:00", minutes: 90, kind: team }
+- { what: Dentist, starts: "2027-03-09 08:30", minutes: 45, kind: me }
+- { what: Demo rehearsal, starts: "2027-03-10 14:00", minutes: 60, kind: team }
+- { what: Call with Paris, starts: "2027-03-10 14:30", minutes: 30, kind: client }
+- { what: Board demo, starts: "2027-03-11 11:00", minutes: 120, kind: client }
+- { what: Report due, starts: "2027-03-12", kind: me }
+- { what: Kickoff, starts: "2027-03-18 13:00", minutes: 60, kind: client }
+```
+{: .dataset #agenda format="yaml" }
+
+```python
+class Appointment(Object, source="agenda"):
+    """🗓️ Something on the agenda, and how long it lasts."""
+    what = Attr(str)
+    starts = Attr(str)
+    minutes = Attr(int)
+    kind = Attr(str, enum=["team:royalblue:", "client:seagreen:", "me:slategray:"])
+```
+{: .model }
+
+[the agenda](#)
+{: .datagrid source="Appointment" view="calendar" by="starts" show="month, day" #agenda_cal }
+
+- **Drag a row** to another day: it keeps its hour. Drop it on an hour: it takes
+  that too, by quarters of an hour. On a phone, hold it a moment first. Escape
+  lets go.
+- It moves where the grid may be edited, and is kept as any edit is. The
+  date can always be typed in the table or the form instead.
+- **How long it lasts** is a column `minutes`, `duration` or `hours`, or an
+  `end`; an hour is drawn when none says it. An `end` moves along.
+- A row with no hour stands on top of its day.
+
 ### Several time zones
 
 A class in Milwaukee, a guest in Paris: **`timezones="Milwaukee: America/Chicago,
@@ -1227,7 +1316,7 @@ Family dinner,Sunday,home
 [my week](#)
 {: .datagrid source="my_week" view="calendar" by="when" #my_week_cal }
 
-The calendar only shows; a date is changed in the table or the form.
+`show="week"` draws it by the hour. Where the grid may be edited, drag a row to change its day.
 
 ## ▶ Play the rows, in any view
 
@@ -1362,7 +1451,8 @@ Feature: A default can be a function
 | `.datagrid` | `view="form"` | — | One row at a time, ‹ › — see [A grid as a form](#-a-grid-as-a-form) |
 | `.datagrid` | `flyover="true"` | — | A map's ▶ takes the whole screen, over 3D buildings, with pictures and notes — see [The immersive walk](#the-immersive-walk) |
 | `.datagrid` | `past="…"` | years, `today` | The map view as it was then, the first one opens — see [The past](#the-past) |
-| `.datagrid` | `view="map"` | — | A pin per place, for rows with `lat` and `lng` — see [A grid as a map](#-a-grid-as-a-map) |
+| `.datagrid` | `view="map"` | `by="city"` | A pin per place, for rows with `lat` and `lng`, or a column of towns or countries; `by="start, finish"` joins them with [arrows](#arrows-on-the-map) — see [A grid as a map](#-a-grid-as-a-map) |
+| `.datagrid` | `show="…"` | `month`, `month, day`, `week`, `2 days` | What a calendar opens on — see [By the hour](#by-the-hour-and-moved-by-hand) |
 | `.datagrid` | `timezones="…"` | `Milwaukee: America/Chicago, Paris: Europe/Paris` | A calendar's clocks, the first the one its times are written in — see [Several time zones](#several-time-zones) |
 | `.datagrid` | `view="calendar"` + `by="due"` | a date, or a weekday | Each row on its day, in a month or a typical week — see [A grid as a calendar](#-a-grid-as-a-calendar) |
 | `.datagrid` | `measure="…"` | `count` · `sum(col)` · `avg(col)` · `min(col)` · `max(col)` · `rows` | What a graph's arrow or a chart's bar says; `rows` draws one arrow per row |
