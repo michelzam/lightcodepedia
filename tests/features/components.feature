@@ -1031,6 +1031,26 @@ Feature: Component gallery behaviors
     And in "shifts" the "end" of "Early" is "08:00"
     And the reader's views are forgotten
 
+  Scenario: 📅 what the hours in sight leave out is counted above, below and beside — and the days stand under their names
+    Michel, 2026-12-28, on his iPhone: "Out of sight events should be indicated as being up there or down... so the
+    user won't miss them". On the same picture, the names of the days had slid off their columns.
+    Given today is "2027-03-10"
+    And I am on a phone with a finger
+    When I navigate to "/components/dataset"
+    And I wait for the page to be interactive
+    And I open the views of "agenda_cal"
+    And I set "show" to "a week, by the hour" in the views
+    And I press Escape in the views
+    Then in "agenda_cal" each day stands under its name
+    When the hours of "agenda_cal" are scrolled to 12:30
+    Then "agenda_cal" says out of sight "▲ 2, ▲ 1, ▶ 1"
+    When I tap "▲ 2" in "agenda_cal"
+    Then in "agenda_cal" the row "Design review" is in sight
+    And "agenda_cal" says out of sight "▲ 1, ▶ 1"
+    When I tap "▶ 1" in "agenda_cal"
+    Then "agenda_cal" says out of sight "▲ 1, ◀ 2"
+    And the reader's views are forgotten
+
   Scenario: 📅 on a phone, a row held a moment follows the finger
     Given today is "2027-03-10"
     And I am on a phone with a finger

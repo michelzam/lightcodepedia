@@ -1283,6 +1283,8 @@ class Appointment(Object, source="agenda"):
 - **How long it lasts** is a column `minutes`, `duration` or `hours`, or an
   `end`; an hour is drawn when none says it. An `end` moves along.
 - A row with no hour stands on top of its day.
+- **▲ 2** or **▼ 1** on a day: rows earlier or later than the hours in sight; **◀ ▶**
+  on the sides, for days out of sight. A tap goes there.
 
 ### Several time zones
 

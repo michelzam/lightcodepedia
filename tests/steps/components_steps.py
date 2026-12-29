@@ -3457,3 +3457,42 @@ def step_ch_hold(context, gid, name, day):
         context.page.wait_for_timeout(30)
     assert context.page.evaluate("scrollY") == top, "the page scrolled under the finger"
     send("touchEnd", None)
+
+
+@then('in "{gid}" each day stands under its name')
+def step_cf_under(context, gid):
+    off = context.page.evaluate("""(g) => { const b = document.querySelector(g + ' .lc-dg-chours');
+      return [...b.querySelectorAll('[data-hours]')].map(d => { const h = b.querySelector(".lc-dg-chtop > [data-day='" + d.dataset.hours + "']").getBoundingClientRect(), r = d.getBoundingClientRect(); return Math.max(Math.abs(h.left - r.left), Math.abs(h.right - r.right)); }); }""", _g(gid))
+    assert len(off) == 7 and max(off) < 1.5, off
+
+
+@when('the hours of "{gid}" are scrolled to {h:d}:{m:d}')
+def step_cf_scroll(context, gid, h, m):
+    context.page.evaluate("""([g, y]) => { const b = document.querySelector(g + ' .lc-dg-chours'); b.dispatchEvent(new Event('wheel')); b.scrollTop = y; }""", [_g(gid), (h + m / 60) * 40])
+    context.page.wait_for_timeout(300)
+
+
+def _far(context, gid):
+    return context.page.evaluate("(g) => [...document.querySelectorAll(g + ' .lc-dg-cfar')].map(b => b.textContent).join(', ')", _g(gid))
+
+
+@then('"{gid}" says out of sight "{far}"')
+def step_cf_says(context, gid, far):
+    for _ in range(20):
+        got = _far(context, gid)
+        if got == far:
+            return
+        context.page.wait_for_timeout(150)
+    raise AssertionError(got)
+
+
+@when('I tap "{far}" in "{gid}"')
+def step_cf_tap(context, far, gid):
+    context.page.locator(_g(gid) + " .lc-dg-cfar", has_text=far).first.click()
+    context.page.wait_for_timeout(900)
+
+
+@then('in "{gid}" the row "{name}" is in sight')
+def step_cf_seen(context, gid, name):
+    assert context.page.evaluate("""([g, n]) => { const b = document.querySelector(g + ' .lc-dg-chours'), e = [...b.querySelectorAll('.lc-dg-cev')].find(x => x.textContent.includes(n)).getBoundingClientRect(), r = b.getBoundingClientRect(), t = b.querySelector('.lc-dg-chtop').getBoundingClientRect().bottom;
+      return e.top >= t && e.bottom <= r.bottom; }""", [_g(gid), name])

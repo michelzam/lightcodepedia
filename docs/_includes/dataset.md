@@ -217,9 +217,10 @@ button.lc-dg-cdn { cursor: pointer; color: #1f2937; font-weight: 600; }
 /* 📅 by the hour: a column per day, the hours down the side; the month beside it when both are shown */
 .lc-dg-cboth { display: flex; gap: .9em; align-items: flex-start; }
 .lc-dg-cboth > .lc-dg-cgrid { flex: 1.5; min-width: 0; }
-.lc-dg-cboth > .lc-dg-chours { flex: 1; min-width: 0; }
+.lc-dg-cboth > .lc-dg-chbox { flex: 1; min-width: 0; }
+.lc-dg-chbox { position: relative; }
 .lc-dg-chours { overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; position: relative; overscroll-behavior: contain; }
-.lc-dg-chrow { display: grid; grid-template-columns: 3.1em repeat(var(--lc-days, 1), minmax(4.4em, 1fr)); min-width: max-content; }
+.lc-dg-chrow { display: grid; grid-template-columns: 3.1em repeat(var(--lc-days, 1), minmax(0, 1fr)); min-width: calc(3.1em + var(--lc-days, 1) * 5.2em); }   /* one width for the names and the hours, whatever they hold */
 .lc-dg-chtop { position: sticky; top: 0; z-index: 3; background: #fff; border-bottom: 1px solid #e2e8f0; }
 .lc-dg-chtop > div { padding: .25em .3em; min-width: 0; font-size: .85em; border-left: 1px solid #eef2f6; }
 .lc-dg-chtop > div[aria-current] b { color: #0066cc; }
@@ -232,6 +233,12 @@ button.lc-dg-cdn { cursor: pointer; color: #1f2937; font-weight: 600; }
 .lc-dg-cev.lc-dg-cthin { flex-direction: row; gap: .4em; align-items: center; padding: 0 .3em; white-space: nowrap; }
 .lc-dg-cev[aria-pressed="true"] { outline: 2px solid #0066cc; outline-offset: -1px; z-index: 1; }
 .lc-dg-cev:focus-visible { outline: 3px solid #0066cc; z-index: 1; }
+/* what the hours in sight leave out: how many rows above, below or beside; a tap goes there */
+.lc-dg-cfar { position: absolute; z-index: 4; transform: translateX(-50%); min-width: 32px; height: 24px; box-sizing: border-box; padding: 0 .5em; border: 1px solid #fff; border-radius: 12px; background: #0b4f99; color: #fff; font: 600 12px/1 system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.lc-dg-cfar[data-far="left"] { transform: none; }
+.lc-dg-cfar[data-far="right"] { transform: translateX(-100%); }
+.lc-dg-cfar:focus-visible { outline: 3px solid #0066cc; outline-offset: 2px; }
+.lc-dg-cmoving .lc-dg-cfar { pointer-events: none; }
 /* a row being moved from a day to another */
 .lc-dg-cal [data-grab] { cursor: grab; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .lc-dg-cal.lc-dg-cmoving { cursor: grabbing; }
@@ -2550,7 +2557,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
     var gMine = mineObj(":graph"), cMine = mineObj(":chart"), lMine = mineObj(":layout"), dMine = mineObj(":calendar"), pMine = mineObj(":map"), measureMine = mine(":measure") || "", playMine = mine(":play") || "";
     if (mayView("columns")) { if ("stack" in lMine) stackOn = !!lMine.stack; if ("lines" in lMine) linesOn = +lMine.lines || 0; }
     var chartDraw = null, chartWatch = null;
-    var calDay = null, calScroll = null;   /* 📅 the day in sight, how far down its hours, and what it shows: a month, a month and a day, a week, some days */
+    var calDay = null, calScroll = null, calLeft = 0;   /* 📅 the day in sight, how far down its hours, and what it shows: a month, a month and a day, a week, some days */
     var calAt = null, calBack = null, calTall = [0, 0];   /* 📅 the month in sight; the one to come back to after a play; the tallest month so far */
     var placesAsked = false, placesKnown = null;   /* the towns' names: null not asked yet, true here, false out of reach */
     var mPin = null;   /* the pin whose arrows are all listed */
@@ -3963,10 +3970,11 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           };
           /* near an edge, what lies beyond comes: the hours under their box, then the page itself */
           var last = [x0, y0], roll = null, edge = function () {
-            var h = box.querySelector(".lc-dg-chours"), r = h && h.getBoundingClientRect(), top0 = h && h.querySelector(".lc-dg-chtop").getBoundingClientRect().bottom, x = last[0], y = last[1], inn = r && x > r.left && x < r.right && y > top0 && y < r.bottom, was = [h && h.scrollTop, window.scrollY];
+            var h = box.querySelector(".lc-dg-chours"), r = h && h.getBoundingClientRect(), top0 = h && h.querySelector(".lc-dg-chtop").getBoundingClientRect().bottom, x = last[0], y = last[1], inn = r && x > r.left && x < r.right && y > top0 && y < r.bottom, was = [h && h.scrollTop, window.scrollY, h && h.scrollLeft];
+            if (inn && x > r.right - 24) h.scrollLeft += 6; else if (inn && x < r.left + h.querySelector(".lc-dg-chside").offsetWidth + 12) h.scrollLeft -= 6;
             if (inn && y < top0 + 18) h.scrollTop -= 8; else if (inn && y > r.bottom - 24) h.scrollTop += 8;
             if (y < 90) window.scrollBy({ top: -9, behavior: "instant" }); else if (y > window.innerHeight - 40) window.scrollBy({ top: 9, behavior: "instant" });
-            if (was[0] !== (h && h.scrollTop) || was[1] !== window.scrollY) over(x, y);
+            if (was[0] !== (h && h.scrollTop) || was[1] !== window.scrollY || was[2] !== (h && h.scrollLeft)) over(x, y);
           };
           var move = function (v) {
             if (v.pointerId !== e.pointerId) return;
@@ -4010,7 +4018,33 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             return btn(x.i, "lc-dg-cev" + (x.e - x.s < 55 ? " lc-dg-cthin" : ""), "top:" + x.s / 60 * 40 + "px;height:" + (x.e - x.s) / 60 * 40 + "px;left:" + x.k / x.n * 100 + "%;width:" + 100 / x.n + "%;", true);
           }).join("") + "</div>";
         });
-        return "<div class='lc-dg-chours' tabindex='-1' style='--lc-days:" + days.length + ";max-height:" + (height || 360) + "px'><div class='lc-dg-chrow lc-dg-chtop'><div></div>" + head + "</div><div class='lc-dg-chrow'><div class='lc-dg-chside' aria-hidden='true'>" + side + "</div>" + cols + "</div></div>";
+        return "<div class='lc-dg-chbox'><div class='lc-dg-chours' tabindex='-1' style='--lc-days:" + days.length + ";max-height:" + (height || 360) + "px'><div class='lc-dg-chrow lc-dg-chtop'><div></div>" + head + "</div><div class='lc-dg-chrow'><div class='lc-dg-chside' aria-hidden='true'>" + side + "</div>" + cols + "</div></div></div>";
+      }
+      /* NOTHING MISSED (Michel, 2026-12-28: "Out of sight events should be indicated as being up there or down... so
+         the user won't miss them"): a day's rows above or below on its own column, whole days out of sight on the sides */
+      function calFar(hrs) {
+        var room = hrs.parentNode, r = hrs.getBoundingClientRect(); if (!room || !hrs.clientHeight) return;
+        var head = hrs.querySelector(".lc-dg-chtop").offsetHeight, side = hrs.querySelector(".lc-dg-chside").offsetWidth, T = hrs.scrollTop, H = hrs.clientHeight - head, X = hrs.scrollLeft, W = hrs.clientWidth, out = [], left = [], right = [], goL = 0, goR = null;
+        hrs.querySelectorAll(".lc-dg-chday").forEach(function (day) {
+          var x = day.offsetLeft, w = day.offsetWidth, evs = [].slice.call(day.querySelectorAll("[data-pick]")), free = hrs.querySelector(".lc-dg-chtop > [data-day='" + day.getAttribute("data-hours") + "']").querySelectorAll("[data-pick]"), all = [].slice.call(free).concat(evs);
+          if (x + w - X < side + w / 3) { if (all.length) { left = left.concat(all); goL = x - side; } return; }
+          if (x - X > W - w / 3) { if (all.length) { right = right.concat(all); if (goR == null) goR = x + w - W; } return; }
+          var mid = Math.max(side + 18, Math.min(W - 18, x - X + w / 2)), up = [], down = [];
+          evs.forEach(function (b) { if (b.offsetTop + b.offsetHeight < T + 10) up.push(b); else if (b.offsetTop > T + H - 10) down.push(b); });
+          if (up.length) out.push(["up", up, mid, head + 4, Math.max.apply(null, up.map(function (b) { return b.offsetTop; })) - 30, X]);
+          if (down.length) out.push(["down", down, mid, head + H - 28, Math.min.apply(null, down.map(function (b) { return b.offsetTop + b.offsetHeight; })) - H + 30, X]);
+        });
+        if (left.length) out.push(["left", left, side + 4, head + H / 2 - 12, T, goL]);
+        if (right.length) out.push(["right", right, W - 4, head + H / 2 - 12, T, goR]);
+        var say = { up: ["▲ ", "earlier"], down: ["▼ ", "later"], left: ["◀ ", "on the days before"], right: ["▶ ", "on the days after"] }, had = document.activeElement, was = had && had.parentNode === room && had.getAttribute("data-far");
+        room.querySelectorAll(".lc-dg-cfar").forEach(function (b) { b.remove(); });
+        out.forEach(function (o) {
+          var b = document.createElement("button"), n = o[1].length; b.type = "button"; b.className = "lc-dg-cfar"; b.setAttribute("data-far", o[0]);
+          b.setAttribute("data-top", Math.max(0, o[4])); b.setAttribute("data-left", Math.max(0, o[5])); b.textContent = say[o[0]][0] + n;
+          b.title = n + " " + say[o[0]][1] + ": " + o[1].map(function (e) { return e.title; }).join(", "); b.setAttribute("aria-label", b.title);
+          b.style.left = o[2] + "px"; b.style.top = o[3] + "px"; room.appendChild(b);
+        });
+        if (was) { var again = room.querySelector("[data-far='" + was + "']") || hrs; again.focus({ preventScroll: true }); }   /* the keyboard keeps its place */
       }
       function calRows(day, has) {   /* the rows of one day, already by their time */
         return D.of.map(function (o, i) { return i; }).filter(function (i) { return D.of[i] && D.of[i].day === day && (!has || has[i]); });
@@ -4080,7 +4114,14 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           /* again each time it comes into sight, until a hand scrolls it: drawn off screen, a phone may put it back to midnight */
           if (window.IntersectionObserver) new IntersectionObserver(function (es, io) { if (!hrs.isConnected || hand) io.disconnect(); else if (es[es.length - 1].isIntersecting) open(); }).observe(hrs);
           ["wheel", "touchstart", "pointerdown", "keydown"].forEach(function (k) { hrs.addEventListener(k, function () { hand = true; }, { passive: true }); });
-          hrs.addEventListener("scroll", function () { if (hand && hrs.clientHeight) calScroll = hrs.scrollTop; }, { passive: true });
+          hrs.addEventListener("scroll", function () { if (hand && hrs.clientHeight) { calScroll = hrs.scrollTop; calLeft = hrs.scrollLeft; } calFar(hrs); }, { passive: true });
+          if (calScroll != null) hrs.scrollLeft = calLeft;
+          hrs.parentNode.onclick = function (e) {   /* a tap on ▲ ▼ ◀ ▶: the nearest of what it counts comes into sight */
+            var b = e.target.closest(".lc-dg-cfar"); if (!b) return;
+            hand = true; e.stopPropagation();
+            hrs.scrollTo({ top: +b.getAttribute("data-top"), left: +b.getAttribute("data-left"), behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+          };
+          calFar(hrs); if (window.ResizeObserver) new ResizeObserver(function () { calFar(hrs); }).observe(hrs);
         }
         calGrab(box);
         /* from month to month the page under it never dances: the tallest one so far holds the room */

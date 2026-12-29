@@ -57,6 +57,29 @@ def excluded_names():
     return names
 
 
+# Some tools are private to the lab; a test that loads one stays home with it. Their names
+# are in a list that does not travel either (2026-12-29).
+PRIVATE_TOOLS = os.path.join(ROOT, ".github", "rsync-excludes", "private_tools.txt")
+
+
+def private_tools_that_travel(excluded):
+    import fnmatch
+    if not os.path.isfile(PRIVATE_TOOLS):
+        return []
+    with open(PRIVATE_TOOLS) as fh:
+        names = [l.strip() for l in fh if l.strip() and not l.startswith("#")]
+    loads = re.compile(r"^\s*(?:import|from)\s+(?:%s)\b" % "|".join(n.replace("*", r"\w+") for n in names), re.M)
+    out = []
+    for base, _, files in os.walk(os.path.join(ROOT, "tests")):
+        for f in sorted(files):
+            if not f.endswith(".py") or any(fnmatch.fnmatch(f, x) for x in excluded):
+                continue
+            with open(os.path.join(base, f), encoding="utf-8") as fh:
+                if loads.search(fh.read()):
+                    out.append(f)
+    return out
+
+
 def phrases(path):
     with open(path, encoding="utf-8") as fh:
         return [re.sub(r"\\(.)", r"\1", m.group(2)) for m in DECOR.finditer(fh.read())]
@@ -292,6 +315,10 @@ def main():
     for name in gleaks:
         print("%s would carry the Gmail door to pedia — it stays in the lab." % name)
     leaks = leaks + gleaks
+    private = private_tools_that_travel(excluded_names() or set())
+    for name in private:
+        print("tests/%s loads a tool private to the lab — list it in tests.txt." % name)
+    leaks = leaks + private
 
     if problems:
         print("\n%d published step(s) with no definition in pedia. "
