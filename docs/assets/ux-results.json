@@ -2421,7 +2421,7 @@
     "url": "/assets/ux-report.html#scenario_268"
   },
   {
-    "status": "❌",
+    "status": "✅",
     "scenario": "📅 on a phone, a row held a moment follows the finger",
     "feature": "Component gallery behaviors",
     "tags": "",
