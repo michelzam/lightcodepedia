@@ -19,7 +19,7 @@ Feature: The pad types like a text field, painted
     When I type "\n[the shelter](supabase://shelter)\n{: .database " at the end of the "playground" pad
     Then completion in the "playground" pad after "{: .database " offers "beside, layout, live, resize, style, unlisted, visible"
     When I type "\n{: .mdpad " at the end of the "playground" pad
-    Then completion in the "playground" pad after "{: .mdpad " offers "beside, comment, decorations, demo, doctest, folded, layout, mypy, numbers, piano, replay, resize, rows, save, source, style, tools, visible"
+    Then completion in the "playground" pad after "{: .mdpad " offers "beside, comment, decorations, demo, doctest, edit, folded, layout, mypy, numbers, piano, replay, resize, rows, save, source, style, tools, visible"
     When I type "\n{: .datagrid " at the end of the "playground" pad
     Then completion in the "playground" pad after "{: .datagrid " offers every setting its island declares, and "beside, layout, resize, style, visible"
     When I type "\n{: .server " at the end of the "playground" pad

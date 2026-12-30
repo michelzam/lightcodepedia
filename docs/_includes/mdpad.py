@@ -24,6 +24,7 @@ class Mdpad(Block):
     comment     = Attr(bool)                # a line for a commit message beside 💾
     decorations = Attr(bool)                # the page's parts drawn in the preview — grids, proofs, agents
     piano       = Attr(bool)                # the markdown keys bar under the text
+    edit        = Attr(str)                 # one, full, read — the ways to edit allowed, the first where it opens; "one: an_id" keeps to that block
     tools       = Attr(str)                 # the 🧰 metrics tools on it, comma-separated
     mypy        = Attr(str)                 # its Python checked with mypy
     doctest     = Attr(str)                 # its Python's doctests run

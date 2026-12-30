@@ -146,6 +146,8 @@ def jump(start: int, leap: int) -> int:
 | `doctest="true"` | off | each Python fence runs its own `>>>` examples as you write; a failing one is marked ⚠ on its line |
 | `mypy="true"` | off | Dr. mypy (lite) reads the Python fences: missing hints and wrong types, ⚠ on the line (`"loose"`: written hints only) |
 | `folded="true"` | off | opens with the editor folded away |
+| `edit="one, full"` | `full` | how the text may be edited: `read`, `one` block at a time, `full`. The first is where the pad opens; a button on the pad switches between those listed |
+| `edit="one: call_btn"` | — | only the block that declares `#call_btn` opens; the others stay as the lesson wrote them |
 | `layout="below"` | `beside`, side by side | preview above the source |
 | `layout="behind"` | `beside`, side by side | one face at a time: the result in front, ✎ brings the source |
 
@@ -157,6 +159,73 @@ def jump(start: int, leap: int) -> int:
 /components/dataset
 ```
 {: .related }
+
+## ☰ One block at a time
+
+A long text is a list of blocks. With `edit="one, full"` the editor shows that
+list, one line per block with its `#id`. **▸** unfolds any block to read it, as many
+as you like; a block's **name** opens it to edit, one at a time.
+
+````markdown
+# Call list
+
+Six people to call before Thursday.
+
+```csv
+name,stage
+Nguyen,campus
+Diallo,campus
+Alvarez,conference
+```
+{: .dataset #people }
+
+[People](#)
+{: .datagrid source="people" #people_grid }
+
+[📞 Call](#)
+{: .button #call_btn }
+```python
+button.page.people_grid.next()
+```
+{: .onclick }
+````
+{: .mdpad #one_pad edit="one, full" decorations="true" numbers="true" rows="16" }
+
+| Key | On the list | In a block |
+|---|---|---|
+| ↑ ↓ | the block before, the block after | moves in the text; past its first or last line, the neighbour opens |
+| → ← | unfolds the block to read, folds it | moves in the text |
+| Enter | opens the block to edit | a new line; on an empty last line, a new block below |
+| Esc | leaves the list | back to the list |
+| ⌥↑ ⌥↓ (Alt) | moves the block | moves the block |
+| + | adds a block below | types a + |
+| Delete | removes the block; twice when others read from it | deletes text |
+| ⌘Z (Ctrl Z) | brings it back | undoes the typing |
+
+With a finger or a mouse: ▸ to unfold, the name to edit, ⠿ to drag, ＋ to add, ✕ to remove.
+
+- **A paste brings one block at most.** Text holding several is refused, and the
+  pad says so. Lines typed, pasted or added by an agent follow the same rule.
+- **`edit="one: call_btn"`** edits that block and no other; the others unfold to
+  be read. No adding, removing or moving.
+- **`edit="read"`** unfolds any block to read, and changes nothing.
+- It guides, it does not protect: the file is the learner's, and in their own
+  space they can edit all of it.
+
+```markdown
+# Call list
+
+[📞 Call](#)
+{: .button #only_btn }
+```
+{: .mdpad #only_pad edit="one: only_btn" decorations="true" rows="8" }
+
+```markdown
+# Read me
+
+A pad to look at.
+```
+{: .mdpad #read_pad edit="read" rows="8" }
 
 ## 🎯 Focus — the caret's block, on both sides
 

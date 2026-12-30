@@ -132,6 +132,19 @@ Also `columns: stage`, `crossref: stage, priority`, `form`, `map`,
 kept: a view the reader chose is still theirs after the tour. **`play`** presses
 the grid's own ▶, so the grid needs a date, or `play="rows"`.
 
+On a map with [`flyover="true"`](/components/dataset#the-immersive-walk), `play`
+takes the whole screen: Doc stays in the corner and keeps talking over the
+flight. The next `view`, or `do: pause`, comes back to the page.
+
+```yaml
+- { at: visitors, do: view, with: "map: home, venue", say: "Six cities, one arrow each." }
+- { at: visitors, do: play, say: "Let's fly over them." }
+- { at: visitors, do: view, with: "calendar: lands", say: "And here they are, day by day." }
+```
+
+At a [pad](/components/mdpad), `open` and `close` take one of its 🧰 tools by
+name, if the pad offers it: `{ at: my_pad, do: open, with: bricks }`.
+
 One exception, for demos: **`move`** carries a card of a
 [grid shown as columns](/components/dataset) one column on, through the
 card's own **‹ ›** — the tap the reader has, so Doc does nothing the page

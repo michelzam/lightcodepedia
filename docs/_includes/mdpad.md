@@ -341,6 +341,48 @@ Auto-included by docs/_layouts/default.html.
   content: attr(data-ic); position: absolute; left: -4.25em; top: 0; width: 1.5em; text-align: center;
   line-height: inherit; transform: scale(0.82); }
 .lc-mdpad-src[data-numbers] .lc-mdpad-piano .ln[data-ick="g"]::after { transform: scale(1.3); color: #cdd6f4; }
+/* ONE BLOCK AT A TIME (edit=, Michel, 2026-12-30): the source pane lists the
+   blocks, one line each; the open one is THE pad's editor, seen through a
+   window as tall as that block */
+.lc-mdpad-src[data-lc-one] { flex-direction: column; min-height: var(--lc-one-h, 18em); background: #1e1e2e; border-radius: 6px; }
+.lc-mdpad-list { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.lc-mdpad-win { flex: 1 1 auto; min-width: 0; min-height: 0; position: relative; display: flex; }
+.lc-mdpad-src[data-lc-one="full"] .lc-mdpad-list > :not(.lc-mdpad-win) { display: none; }
+.lc-mdpad-src[data-lc-one]:not([data-lc-one="full"]) > .lc-mdpad-list { overflow: auto; padding: 2.3em .4em .6em; box-sizing: border-box; }
+.lc-mdpad-src[data-lc-one]:not([data-lc-one="full"]) > .lc-mdpad-list > * { flex: 0 0 auto; }
+.lc-mdpad-src[data-lc-one]:not([data-lc-one="full"]) .lc-mdpad-win { overflow: hidden; height: 0; opacity: 0; margin: 0; }
+.lc-mdpad-src[data-lc-one]:not([data-lc-one="full"]) .lc-mdpad-win[data-open] { opacity: 1; margin: 0 0 .4em; border-left: 3px solid #89b4fa; }
+.lc-mdpad-src[data-lc-one]:not([data-lc-one="full"]) .lc-mdpad-in { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; overflow: hidden; resize: none; border-color: transparent; border-radius: 0; box-sizing: border-box; outline: none; }
+.lc-mdpad-src[data-lc-one]:not([data-lc-one="full"]) .lc-mdpad-piano { border-radius: 0; }
+.lc-mdpad-src[data-lc-one]:not([data-lc-one="full"]) .lc-mdpad-piano .ln.err.here::after { content: none !important; }
+.lc-mdpad-row { display: flex; align-items: center; gap: .15em; border-radius: 6px; color: #cdd6f4; font-size: .85em; border: 1px solid transparent; }
+.lc-mdpad-row:hover, .lc-mdpad-row:focus-within { background: #30304c; }
+.lc-mdpad-row[data-open] { background: #30304c; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.lc-mdpad-row.over { border-color: #89b4fa; }
+.lc-mdpad-row.drag { opacity: .45; }
+.lc-mdpad-row button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; border-radius: 5px; padding: .35em .5em; }
+.lc-mdpad-row .nm { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-mdpad-row .nm small { color: #a6adc8; margin-left: .5em; }
+.lc-mdpad-row .id { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; color: #f38ba8; background: none; padding: 0 .3em; }
+.lc-mdpad-row .tw { padding: .35em .25em; width: 1.6em; color: #a6adc8; }
+/* unfolded, not open: the same lines, to read */
+.lc-mdpad-body { position: relative; margin: 0 0 .4em; padding: 0 0 0 .8em; border-left: 3px solid #45475a; color: #cdd6f4; cursor: text;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; }
+.lc-mdpad-body[data-still] { cursor: default; }
+.lc-mdpad-body .ln { position: relative; min-height: 1.5em; }
+.lc-mdpad-src[data-numbers] .lc-mdpad-body { padding-left: 4.4em; }
+.lc-mdpad-src[data-numbers] .lc-mdpad-body .ln::before { content: attr(data-n); position: absolute; left: -4.4em; width: 3.45em; text-align: right; color: #7f849c; }
+.lc-mdpad-row .nm i { font-style: normal; display: inline-block; width: 1.6em; text-align: center; }
+.lc-mdpad-row .hd { cursor: grab; touch-action: none; padding: .35em .3em; color: #a6adc8; user-select: none; }
+.lc-mdpad-row .act, .lc-mdpad-row .hd { opacity: 0; }
+.lc-mdpad-row:hover .act, .lc-mdpad-row:hover .hd, .lc-mdpad-row:focus-within .act, .lc-mdpad-row:focus-within .hd, .lc-mdpad-row[data-open] .act, .lc-mdpad-row[data-open] .hd { opacity: 1; }
+@media (hover: none) { .lc-mdpad-row .act, .lc-mdpad-row .hd { opacity: 1; } }
+.lc-mdpad-row button:focus-visible { outline: 2px solid #89b4fa; }
+.lc-mdpad-addtop { align-self: flex-start; font: inherit; font-size: .8em; color: #cdd6f4; background: none; border: 1px dashed #7f849c; border-radius: 6px; padding: .1em .7em; margin: 0 0 .3em .3em; cursor: pointer; }
+.lc-mdpad-onesay { position: sticky; bottom: 0; margin-top: auto; background: #fef3c7; color: #7c2d12; border-radius: 6px; padding: .35em .7em; font-size: .85em; }
+.lc-mdpad-onesay:empty { display: none; }
+.lc-mdpad-pills > .lc-mdpad-modebtn { background: #f8fafc; color: #1e293b; opacity: 1; }
+.lc-mdpad.lc-mdpad-folded .lc-mdpad-pills > .lc-mdpad-modebtn { display: none; }
 /* 🎞 REPLAY — the source pane becomes a diff pane: + green, − red, the
    usual cues; a slider is the cursor; play runs forward, the moonwalk back */
 .lc-mdpad-replay, .lc-mdpad-hist { font: inherit; font-size: 0.85em; padding: 0.35em 0.7em; border-radius: 6px;
@@ -846,6 +888,7 @@ Auto-included by docs/_layouts/default.html.
     function padGoto(n) {
       var v = ta.value.split("\n"), pos = 0;
       for (var i = 0; i < n - 1 && i < v.length; i++) pos += v[i].length + 1;
+      if (one) one.reveal(pos);
       ta.focus(); ta.setSelectionRange(pos, pos + (v[n - 1] || "").length);
     }
     /* the stripe goes round BOTH the pad and its keep bar, so the frame
@@ -1957,6 +2000,7 @@ Auto-included by docs/_layouts/default.html.
       lightFinds(lines);
       showErrs(errs);
       keysEl.scrollTop = ta.scrollTop;
+      if (one) one.sync();
     }
     /* ── THE WIRES OF THE ID UNDER THE CARET (Michel, 2026-10-11: "highlight
        all occurrences of an id when the cursor is there — prefixed by #, or
@@ -2062,6 +2106,7 @@ Auto-included by docs/_layouts/default.html.
         var y = div ? div.offsetTop : (line - 1) * lh;
         if (y < ta.scrollTop + lh || y > ta.scrollTop + ta.clientHeight - 2 * lh)
           ta.scrollTop = Math.max(0, y - ta.clientHeight / 3);
+        if (one) one.reveal(h[0]);
         ta.setSelectionRange(h[0], h[1]);
       }
       if (keysEl) { paintPiano(); keysEl.scrollTop = ta.scrollTop; }
@@ -2123,6 +2168,8 @@ Auto-included by docs/_layouts/default.html.
        blocks up/down and to put one beside the next"). Every move is ONE
        edit — one ⌘Z undoes it — and only wires count: prose never moves. */
     function editSpan(a, b, text, selA, selB) {
+      if (one && !one.may(ta.value.slice(0, a) + text + ta.value.slice(b))) return false;
+      if (one) one.busy(true);
       ta.focus();
       ta.setSelectionRange(a, b);
       var ok = false;
@@ -2137,6 +2184,8 @@ Auto-included by docs/_layouts/default.html.
       }
       if (selA != null) ta.setSelectionRange(selA, selB == null ? selA : selB);
       blocks = blocksOf(ta.value); focusNow();
+      if (one) { one.busy(false); one.sync(); }
+      return true;
     }
     function lineStarts(v) { var st = [0]; for (var i = 0; i < v.length; i++) if (v.charAt(i) === "\n") st.push(i + 1); return st; }
     /* every wire of tok in the text, as absolute [from, to] */
@@ -2183,6 +2232,7 @@ Auto-included by docs/_layouts/default.html.
         target = uses.filter(function (r) { return r[0] > here; })[0] || uses[0];
       }
       if (!target) return false;
+      if (one && !one.reveal(target[0])) return false;
       ta.focus(); ta.setSelectionRange(target[0], target[1]);
       flashAt(target[0]); focusNow();
       wrap.setAttribute("data-lc-jumped", ta.value.slice(0, target[0]).split("\n").length);
@@ -2483,7 +2533,7 @@ Auto-included by docs/_layouts/default.html.
       if (caretPlaced) { at = v.indexOf("\n", ta.selectionEnd); if (at < 0) at = v.length; }
       var before = v.slice(0, at), lead = !before.trim() ? "" : (/\n\n$/.test(before) ? "" : /\n$/.test(before) ? "\n" : "\n\n");
       var after = v.slice(at), trail = !after.trim() ? "" : (/^\n\n/.test(after) ? "" : /^\n/.test(after) ? "\n" : "\n\n");
-      editSpan(at, at, lead + t + trail, at + lead.length + t.length);
+      if (editSpan(at, at, lead + t + trail, at + lead.length + t.length) === false) return false;
       if (window.lcTrace) window.lcTrace.applied(wrap, t.length);   /* ⬇ Add wrote here */
       flashAt(at + lead.length);
       return true;
@@ -2978,6 +3028,7 @@ Auto-included by docs/_layouts/default.html.
         ["🕘", "Versions — every save; 🎞 Replay, ↺ Start over"],
         ["💾", "Save — with one line saying what you did"]
       ];
+      if (one) rows.unshift(["☰", "One block at a time: ↑ ↓ walk the list, → unfolds to read, ← folds, Enter edits, Esc comes back; " + K.alt + "↑ " + K.alt + "↓ move, + adds, Delete removes, " + K.cmd + "Z brings back"]);
       helpCard = document.createElement("div");
       helpCard.className = "lc-mdpad-help";
       helpCard.setAttribute("role", "dialog"); helpCard.setAttribute("aria-label", "What this editor can do");
@@ -2999,6 +3050,7 @@ Auto-included by docs/_layouts/default.html.
       var i = ta.value.indexOf(String(text || ""));
       if (i < 0) return false;
       var at = i + String(text).length;
+      if (one) one.reveal(i);
       ta.focus(); ta.setSelectionRange(at, at); caretPlaced = true;
       blocks = blocksOf(ta.value); focusNow(); paintPiano();
       return true;
@@ -3079,7 +3131,7 @@ Auto-included by docs/_layouts/default.html.
       if (window.ResizeObserver) new ResizeObserver(paintPiano).observe(ta);
     }
     /* a proof moves the caret the way a person would: pad.caret = n */
-    wrap._lcCaret = function (pos) { ta.focus(); ta.setSelectionRange(pos, pos); blocks = blocksOf(ta.value); focusNow(); paintPiano(); };
+    wrap._lcCaret = function (pos) { if (one) one.reveal(pos); ta.focus(); ta.setSelectionRange(pos, pos); blocks = blocksOf(ta.value); focusNow(); paintPiano(); };
     /* a proof writes the pad as a person would (pad.source = "…"): one render, now */
     if (el.getAttribute("demo") === "true") wrap.setAttribute("data-lc-demo", "1");
 
@@ -3191,6 +3243,8 @@ Auto-included by docs/_layouts/default.html.
           return;
         }
         var from = ta.value, to = applyStep(from, st);
+        if (one && !one.may(to)) { hold("✋ This pad does not take these lines: the lesson keeps them as they are."); return; }
+        if (one) one.follow();
         var a = 0; while (a < from.length && a < to.length && from[a] === to[a]) a++;
         var b = 0; while (b < from.length - a && b < to.length - a && from[from.length - 1 - b] === to[to.length - 1 - b]) b++;
         var head = to.slice(0, a), mid = to.slice(a, to.length - b), tail = to.slice(to.length - b);
@@ -3261,6 +3315,431 @@ Auto-included by docs/_layouts/default.html.
       clearTimeout(_pubT);
       _pubT = setTimeout(function () { publish(true); }, 400);
     });
+    /* ── ONE BLOCK AT A TIME (Michel, 2026-12-30: "a folding r/o mode for the
+       editor in the pad, to hide complexity and also to avoid copy/pasting a
+       lot of text from other AI … modes configurable, and even constrained";
+       "only one block should be allowed in that small editor; add, remove
+       and d&d; keyboard shortcuts to navigate between blocks").
+         edit="one, full"    the modes allowed, the first one is where it opens
+         edit="one: call_btn"  that block only, the others stay as they are
+         edit="read"         look, change nothing
+       No knob: full, the pad as it always was. The open block is not a second
+       editor: it is THE textarea and its mirror, scrolled to the block inside
+       a window as tall as it — completion, colours, errors and undo come along.
+       head and tail, the text around the window, never change while typing. */
+    var one = null;
+    if (keysEl && (el.getAttribute("edit") || "").trim()) one = (function () {
+      var allowed = [], only = "";
+      el.getAttribute("edit").split(",").forEach(function (w) {
+        var m = w.trim().match(/^(read|one|full)(?:\s*:\s*#?([\w-]+))?$/i); if (!m) return;
+        var k = m[1].toLowerCase(); if (allowed.indexOf(k) < 0) allowed.push(k);
+        if (k === "one" && m[2]) only = m[2];
+      });
+      if (!allowed.length) allowed = ["full"];
+      var mode = allowed[0], NAMES = { read: "📖 Read", one: "✏️ One block", full: "📄 Full text" };
+      var list = document.createElement("div"), win = document.createElement("div");
+      list.className = "lc-mdpad-list"; win.className = "lc-mdpad-win";
+      win.appendChild(keysEl); win.appendChild(ta); list.appendChild(win); src.appendChild(list);
+      src.style.setProperty("--lc-one-h", "calc(" + rows + " * 1.275em + 1.6em)");
+      var addTop = document.createElement("button"); addTop.type = "button"; addTop.className = "lc-mdpad-addtop";
+      addTop.textContent = "＋"; addTop.title = "Add a block on top"; addTop.setAttribute("aria-label", "Add a block on top");
+      list.insertBefore(addTop, win);
+      var sayEl = document.createElement("div"); sayEl.className = "lc-mdpad-onesay"; sayEl.setAttribute("role", "status"); list.appendChild(sayEl);
+      var sayT = null;
+      function say(t) { sayEl.textContent = t || ""; clearTimeout(sayT); if (t) sayT = setTimeout(function () { sayEl.textContent = ""; }, 6000); }
+
+      var open = null;       /* { head, tail, fresh } — the text around the open block; fresh: its two new line ends, "above" or "below" it */
+      var seen = null, sig = "", busy = 0, arrow = 0, touched = false, follow = false, pass = false, pinAt = 0, at = 0, sure = -1, drawT = null;
+      function locked() { return mode === "one" && !!only; }
+      function shapes() { return mode === "full" || (mode === "one" && !only); }
+
+      /* the blocks, by their place in the text: what stands above, the open
+         one (even empty, even with a fence still open), what stands below */
+      function cut(text, from, isOpen) {
+        var st = lineStarts(text), L = text.split("\n");
+        return blocksOf(text).map(function (b) {
+          return { s: from + st[b.start], e: from + st[b.end] + L[b.end].length, text: L.slice(b.start, b.end + 1).join("\n"), open: !!isOpen };
+        });
+      }
+      function parts() {
+        var v = ta.value;
+        if (!open) return cut(v, 0);
+        var a = open.head.length, z = v.length - open.tail.length;
+        return cut(open.head, 0).concat([{ s: a, e: z, text: v.slice(a, z), open: true }], cut(open.tail, z));
+      }
+      function openIndex(P) { for (var i = 0; i < P.length; i++) if (P[i].open) return i; return -1; }
+      function idsOf(text) { return Object.keys(wiresOf(text).ids); }
+      function partAt(P, pos) {
+        for (var i = 0; i < P.length; i++) if (pos <= P[i].e) return i;
+        return P.length - 1;
+      }
+      /* ▸ folds and unfolds a block by itself, to read (Michel: "every folded
+         block should expose its id, and be independently foldable"); the open
+         one is the only one that edits. A block is known by its id, else by
+         its first line. */
+      var unfolded = {};
+      function keyOf(p) { var id = idsOf(p.text)[0]; return id ? "#" + id : p.text.split("\n")[0]; }
+      function fold(i, on) {
+        var P = parts(), p = P[i]; if (!p) return;
+        var k = keyOf(p), now = !!unfolded[k] || p.open; if (on == null) on = !now;
+        if (on) unfolded[k] = 1; else delete unfolded[k];
+        if (!on && p.open) { toList(i); return; }
+        show(); focusRow(i);
+      }
+      function lockedPart(P) { for (var i = 0; i < P.length; i++) if (idsOf(P[i].text).indexOf(only) >= 0) return i; return -1; }
+
+      function labelOf(p) {
+        var L = p.text.split("\n"), first = (L[0] || "").trim(), ial = null, m;
+        if (!p.text.trim()) return { ic: "＋", name: "new block", kind: "" };
+        for (var i = 0; i < L.length && !ial; i++) { m = L[i].match(/^\s*\{:(.*)\}\s*$/); if (m) ial = m[1]; }
+        var cls = ial ? ((ial.match(/(?:^|\s)\.([A-Za-z][\w-]*)/) || [])[1] || "") : "", id = ial ? ((ial.match(/#([\w-]+)/) || [])[1] || "") : "";
+        var src0 = ial ? ((ial.match(/\b(?:source|bind)="([^"]+)"/) || [])[1] || "") : "";
+        var name = "", ids = [];
+        if (ial) (ial.replace(/"[^"]*"/g, "").match(/#[\w-]+/g) || []).forEach(function (x) { ids.push(x); });
+        if (/^(`{3,}|~{3,})/.test(first)) {
+          var body = L.slice(1), hit = body.map(function (l) { return (l.match(/^\s*(class\s+\w+)/) || l.match(/^\s*Feature:\s*(.+)/) || [])[1]; }).filter(Boolean)[0];
+          name = hit || cls || first.replace(/^[`~]+\s*/, "") || "code";
+        } else if ((m = first.match(/^!?\[([^\]]*)\]\(/))) name = m[1] || id || cls;
+        else name = first.replace(/^#{1,6}\s+/, "").replace(/^[-*+]\s+/, "").replace(/[*_`]/g, "");
+        return { ic: (ial && ialIcon(ial)) || (/^#{1,6}\s/.test(first) ? "#" : /^(`{3,}|~{3,})/.test(first) ? "⌨" : "¶"), name: name, id: ids.join(" "),
+                 kind: (cls === name ? "" : cls) + (src0 ? " · fed by " + src0 : "") };
+      }
+
+      /* the list: one row per block, the window under the open one */
+      function draw() {
+        var P = parts(), errs = (wrap.getAttribute("data-lc-errors") || "").split(",").filter(Boolean).map(Number), v = ta.value;
+        var R = P.map(function (p) {
+          var l = labelOf(p), n0 = v.slice(0, p.s).split("\n").length, n1 = n0 + p.text.split("\n").length - 1;
+          l.err = errs.some(function (n) { return n >= n0 && n <= n1; }); l.open = p.open; l.body = "";
+          if (!p.open && unfolded[keyOf(p)]) for (var n = n0; n <= n1; n++) { var d = keysEl.querySelector(".ln[data-n='" + n + "']"); if (d) l.body += "<div class='ln' data-n='" + n + "'>" + d.innerHTML + "</div>"; }
+          return l;
+        });
+        var now = mode + JSON.stringify(R);
+        if (now === sig) return;
+        sig = now;
+        var ae = document.activeElement, had = ae && ae.closest && list.contains(ae) && ae.closest(".lc-mdpad-row") ? at : -1;
+        [].forEach.call(list.querySelectorAll(".lc-mdpad-row, .lc-mdpad-body"), function (x) { x.remove(); });
+        addTop.style.display = shapes() ? "" : "none";
+        var below = false;
+        R.forEach(function (l, i) {
+          var row = document.createElement("div"); row.className = "lc-mdpad-row"; row.setAttribute("data-i", i);
+          if (l.open) row.setAttribute("data-open", "1");
+          var out1 = l.open || !!l.body, edits = mode === "one" && (!only || (" " + l.id + " ").indexOf(" #" + only + " ") >= 0);
+          row.innerHTML = (shapes() ? "<span class='hd' title='Drag to move' aria-hidden='true'>⠿</span>" : "") +
+            "<button type='button' class='tw' tabindex='-1' aria-expanded='" + out1 + "' aria-label='" + (out1 ? "Fold " : "Unfold ") + escHtml(l.name).replace(/'/g, "&#39;") + "' title='" + (out1 ? "Fold" : "Unfold, to read") + "'>" + (out1 ? "▾" : "▸") + "</button>" +
+            "<button type='button' class='nm'" + (edits ? " title='Edit this block'" : "") + "><i>" + (l.err ? "⚠" : l.ic) + "</i>" + escHtml(l.name) +
+            (l.kind ? "<small>" + escHtml(l.kind) + "</small>" : "") + "</button>" + (l.id ? "<code class='id'>" + escHtml(l.id) + "</code>" : "") +
+            (shapes() ? "<button type='button' class='act add' tabindex='-1' title='Add a block below'>＋</button><button type='button' class='act del' tabindex='-1' title='Remove this block'>✕</button>" : "");
+          if (shapes()) { row.querySelector(".add").setAttribute("aria-label", "Add a block below " + l.name); row.querySelector(".del").setAttribute("aria-label", "Remove " + l.name); }
+          list.insertBefore(row, below ? sayEl : win);
+          if (l.body) {
+            var bd = document.createElement("div"); bd.className = "lc-mdpad-body lc-md-paint"; bd.setAttribute("data-i", i); bd.innerHTML = l.body;
+            if (!edits) bd.setAttribute("data-still", "1");
+            list.insertBefore(bd, below ? sayEl : win);
+          }
+          if (l.open) below = true;
+        });
+        if (had >= 0) focusRow(had);
+      }
+      function fit() {
+        if (mode === "full") { win.style.height = ""; return; }
+        if (!open) { win.removeAttribute("data-open"); win.style.height = "0"; ta.tabIndex = -1; return; }
+        var v = ta.value, a = open.head.split("\n").length, z = v.slice(0, v.length - open.tail.length).split("\n").length;
+        var f = keysEl.querySelector(".ln[data-n='" + a + "']"), l = keysEl.querySelector(".ln[data-n='" + z + "']");
+        if (!f || !l) return;
+        win.setAttribute("data-open", "1"); ta.tabIndex = 0;
+        win.style.height = (l.offsetTop + l.offsetHeight - f.offsetTop + 2) + "px";
+        pinAt = f.offsetTop; pin();
+      }
+      function pin() { if (mode === "full" || !open) return; if (Math.abs(ta.scrollTop - pinAt) > 1) ta.scrollTop = pinAt; keysEl.scrollTop = ta.scrollTop; }
+      ta.addEventListener("scroll", pin);
+
+      function setOpen(p) { var v = ta.value; open = p ? { head: v.slice(0, p.s), tail: v.slice(p.e) } : null; if (p) seen = v; }
+      /* a block left empty is no block: its line ends go with it */
+      function tidy() {
+        if (!open || mode !== "one") return;
+        var v = ta.value, a = open.head.length, z = v.length - open.tail.length, fresh = open.fresh;
+        if (v.slice(a, z).trim()) return;
+        open = null;
+        if (fresh === "above") a -= 2;
+        else if (fresh === "below") z += 2;
+        else while (z < v.length && v.charAt(z) === "\n") z++;
+        if (z > a) editSpan(a, z, "", a);
+      }
+      function show() { seen = ta.value; sig = ""; draw(); paintPiano(); }
+      /* i counts the blocks as listed now; the caret: "start", "end", or a place in the block */
+      function go(i, caret, quiet) {
+        var P = parts(), p = P[i]; if (!p || (locked() && lockedPart(P) !== i)) return false;
+        if (!p.open) {
+          var was = openIndex(P), empty = was >= 0 && !P[was].text.trim();
+          tidy();
+          if (empty) { P = cut(ta.value, 0); if (was < i) i--; p = P[i]; }
+          setOpen(p);
+        }
+        say(""); at = i; show();
+        if (!quiet) {
+          ta.focus({ preventScroll: true });
+          var c = caret === "end" ? ta.value.length - open.tail.length : open.head.length + (typeof caret === "number" ? caret : 0);
+          ta.setSelectionRange(c, c); focusNow();
+          var row = rowEl(i); if (row) row.scrollIntoView({ block: "nearest" });
+        }
+        return true;
+      }
+      function rowEl(i) { return list.querySelector(".lc-mdpad-row[data-i='" + i + "']"); }
+      function focusRow(i) {
+        var n = parts().length; i = Math.max(0, Math.min(n - 1, i)); at = i;
+        var r = rowEl(i); if (r) r.querySelector(".nm").focus(); else addTop.focus();
+        sure = -1; focusPreview(i, blocksOf(ta.value));
+      }
+      function toList(i) { var k = i == null ? openIndex(parts()) : i; tidy(); setOpen(null); show(); focusRow(Math.max(0, k)); }
+
+      function addAfter(i) {
+        if (!shapes()) return;
+        tidy();
+        var P = open ? parts() : cut(ta.value, 0), v = ta.value, p = P[Math.min(i, P.length - 1)], a, fresh;
+        open = null;
+        if (i < 0 || !p) { a = 0; fresh = v ? "below" : ""; if (v) editSpan(0, 0, "\n\n", 0); }
+        else { a = p.e + 2; fresh = "above"; editSpan(p.e, p.e, "\n\n", a); }
+        v = ta.value; open = { head: v.slice(0, a), tail: v.slice(a), fresh: fresh };
+        at = openIndex(parts()); show(); ta.focus({ preventScroll: true }); ta.setSelectionRange(a, a);
+        var row = rowEl(at); if (row) row.scrollIntoView({ block: "nearest" });
+      }
+      function readers(P, i) {
+        var ids = idsOf(P[i].text);
+        return P.filter(function (p, k) { return k !== i && ids.some(function (id) { return p.text.split("\n").some(function (l) { return wireRanges(l, id).length; }); }); }).length;
+      }
+      function removeAt(i) {
+        if (!shapes()) return;
+        var P = parts(), p = P[i]; if (!p) return;
+        var n = readers(P, i);
+        if (n && sure !== i) { sure = i; say((n === 1 ? "1 block reads" : n + " blocks read") + " from this one. ✕ again removes it."); return; }
+        sure = -1; say("");
+        if (p.open && !p.text.trim()) { tidy(); }
+        else {
+          var v = ta.value, a = p.s, z = p.e; open = null;
+          while (z < v.length && v.charAt(z) === "\n") z++;
+          if (z >= v.length) while (a > 0 && v.charAt(a - 1) === "\n") a--;
+          editSpan(a, z, "", a);
+        }
+        setOpen(null); show(); focusRow(i);
+      }
+      function moveTo(i, j, keep) {
+        if (!shapes()) return;
+        var P = parts(), n = P.length; if (i === j || j < 0 || j >= n || !P[i]) return;
+        var v = ta.value, lo = Math.min(i, j), hi = Math.max(i, j), gaps = [], texts = [], wasOpen = P[i].open, off = ta.selectionStart - P[i].s;
+        for (var k = lo; k <= hi; k++) { texts.push(P[k].text); if (k < hi) gaps.push(v.slice(P[k].e, P[k + 1].s)); }
+        texts.splice(j - lo, 0, texts.splice(i - lo, 1)[0]);
+        var out0 = "", start = 0;
+        texts.forEach(function (t, k) { if (k === j - lo) start = out0.length; out0 += t + (k < gaps.length ? gaps[k] : ""); });
+        open = null; editSpan(P[lo].s, P[hi].e, out0, P[lo].s + start);
+        setOpen(null); at = j;
+        if (wasOpen && keep) go(j, Math.max(0, off)); else { show(); focusRow(j); }
+      }
+
+      function heir() {                                   /* the text changed under the window: which block is open now? */
+        var P = cut(ta.value, 0);
+        if (!P.length) return null;
+        if (locked()) { var k = lockedPart(P); return k < 0 ? null : P[k]; }
+        return P[touched || follow ? partAt(P, ta.selectionStart || 0) : 0];
+      }
+      function sync() {
+        if (mode === "full" || busy) return;
+        var v = ta.value;
+        if (v !== seen) {
+          var whole = open && v.length >= open.head.length + open.tail.length && v.indexOf(open.head) === 0 && v.slice(v.length - open.tail.length) === open.tail;
+          if (seen === null || (!open && mode === "one" && (!touched || follow)) || (open && (!whole || blocksOf(v.slice(open.head.length, v.length - open.tail.length)).length > 1))) setOpen(heir());
+          seen = v;
+        }
+        /* while a block is typed in, its row waits for a pause: nodes replaced
+           between two letters would cut the undo into single letters */
+        clearTimeout(drawT);
+        if (open && document.activeElement === ta && sig) drawT = setTimeout(draw, 300); else draw();
+        fit();
+      }
+
+      /* WHAT MAY BE WRITTEN, whoever writes: the keyboard, Doc, a code card,
+         the page's agent, the brick board */
+      function may(next) {
+        if (mode === "read") { say("📖 This pad is to read."); return false; }
+        if (!locked()) return true;
+        var P = cut(ta.value, 0), k = lockedPart(P), v = ta.value; if (k < 0) return true;
+        var h = v.slice(0, P[k].s), t = v.slice(P[k].e);
+        var ok = next.length >= h.length + t.length && next.indexOf(h) === 0 && next.slice(next.length - t.length) === t &&
+                 blocksOf(next.slice(h.length, next.length - t.length)).length < 2;
+        if (!ok) say("Only “" + labelOf(P[k]).name + "” changes here.");
+        return ok;
+      }
+      /* a piece arriving from elsewhere brings one block at most */
+      function fits(piece) {
+        var v = ta.value, a = open.head.length, z = v.length - open.tail.length;
+        var n = blocksOf(v.slice(a, Math.max(a, ta.selectionStart)) + piece + v.slice(Math.min(z, ta.selectionEnd), z)).length;
+        if (n < 2) return true;
+        say("This holds " + (blocksOf(piece).length > 1 ? blocksOf(piece).length + " blocks" : "a second block") + ". One block is open here: bring them one at a time.");
+        return false;
+      }
+      function clamp() {
+        var a = open.head.length, z = ta.value.length - open.tail.length, s = ta.selectionStart, e = ta.selectionEnd;
+        if (s >= a && e <= z) return false;
+        ta.setSelectionRange(Math.min(z, Math.max(a, s)), Math.max(a, Math.min(z, e)));
+        return true;
+      }
+      document.addEventListener("selectionchange", function () {
+        if (mode === "full" || busy || !open || document.activeElement !== ta || ta.value !== seen) return;
+        var a = open.head.length, z = ta.value.length - open.tail.length, s = ta.selectionStart, out1 = s < a || ta.selectionEnd > z;
+        if (out1 && arrow && s === ta.selectionEnd && !locked()) {
+          var d = arrow, P = parts(), i = openIndex(P) + d; arrow = 0;
+          if (P[i]) { go(i, d < 0 ? "end" : "start"); return; }
+        }
+        if (out1) clamp();
+      });
+      ta.addEventListener("paste", function (e) {
+        if (mode === "full" || !open) return;
+        var t = e.clipboardData && e.clipboardData.getData("text/plain");
+        if (t && !fits(t.replace(/\r\n?/g, "\n"))) { e.preventDefault(); e.stopImmediatePropagation(); }
+      }, true);
+      ta.addEventListener("beforeinput", function (e) {
+        if (mode === "full" || busy || pass) return;
+        var ty = e.inputType || "";
+        if (/^history/.test(ty)) return;
+        if (!open || ta.readOnly) { e.preventDefault(); return; }
+        clamp();
+        var a = open.head.length, z = ta.value.length - open.tail.length, s = ta.selectionStart, flat = s === ta.selectionEnd;
+        if (flat && ((/^delete.*Backward/.test(ty) && s <= a) || (/^delete.*Forward/.test(ty) && s >= z))) { e.preventDefault(); return; }
+        var d = e.data != null ? e.data : (e.dataTransfer && e.dataTransfer.getData("text/plain")) || "";
+        if (d.length > 1 && !fits(d.replace(/\r\n?/g, "\n"))) { e.preventDefault(); return; }
+        if (locked() && /^insertLineBreak|^insertParagraph/.test(ty) && !fits("\n")) e.preventDefault();
+      });
+      ta.addEventListener("input", sync);
+      ta.addEventListener("focus", function () { touched = true; });
+
+      win.addEventListener("keydown", function (e) {
+        arrow = 0;
+        if (mode === "full" || !open || e.isComposing) return;
+        if (pop.el || fnd.box || ren || helpCard) return;
+        var plain = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+        if (e.key === "Escape" && !snip) { e.preventDefault(); e.stopPropagation(); toList(); return; }
+        if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^Arrow(Up|Down)$/.test(e.key)) {
+          e.preventDefault(); e.stopPropagation();
+          var i = openIndex(parts()); moveTo(i, i + (e.key === "ArrowUp" ? -1 : 1), true); return;
+        }
+        if (plain && /^Arrow(Up|Down)$/.test(e.key)) { arrow = e.key === "ArrowUp" ? -1 : 1; return; }
+        /* Enter on an empty last line: this block is done, the next one opens */
+        if (plain && e.key === "Enter" && shapes() && ta.selectionStart === ta.selectionEnd) {
+          var v = ta.value, a = open.head.length, z = v.length - open.tail.length, mid = v.slice(a, z), c = ta.selectionStart;
+          if (!mid.trim() || v.slice(c, z).trim() || !/\n[ \t]*$/.test(v.slice(a, c)) || inFenceAt(c)) return;
+          e.preventDefault(); e.stopPropagation();
+          var end = a + mid.replace(/\s+$/, "").length;
+          open = null; editSpan(end, z, "\n\n", end + 2);
+          v = ta.value; open = { head: v.slice(0, end + 2), tail: v.slice(end + 2), fresh: "above" };
+          at = openIndex(parts()); show(); ta.setSelectionRange(end + 2, end + 2);
+        }
+      }, true);
+
+      list.addEventListener("keydown", function (e) {
+        var row = e.target.closest && e.target.closest(".lc-mdpad-row"); if (!row) return;
+        var i = +row.getAttribute("data-i"), mod = e.metaKey || e.ctrlKey, done = true;
+        if (mod && !e.altKey && /^z$/i.test(e.key)) {
+          setOpen(null); touched = true; ta.focus({ preventScroll: true });
+          try { document.execCommand(e.shiftKey ? "redo" : "undo"); } catch (x) {}
+          setOpen(null); show(); focusRow(i);
+        }
+        else if (mod) done = false;
+        else if (e.altKey && e.key === "ArrowUp") moveTo(i, i - 1);
+        else if (e.altKey && e.key === "ArrowDown") moveTo(i, i + 1);
+        else if (e.altKey) done = false;
+        else if (e.key === "ArrowUp") focusRow(i - 1);
+        else if (e.key === "ArrowDown") focusRow(i + 1);
+        else if (e.key === "ArrowRight") fold(i, true);
+        else if (e.key === "ArrowLeft") fold(i, false);
+        else if (e.key === "Home") focusRow(0);
+        else if (e.key === "End") focusRow(1e9);
+        else if (e.key === "+") addAfter(i);
+        else if (e.key === "Delete" || e.key === "Backspace") removeAt(i);
+        else if (e.key === "Escape") foldBtn.focus();
+        else done = false;
+        if (done) { e.preventDefault(); e.stopPropagation(); }
+      });
+      list.addEventListener("click", function (e) {
+        if (e.target === addTop) { touched = true; addAfter(-1); return; }
+        var bd = e.target.closest(".lc-mdpad-body");
+        if (bd && !bd.hasAttribute("data-still") && String(window.getSelection()) === "") {   /* a click in the text read: it opens there */
+          var ln = e.target.closest(".ln"), k = ln ? [].indexOf.call(bd.children, ln) : 0; touched = true;
+          go(+bd.getAttribute("data-i"), parts()[+bd.getAttribute("data-i")].text.split("\n").slice(0, k).join("\n").length + (k ? 1 : 0)); return;
+        }
+        var row = e.target.closest(".lc-mdpad-row"); if (!row) return;
+        var i = +row.getAttribute("data-i"); touched = true;
+        if (e.target.closest(".add")) addAfter(i);
+        else if (e.target.closest(".del")) removeAt(i);
+        else if (e.target.closest(".tw")) fold(i);
+        else if (e.target.closest(".nm")) { if (row.hasAttribute("data-open")) toList(i); else if (mode === "read" || !go(i, "start")) fold(i); }
+      });
+      /* ⠿ drag: the row under the pointer is where it lands */
+      list.addEventListener("pointerdown", function (e) {
+        var h = e.target.closest(".hd"); if (!h || !shapes()) return;
+        e.preventDefault();
+        var row = h.parentNode, i = +row.getAttribute("data-i"), to = i; row.classList.add("drag"); h.setPointerCapture(e.pointerId);
+        function mv(ev) {
+          var best = null;
+          [].forEach.call(list.querySelectorAll(".lc-mdpad-row"), function (r) {
+            var b = r.getBoundingClientRect(), d = Math.abs(ev.clientY - (b.top + b.height / 2)); r.classList.remove("over");
+            if (!best || d < best.d) best = { d: d, r: r };
+          });
+          to = +best.r.getAttribute("data-i"); if (to !== i) best.r.classList.add("over");
+          var L0 = list.getBoundingClientRect(); if (ev.clientY < L0.top + 24) list.scrollTop -= 12; else if (ev.clientY > L0.bottom - 24) list.scrollTop += 12;
+        }
+        function up(ev) {
+          h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
+          row.classList.remove("drag"); [].forEach.call(list.querySelectorAll(".over"), function (r) { r.classList.remove("over"); });
+          if (ev.type === "pointerup" && to !== i) { touched = true; moveTo(i, to); }
+        }
+        h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
+      });
+
+      /* the mode, on the pad's corner, when the lesson allows more than one */
+      var btn = null;
+      function setMode(m) {
+        if (allowed.indexOf(m) < 0) return false;
+        if (open) tidy();
+        mode = m; src.setAttribute("data-lc-one", m); wrap.setAttribute("data-lc-edit", m);
+        ta.readOnly = m === "read";
+        if (m === "full") { open = null; ta.tabIndex = 0; fit(); paintPiano(); }
+        else { setOpen(m === "read" ? null : heir()); show(); }
+        if (btn) {
+          var nx = allowed[(allowed.indexOf(m) + 1) % allowed.length];
+          btn.textContent = NAMES[m]; btn.title = "Switch to " + NAMES[nx]; btn.setAttribute("aria-label", NAMES[m] + ". Switch to " + NAMES[nx]);
+        }
+        return true;
+      }
+      if (allowed.length > 1) {
+        btn = document.createElement("button"); btn.type = "button"; btn.className = "lc-mdpad-modebtn";
+        btn.addEventListener("click", function () { setMode(allowed[(allowed.indexOf(mode) + 1) % allowed.length]); });
+        pills.insertBefore(btn, foldBtn);   /* always there: right of what appears late, so it never slides under a pointer */
+      }
+      wrap._lcMay = function (next) {
+        if (mode === "full") return true;
+        if (!may(next)) return false;
+        var had = {}; cut(ta.value, 0).forEach(function (p) { had[p.text] = 1; });
+        var n = cut(next, 0).filter(function (p) { return !had[p.text]; }).length;
+        if (n > 1) { say("This brings " + n + " blocks. One block at a time here."); return false; }
+        pass = true; follow = true; setTimeout(function () { pass = false; }, 0);
+        return true;
+      };
+      wrap._lcEdit = setMode;
+      return {
+        sync: sync, may: may, start: function () { setMode(mode); compIcons().then(function (m) { _icons = m; sig = ""; sync(); }); },
+        busy: function (on) { busy += on ? 1 : -1; }, follow: function () { follow = true; },
+        reveal: function (pos) {
+          if (mode === "full") return true;
+          var P = parts(), i = partAt(P, pos); if (i < 0) return false;
+          if (P[i].open) return true;
+          touched = true;
+          if (mode === "read" || (locked() && lockedPart(P) !== i)) { unfolded[keyOf(P[i])] = 1; show(); return false; }
+          return go(i, 0, true);
+        }
+      };
+    })();
+
+    if (one) one.start();
     publish(false);  /* the seed is data too — no recompute storm on load */
     render();  /* show the seed immediately (escaped) … */
     if (window.lcLoadMarked) window.lcLoadMarked(render);  /* … then with marked */

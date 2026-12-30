@@ -507,7 +507,8 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
      verbs live here — view state, never content, edits or scores — so the
      "tutor never acts" ruling is structural: a consequential action simply
      has no verb to call. Names stay snake_case (doctrine 2).
-       open / close [title]   fold or unfold accordion sections
+       open / close [title]   fold or unfold accordion sections; at a pad,
+                              one of its 🧰 tools (with: bricks)
        present / reel / read  page modes (same engine as the pill)
        xray [seconds]         the lens; with at: also the ⚙️ on that part
        view "graph: a → b"    a grid's rows seen another way, for a moment;
@@ -575,9 +576,18 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
     }
     return null;
   }
+  /* A PAD'S TOOL OPENS BY NAME (Michel, 2026-12-30: "Doc should use verbs to act on views"): at a pad,
+     with: bricks — the same as its box in the 🧰 menu, for a pad that offers it */
+  function _lcPadTool(el, arg, on) {
+    var pad = el && el.closest && el.closest(".lc-mdpad"), T = pad && pad._lcTools, n = String(arg == null ? "" : arg).trim().toLowerCase();
+    if (!T || T.installed.indexOf(n) < 0) return false;
+    if (on && pad.classList.contains("lc-mdpad-folded") && window.lcPadVerb) window.lcPadVerb("show", pad);
+    T[on ? "open" : "close"](n); return true;
+  }
   /* with at: the part decides (a menu → its tab); with none, sections first
      — a tour written for an accordion keeps meaning what it meant */
   window.lcVerbs.register("open", function (el, arg) {
+    if (_lcPadTool(el, arg, true)) return true;
     var d = _lcDetails(el, arg);
     var tab = (el || !d.length) ? _lcTabBtn(el, arg) : null;
     if (tab) { tab.click(); return true; }
@@ -587,6 +597,7 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
     return ((el || !d) ? _lcTabBtn(el, arg) : null) || d;
   });
   window.lcVerbs.register("close", function (el, arg) {
+    if (_lcPadTool(el, arg, false)) return true;
     var d = _lcDetails(el, arg); d.forEach(function (x) { x.open = false; }); return d.length > 0;
   }, _lcDetailsSubject);
   /* select: a datagrid row by matching text — through the grid's own
@@ -1651,8 +1662,9 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
     return b && b.classList.contains("lc-dg-playing") === on ? b : null;
   }
   window.lcVerbs.register("play", function (el, arg, ctx) {
-    if (_lcPadOf(el) && window.lcPadVerb) return window.lcPadVerb("play", _lcPadOf(el), arg, ctx);
+    /* the grid named is the grid played, also inside a pad: the pad's own replay took its place (2026-12-30) */
     if (_lcPlayOf(el, false)) { _lcPlayOf(el, false).click(); return true; }
+    if (_lcPadOf(el) && window.lcPadVerb) return window.lcPadVerb("play", _lcPadOf(el), arg, ctx);
     /* with: 12 → start from twelve seconds in, so a script can narrate one
        beat of a clip without replaying the whole thing */
     var at = (arg !== null && arg !== undefined && arg !== "") ? (Number(arg) || 0) : null;
@@ -1666,8 +1678,8 @@ window.lcGlueIAL = window.lcGlueIAL || function (md) {
     return _lcYtPlay(m, at);
   }, _lcMedia);
   window.lcVerbs.register("pause", function (el, arg, ctx) {
-    if (_lcPadOf(el) && window.lcPadVerb) return window.lcPadVerb("pause", _lcPadOf(el), arg, ctx);
     if (_lcPlayOf(el, true)) { _lcPlayOf(el, true).click(); return true; }
+    if (_lcPadOf(el) && window.lcPadVerb) return window.lcPadVerb("pause", _lcPadOf(el), arg, ctx);
     return _lcMediaCmd(el, "pauseVideo");
   }, _lcMedia);
   window.lcVerbs.register("seek", function (el, arg) {

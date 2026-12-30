@@ -126,6 +126,8 @@ Auto-included by docs/_layouts/default.html.
               top 1.6s cubic-bezier(.4,0,.2,1),
               bottom 0.8s ease;
 }
+/* over an immersive view Doc is a popover too (goAbove): his own place, none of the browser's box */
+.lc-avatar-host[popover] { top: auto; right: auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; }
 /* pose layer: travel lean + landing bounce (separate from the char's
    breathing so the transforms don't fight); also hosts the speech bubble —
    inside the char it was clipped by the circular crop's overflow:hidden */
@@ -797,9 +799,28 @@ Auto-included by docs/_layouts/default.html.
   }
 
   /* park the character beside the element it describes; eyes follow it */
+  /* DOC STAYS IN SIGHT OVER AN IMMERSIVE VIEW (Michel, 2026-12-30: "Doc should use verbs to act on views,
+     run immersive views"): the walk he starts takes the browser's top layer and hid him. While it is up
+     he is raised above it and stands in its lower left corner — the place and the card stay free */
+  function goAbove(av) {
+    var wide = document.querySelector(".lc-dg-immersed[popover]"), h = av.host;
+    if (!h.showPopover) return wide;
+    if (wide && av.playing) {
+      if (h.hasAttribute("popover")) { try { h.hidePopover(); } catch (e) {} }
+      h.setAttribute("popover", "manual");
+      try { h.showPopover(); } catch (e) { h.removeAttribute("popover"); }
+      moveHost(av, stage().left + 56 + "px", window.innerHeight - av.size - 40 + "px");
+    } else if (h.hasAttribute("popover")) h.removeAttribute("popover");
+    return wide;
+  }
+  document.addEventListener("toggle", function (e) {   /* a view goes immersive, or comes back, whoever asked */
+    if (!e.target.classList || !e.target.classList.contains("lc-datagrid")) return;
+    Object.keys(window._lcAvatars || {}).forEach(function (id) { var av = window._lcAvatars[id]; if (av.host) goAbove(av); });
+  }, true);
   function anchorTo(av, sel) {
     var t = (sel && sel.nodeType === 1) ? sel : resolveRef(sel);
     if (!t) return false;
+    if (document.querySelector(".lc-dg-immersed")) { clearSpot(av); return true; }   /* the page is behind: he keeps his corner */
     var S = window.lcSlides;
     if (S && S.isActive && S.isActive() && S.slideOf) {
       /* slide mode: walk the deck to the slide that holds the target and
@@ -818,7 +839,7 @@ Auto-included by docs/_layouts/default.html.
     av.spot = t;
     t.classList.add("lc-avatar-spot");
     setTimeout(function () {
-      if (!av.playing) return;
+      if (!av.playing || document.querySelector(".lc-dg-immersed")) return;
       var r = t.getBoundingClientRect(), s = av.size, pad = 10, st = stage();
       var left, top;
       var roomR = st.right - r.right, roomL = r.left - st.left;
@@ -1617,7 +1638,7 @@ Auto-included by docs/_layouts/default.html.
     var _subj = (line.do && window.lcVerbs && window.lcVerbs.target)
       ? window.lcVerbs.target(line.do, line.at ? resolveRef(line.at) : null, line.arg) : null;
     var anchored = (_subj && anchorTo(av, _subj)) || (line.at && anchorTo(av, line.at));
-    if (!anchored) {
+    if (!anchored && !document.querySelector(".lc-dg-immersed")) {
       clearSpot(av);
       moveHost(av, "", null);
       Object.assign(av.host.style, (PATHS[av.path] || PATHS.wander)(av.idx - 1));

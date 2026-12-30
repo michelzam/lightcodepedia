@@ -336,6 +336,8 @@ Auto-included by docs/_layouts/default.html.
     if (r.classList.contains('lc-mdpad-folded') && r._lcDrawer) r._lcDrawer(false);
     /* only the changed middle is written, as typing, so ⌘Z takes the
        piece back and the caret lands on it (lcPyrun.edit keeps undo) */
+    /* a pad that opens one block at a time decides what may be written (mdpad.md, edit=) */
+    if (r._lcMay && ta.value !== code && !r._lcMay(code)) return false;
     var old = ta.value, a = 0, b = old.length, c = code.length;
     while (a < b && a < c && old[a] === code[a]) a++;
     while (b > a && c > a && old[b - 1] === code[c - 1]) { b--; c--; }
