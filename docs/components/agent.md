@@ -620,6 +620,22 @@ Add as many as you need: each has its own row, with **★ answer first**,
 **remove engine**. Like any engine on the ring, when the ★ one is down the
 desk offers the next one you hold.
 
+**The model is a picklist** as soon as the server gives its list, each time
+the boxes open: 🟢 is already in memory (it answers at once), ⏳ is loading,
+the others load when first asked. When the server says so, each model
+shows its size, and the line under the boxes the memory its models hold
+(and, for oMLX, the most it lets them). **✎ type another name…** brings the box
+back. Known servers:
+
+| Server | Address | 🟢 in memory |
+|---|---|---|
+| oMLX | `http://localhost:8000/v1` | yes |
+| LM Studio | `http://localhost:1234/v1` | yes |
+| Ollama | `http://localhost:11434/v1` | yes |
+| llama.cpp | `http://localhost:8080/v1` | yes, when it serves several models |
+| Open WebUI | `https://…/api` | over Ollama, yes; over oMLX, no: it does not pass it on, use oMLX's own address |
+| another | ends with `/v1` | the list; no sign when the server does not say |
+
 They stay on this device: addresses, models and keys live in this browser,
 not in `providers.yml`, so nobody else sees them, and each key goes to its
 own address alone. What the server must do, or the browser refuses the call

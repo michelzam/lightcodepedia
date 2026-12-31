@@ -22,6 +22,8 @@ Auto-included by docs/_layouts/default.html.
 .lc-map-pin i { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 16px; height: 16px; margin: 5px; border-radius: 50%; border: 2px solid #fff; background: var(--lc-pin, #b91c1c); color: #fff; font-style: normal; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 .lc-map-pin.lc-map-many i { width: 24px; height: 24px; margin: 1px; }
 .lc-map-pin span { display: none; position: absolute; left: 27px; top: 2px; background: #fff; color: #1f2937; border-radius: 6px; padding: 5px 7px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.3); pointer-events: none; }
+.lc-map-pin.lc-map-tower span { display: block; }   /* a tower says its number, when there is room */
+.lc-map-pin.lc-map-hush:not(:hover):not(:focus-visible):not([aria-pressed="true"]) span { display: none; }
 .lc-map-pin.lc-map-left span { left: auto; right: 27px; }   /* in the right half, the name goes left: never cut */
 .lc-map-pin:hover, .lc-map-pin:focus-visible, .lc-map-pin[aria-pressed="true"] { z-index: 2; }
 .lc-map-pin:hover span, .lc-map-pin:focus-visible span, .lc-map-pin[aria-pressed="true"] span { display: block; }
@@ -298,15 +300,39 @@ Auto-included by docs/_layouts/default.html.
           b.addEventListener("click", function (e) { e.stopPropagation(); o.onPick(p.id); });
           k = marks[p.id] = { el: b, mk: new maplibregl.Marker({ element: b }).setLngLat([p.lon, p.lat]).addTo(m.map) };
         }
-        var n = shown ? shown[p.id] || 0 : p.n, many = p.n > 1, say = p.label + (many ? ", " + n + " rows" : "");
+        var n = shown ? shown[p.id] || 0 : p.n, many = p.n > 1, say = p.label + (p.said ? ": " + p.said : "") + (many ? ", " + n + " rows" : ""); k.el.classList.toggle("lc-map-tower", !!p.said);
         k.el.classList.toggle("lc-map-many", many); k.el.classList.toggle("lc-map-later", !n);
-        k.el.firstChild.textContent = many ? n : ""; k.el.lastChild.textContent = p.label;
+        k.el.firstChild.textContent = many ? n : ""; k.el.lastChild.textContent = p.label + (p.said ? " · " + p.said : "");
         k.el.style.setProperty("--lc-pin", p.color || "#b91c1c");
         k.el.setAttribute("aria-label", say); k.el.setAttribute("aria-pressed", String(lit.indexOf(p.id) >= 0));
       });
       Object.keys(marks).forEach(function (id) { if (!keep[id]) { marks[id].mk.remove(); delete marks[id]; fresh = true; } });
       if (fresh && !m.moved()) m.fit();
-      sides(); arrows();
+      sides(); arrows(); towers();
+    };
+    /* 🏙 A TOWER PER PLACE: it keeps its size on the screen from far, and never grows above the streets from near;
+       its number is written on its pin, a height seen at an angle being hard to read */
+    var inked = {}, plainInk = function (c) {
+      if (inked[c]) return inked[c]; var k = document.createElement("canvas"); k.width = k.height = 1; var x = k.getContext("2d"); x.fillStyle = "#0b4f99"; x.fillStyle = c || "#0b4f99";
+      if (/^color-mix/.test(c || "")) { var s = document.createElement("i"); s.style.color = c; box.appendChild(s); x.fillStyle = getComputedStyle(s).color; s.remove(); }
+      x.fillRect(0, 0, 1, 1); var d = x.getImageData(0, 0, 1, 1).data; return inked[c] = "rgb(" + d[0] + "," + d[1] + "," + d[2] + ")";
+    };
+    var towerData = function () {
+      var z = m.map.getZoom();
+      return { type: "FeatureCollection", features: pins.filter(function (p) { return p.tower != null && !(shown && !shown[p.id]); }).map(function (p) {
+        var per = 156543.03 / 2 * Math.cos(p.lat * Math.PI / 180) / Math.pow(2, z), wide = Math.min(per * 11, 2e5), high = Math.max(per * 6, p.tower * per * 130), ring = [];
+        for (var k = 0; k <= 6; k++) { var a = k * Math.PI / 3; ring.push([p.lon + wide * Math.cos(a) / (111320 * Math.max(.05, Math.cos(p.lat * Math.PI / 180))), p.lat + wide * Math.sin(a) / 110540]); }
+        return { type: "Feature", properties: { h: high, c: plainInk(p.color) }, geometry: { type: "Polygon", coordinates: [ring] } };
+      }) };
+    };
+    var towers = function () {
+      if (!m || !pins.some(function (p) { return p.tower != null; })) return;
+      try {
+        var src = m.map.getSource("lc-towers"); if (src) { src.setData(towerData()); return; }
+        m.map.addSource("lc-towers", { type: "geojson", data: towerData() });
+        m.map.addLayer({ id: "lc-towers", type: "fill-extrusion", source: "lc-towers", paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": .88 } });
+        box.setAttribute("data-towers", pins.length);
+      } catch (e) {}   /* the streets are not there yet: "style.load" asks again */
     };
     /* ✈️ THE GRAPH OVER THE MAP (Michel, 2026-12-28: "display the graph over the map, as an option"): an arrow
        from pin to pin, { id, s, t, label, width, color, say }; out and back bend each to its own side. Drawn
@@ -370,6 +396,20 @@ Auto-included by docs/_layouts/default.html.
         if (end) { if (x[end] > x[p.id] && x[p.id] > need) left = true; else if (x[end] < x[p.id] && box.clientWidth - x[p.id] > need) left = false; }
         marks[p.id].el.classList.toggle("lc-map-left", left);
       });
+      /* NO LABEL OVER ANOTHER (Michel, 2026-12-30, the room on his iPhone: Oslo under London): the picked one first,
+         then the tallest; each tries its other side, and else waits for a tap on its pin */
+      var B = box.getBoundingClientRect(), dots = {}, taken = [], hit = function (a, b) { return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; };
+      pins.forEach(function (p) { if (marks[p.id]) dots[p.id] = marks[p.id].el.firstChild.getBoundingClientRect(); });
+      pins.filter(function (p) { return p.said && marks[p.id]; }).sort(function (a, b) { return (lit.indexOf(b.id) >= 0) - (lit.indexOf(a.id) >= 0) || b.tower - a.tower; }).forEach(function (p) {
+        var el = marks[p.id].el, first = el.classList.contains("lc-map-left"); el.classList.remove("lc-map-hush");
+        var fits = [first, !first].some(function (left) {
+          el.classList.toggle("lc-map-left", left); var r = el.lastChild.getBoundingClientRect();
+          if (!r.width || r.left < B.left || r.right > B.right || taken.some(function (t) { return hit(t, r); }) || pins.some(function (q) { return q.id !== p.id && dots[q.id] && dots[q.id].width && hit(dots[q.id], r); })) return false;
+          taken.push(r); return true;
+        });
+        if (fits) return; el.classList.toggle("lc-map-left", first); el.classList.add("lc-map-hush");
+        if (lit.indexOf(p.id) >= 0) taken.push(el.lastChild.getBoundingClientRect());
+      });
     };
     var fail = function () {
       if (gone) return;
@@ -425,8 +465,8 @@ Auto-included by docs/_layouts/default.html.
     };
     loadMapLibre(function () {
       if (gone) return;
-      try { m = openMap(box, { past: o.past, held: function () { return !!away; }, points: function () { return pins.map(function (p) { return [p.lon, p.lat]; }); } }); } catch (e) { fail(); return; }
-      m.map.on("moveend", sides);
+      try { m = openMap(box, { past: o.past, pitch: o.tilt || 0, held: function () { return !!away; }, points: function () { return pins.map(function (p) { return [p.lon, p.lat]; }); } }); } catch (e) { fail(); return; }
+      m.map.on("moveend", sides); m.map.on("style.load", towers); m.map.on("zoom", towers);
       ["pointerdown", "wheel"].forEach(function (k) { m.map.getCanvas().addEventListener(k, function () { turning = false; }, { passive: true }); });   /* a hand on the map: it is theirs */
       paint();
       wait.forEach(function (w) { if (Date.now() - w[1] < 1500) w[0](); }); wait = [];

@@ -231,8 +231,9 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
      answer). A dropped line comes back by itself and says hello again. */
   var DOOR = { url: {{ site.data.visits_door.url | default: "" | jsonify }}, key: {{ site.data.visits_door.key | default: "" | jsonify }} };
   function newCode() { var a = new Uint8Array(16); crypto.getRandomValues(a); return [].map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
-  function link(code, who, hear, state) {
-    var ws = null, beat = 0, again = 0, tries = 0, ref = 0, shut = false, topic = "realtime:lc-cam-" + code, up = false;
+  /* room.md takes the same link under another name; quiet: it says nothing by itself */
+  function link(code, who, hear, state, name, quiet) {
+    var ws = null, beat = 0, again = 0, tries = 0, ref = 0, shut = false, topic = "realtime:lc-" + (name || "cam") + "-" + code, up = false;
     function put(t, ev, payload) { try { if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ topic: t, event: ev, payload: payload, ref: String(++ref) })); return true; } } catch (e) {} return false; }
     function send(msg) { msg.from = who; return up && put(topic, "broadcast", { type: "broadcast", event: "cam", payload: msg }); }
     function open() {
@@ -247,7 +248,7 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
         var f; try { f = JSON.parse(m.data); } catch (e) { return; }
         if (f.topic !== topic) return;
         if (f.event === "phx_reply" && !up) {
-          if (f.payload && f.payload.status === "ok") { up = true; tries = 0; state(true); send({ t: who === "pad" ? "here" : "hello" }); }
+          if (f.payload && f.payload.status === "ok") { up = true; tries = 0; state(true); if (!quiet) send({ t: who === "pad" ? "here" : "hello" }); }
           else w.close();   /* refused: it is asked again, a little later each time */
         } else if (f.event === "broadcast") { var p = f.payload && f.payload.payload; if (p && p.from !== who) hear(p); }
       };
@@ -258,8 +259,14 @@ Travels to pedia beside bricks (the layout includes it outside the lab-only bloc
       };
     }
     open();
-    return { code: code, send: send, close: function () { send({ t: "bye" }); shut = true; clearTimeout(again); clearInterval(beat); try { if (ws) ws.close(); } catch (e) {} ws = null; } };
+    return { code: code, send: send, close: function () { if (!quiet) send({ t: "bye" }); shut = true; clearTimeout(again); clearInterval(beat); try { if (ws) ws.close(); } catch (e) {} ws = null; } };
   }
+  /* one message to a topic nobody here has joined: the sender hears nothing back, and none of the others' */
+  function post(code, name, msg) {
+    return fetch(DOOR.url + "/realtime/v1/api/broadcast", { method: "POST", headers: { apikey: DOOR.key, "content-type": "application/json" },
+      body: JSON.stringify({ messages: [{ topic: "lc-" + name + "-" + code, event: name, payload: msg, private: false }] }) }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); });
+  }
+  window.lcLink = { join: link, post: post, code: newCode, tags: loadLib, door: !!DOOR.url };
   /* what comes over the link is names, nothing else: short words, at most 40 rows of 8 */
   function cleanRows(rows) {
     return (Array.isArray(rows) ? rows : []).slice(0, 40).map(function (r) {

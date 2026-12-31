@@ -124,6 +124,10 @@ Auto-included by docs/_layouts/default.html.
 .lc-agent-auth .lc-agent-own-form input[name="own_name"], .lc-agent-auth .lc-agent-own-form input[name="own_model"] { position: static; left: auto; }
 .lc-agent-own-form input[name="own_name"], .lc-agent-own-form input[name="own_model"], .lc-agent-own-form input[name="own_base"], .lc-agent-own-form input[type="password"] { flex: 1 1 9em; min-width: 7em; padding: 0.5em 0.7em; border: 1px solid #ccc; border-radius: 4px; font-size: 0.88em; box-sizing: border-box; }
 .lc-agent-own-form input[name="own_base"] { flex-basis: 16em; }
+.lc-agent-own-form select { flex: 1 1 14em; min-width: 7em; max-width: 100%; padding: 0.5em 0.4em; border: 1px solid #ccc; border-radius: 4px; background: #fff; color: inherit; font: inherit; font-size: 0.88em; box-sizing: border-box; }
+.lc-agent-auth .lc-agent-own-form [hidden] { display: none; }
+.lc-agent-own-models { color: #555; font-size: 0.8em; flex-basis: 100%; }
+.lc-agent-own-models:empty { display: none; }
 .lc-agent-own-http { color: #b45309; font-size: 0.8em; font-weight: 400; margin-left: 0.3em; }
 .lc-agent-own-msg { color: #b3261e; font-size: 0.85em; flex-basis: 100%; }
 .lc-agent-own-msg:empty { display: none; }
@@ -1257,6 +1261,98 @@ Auto-included by docs/_layouts/default.html.
      and a forget, the rest a paste box and where to get one. Each row is its
      own form with the hidden-username trick, so a password manager files
      every key under its engine's name. ★ marks who answers first. */
+  /* WHAT THE SERVER HOLDS (Michel, 2026-12-31: "a picklist that would scan the available models, with a
+     sign for those who are already charged in RAM" … "We use OMLX … cover automatically the most important
+     ones"). The list is <address>/models everywhere. Which are in memory is each server's own way: said in
+     that list (Open WebUI over Ollama, llama.cpp), or beside it (oMLX, LM Studio, Ollama). A server that
+     does not say gets no sign — never a guess. GET only, to that address alone. */
+  function heldInMemory(m) {   /* true · false · 'loading' · null when it does not say */
+    if (!m) return null;
+    if (m.is_loading === true) return 'loading';
+    if (typeof m.loaded === 'boolean') return m.loaded;
+    if (typeof m.state === 'string') return m.state === 'loaded';
+    if (Array.isArray(m.loaded_instances)) return m.loaded_instances.length > 0;
+    var st = m.status && m.status.value;
+    if (typeof st === 'string') return st === 'loading' ? 'loading' : st === 'loaded' || st === 'sleeping';
+    return null;
+  }
+  /* its weight in bytes: what it holds when loaded, else what it would take */
+  function weighs(m) { return +(m.actual_size || m.size_vram || m.estimated_size || m.size_bytes || m.size || (m.ollama && m.ollama.size)) || 0; }
+  function gigas(n) { n = n / 1073741824; return (n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n)) + ' GB'; }
+  function scanModels(base, token) {
+    base = String(base).replace(/\/+$/, '');
+    var root = base.replace(/\/(?:api\/v1|openai\/v1|v1|api)$/, '');
+    var get = function (url) {
+      var stop = window.AbortController ? new AbortController() : null, late = stop && setTimeout(function () { stop.abort(); }, 6000);
+      return fetch(url, { headers: wireHeaders({}, token), signal: stop ? stop.signal : undefined })
+        .then(function (r) { return r.ok ? r.json() : { _refused: r.status }; })
+        .catch(function () { return { _refused: 0 }; }).then(function (j) { clearTimeout(late); return j || { _refused: 0 }; });
+    };
+    return get(base + '/models').then(function (j) {
+      var rows = (j.data || j.models || []).filter(function (m) { return m && (m.id || m.key); });
+      if (!rows.length) return { refused: j._refused, models: [] };
+      var list = rows.map(function (m) { return { id: String(m.id || m.key), held: heldInMemory(m), kind: String(m.model_type || m.type || ''), size: weighs(m) }; }), used = 0, room = 0;
+      var done = function () { return { used: used, room: room, models: list.filter(function (m) { return !/^(embed|rerank|audio|tts|stt)/i.test(m.kind) && !m.helper; }) }; };
+      if (list.some(function (m) { return m.held !== null; })) return done();
+      var by = rows.map(function (m) { return m.owned_by; });
+      var ask = /\/api$/.test(base) ? []   /* Open WebUI: what it knows is in its list; it passes nothing else on (its /openai/models/<n> takes "status" for a number) */
+        : by.indexOf('omlx') >= 0 ? [base + '/models/status', root + '/api/status']
+        : by.indexOf('library') >= 0 || /:11434$/.test(root) ? [root + '/api/ps']
+        : [root + '/api/v1/models', root + '/api/v0/models', root + '/api/ps', base + '/models/status'];
+      var next = function () {
+        var url = ask.shift(); if (!url) return done();
+        return get(url).then(function (s) {
+          var all = s.data || s.models, said = {};
+          used = +(s.current_model_memory || s.model_memory_used) || 0; room = +(s.final_ceiling || s.model_memory_max) || 0;   /* oMLX: what its models hold, and the most it lets them */
+          if (Array.isArray(s.loaded_models)) { s.loaded_models.forEach(function (id) { said[id] = { held: true }; }); all = []; }
+          else if (/\/api\/ps$/.test(url) && Array.isArray(all)) all.forEach(function (m) { said[m.name || m.model] = { held: true, size: weighs(m) }; });
+          else if (Array.isArray(all) && all.some(function (m) { return heldInMemory(m) !== null; })) all.forEach(function (m) { said[m.id || m.key] = { held: heldInMemory(m), kind: m.model_type || m.type, size: weighs(m), helper: m.is_helper || m.is_hidden }; });
+          else return next();
+          var names = Object.keys(said), whole = Array.isArray(s.loaded_models) || /\/api\/ps$/.test(url);   /* these two name only what is loaded */
+          list.forEach(function (m) {
+            var n = names.filter(function (x) { return x === m.id || m.id.slice(-x.length - 1) === '.' + x; })[0];   /* Open WebUI may put a prefix before the name */
+            if (n) { m.held = said[n].held; m.size = said[n].size || m.size; m.kind = String(said[n].kind || m.kind); m.helper = !!said[n].helper; } else if (whole) m.held = false;
+          });
+          return done();
+        });
+      };
+      return next();
+    });
+  }
+  /* the model's box becomes a picklist once the server has answered; typing a name stays possible */
+  function ownModels(form) {
+    var el = function (n) { return form.querySelector('[name=' + n + ']'); }, box = el('own_model'), say = form.querySelector('.lc-agent-own-models'), pick = null, turn = 0;
+    var typed = function () { if (pick) pick.remove(); pick = null; box.hidden = false; box.required = true; };
+    var read = function () {
+      var base = el('own_base').value.trim(), mine = ++turn, saved = readOwns().filter(function (o) { return o.id === el('own_id').value; })[0];
+      typed(); say.textContent = '';
+      if (ownAddressProblem(base)) return;
+      /* the saved key goes back to the server it was saved for, never to an address just typed */
+      var origin = function (u) { try { return new URL(u).origin; } catch (e) { return ''; } };
+      var key = el('password').value.trim() || (saved && origin(saved.base) === origin(base) ? heldKey(saved.id) : '') || NO_KEY;
+      say.textContent = 'Reading the models…';
+      scanModels(base, key).then(function (r) {
+        if (mine !== turn || !form.isConnected) return;
+        if (!r.models.length) {
+          say.textContent = r.refused === 401 || r.refused === 403 ? 'This server wants its key before it lists its models.' : 'No list of models at this address: type the name. It ends with /v1, or /api for Open WebUI.';
+          return;
+        }
+        var used = r.used || r.models.reduce(function (t, m) { return t + (m.held === true ? m.size : 0); }, 0), room = r.room;
+        var rank = function (m) { return m.held === true ? 0 : m.held === 'loading' ? 1 : 2; }, now = box.value.trim(), knows = r.models.some(function (m) { return m.held !== null; });
+        var list = r.models.sort(function (a, b) { return rank(a) - rank(b) || a.id.localeCompare(b.id); }), n = list.filter(function (m) { return m.held === true; }).length;
+        var opt = function (v, t) { return '<option value="' + escapeHtml(v) + '"' + (v === now ? ' selected' : '') + '>' + escapeHtml(t) + '</option>'; };
+        pick = document.createElement('select'); pick.required = true; pick.setAttribute('aria-label', 'Model');
+        pick.innerHTML = (now ? '' : '<option value="">pick a model…</option>') + (now && !list.some(function (m) { return m.id === now; }) ? opt(now, now + ' · not in the list') : '')
+          + list.map(function (m) { var gb = m.size ? ' · ' + gigas(m.size) : ''; return opt(m.id, m.held === true ? '🟢 ' + m.id + gb + ' · in memory' : m.held === 'loading' ? '⏳ ' + m.id + gb + ' · loading' : m.id + gb); }).join('') + '<option value=" ">✎ type another name…</option>';
+        pick.addEventListener('change', function () { if (pick.value === ' ') { typed(); box.focus(); box.select(); } else box.value = pick.value; });
+        box.hidden = true; box.required = false; box.after(pick);
+        say.textContent = list.length + (list.length === 1 ? ' model' : ' models') + (knows ? ', ' + n + ' in memory 🟢' + (used ? ' · ' + gigas(used) + (room ? ' of ' + gigas(room) : '') + ' used by models' : '')
+          : /\/api\/?$/.test(base) ? '. Open WebUI does not pass on which are in memory: for 🟢 and the sizes, give the address of the server behind it (oMLX: …:8000/v1).' : '. This server does not say which are in memory.');
+      });
+    };
+    el('own_base').addEventListener('change', read); el('password').addEventListener('change', read);
+    if (el('own_id').value) read();
+  }
   /* the one form for your own engines: empty to add one, filled to edit one */
   function ownFormHtml(editId) {
     var o = editId ? (readOwns().filter(function (x) { return x.id === editId; })[0] || null) : null;
@@ -1272,6 +1368,7 @@ Auto-included by docs/_layouts/default.html.
           '<button type="submit">' + (o ? 'Save changes' : 'Save') + '</button>' +
           (o ? '<button type="button" data-own-cancel="1">cancel</button>' : '') +
           '<span class="lc-agent-own-msg" role="status" aria-live="polite"></span>' +
+          '<span class="lc-agent-own-models" role="status" aria-live="polite"></span>' +
         '</form>' +
         '<p class="lc-agent-own-note">Kept on this device only, never in a file: address, model and key. The key is sent to that address alone. A model on this computer: http://localhost:…/v1, no key needed. Another plain http:// address works only once your browser allows insecure content for this site.</p>' +
       '</details>';
@@ -1349,6 +1446,7 @@ Auto-included by docs/_layouts/default.html.
       panel._lcOwnEdit = '';
       paintRing(panel, cfg);
     });
+    if (ownForm) ownModels(ownForm);
     var cancel = box.querySelector('[data-own-cancel]');
     if (cancel) cancel.addEventListener('click', function () { panel._lcOwnEdit = ''; paintRing(panel, cfg); });
     box.querySelectorAll('[data-own-edit]').forEach(function (b) {

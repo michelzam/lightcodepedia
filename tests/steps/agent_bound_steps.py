@@ -1318,3 +1318,103 @@ def step_never_asked(context, host):
 def step_guide_resting(context, ids):
     got = context.page.evaluate("() => [window.lcBotAsk.ready(), window.lcBotAsk.resting().map(e => e.id).join(', ')]")
     assert got == [False, ids], got
+
+
+# ── the model's picklist (2026-12-31): each server answers in the shape its own documentation gives ──
+NAMES = ["big-95b", "mid-24b", "small-8b"]
+GB = 1073741824
+WEIGHT = {"big-95b": 52 * GB, "mid-24b": 14 * GB, "small-8b": 5 * GB}
+
+
+def _served(server, path):
+    """what that server answers at that path: a body, or None for a 404"""
+    held = lambda n: n == "small-8b"
+    plain = lambda who: {"object": "list", "data": [{"id": n, "object": "model", "owned_by": who} for n in NAMES]}
+    omlx = {"models": [{"id": n, "loaded": held(n), "is_loading": n == "mid-24b", "model_type": "llm",
+                         "estimated_size": WEIGHT[n], "actual_size": WEIGHT[n] if held(n) else None} for n in NAMES]
+            + [{"id": "embedder", "loaded": True, "is_loading": False, "model_type": "embedding"}], "loaded_count": 1,
+            "current_model_memory": 5.5 * GB, "final_ceiling": 96 * GB}
+    if server == "oMLX":
+        more = plain("omlx")
+        more["data"].append({"id": "embedder", "owned_by": "omlx", "model_type": "embedding"})
+        return {"/v1/models": more, "/v1/models/status": omlx}.get(path)
+    if server == "LM Studio":
+        return {"/v1/models": plain("organization_owner"), "/api/v1/models": {"models": [
+            {"type": "llm", "key": n, "size_bytes": WEIGHT[n], "loaded_instances": [{"id": n}] if held(n) else []} for n in NAMES]}}.get(path)
+    if server == "Ollama":
+        return {"/v1/models": plain("library"), "/api/ps": {"models": [{"name": "small-8b", "size_vram": 5 * GB, "expires_at": "2027-01-01T00:00:00Z"}]}}.get(path)
+    if server == "llama.cpp":
+        return {"/v1/models": {"data": [{"id": n, "status": {"value": "loaded" if held(n) else "unloaded"}} for n in NAMES]}}.get(path)
+    if server == "Open WebUI over Ollama":
+        return {"/api/models": {"data": [{"id": n, "name": n, "owned_by": "ollama", "ollama": {"size": WEIGHT[n]}, "loaded": held(n)} for n in NAMES]}}.get(path)
+    if server == "Open WebUI over oMLX":
+        return {"/api/models": plain("openai")}.get(path)
+    return None
+
+
+@given('"{server}" serves the models at "{base}"')
+def step_serves_models(context, server, base):
+    host = base.split("/")[2]
+    context.asked = getattr(context, "asked", [])
+
+    def answer(route):
+        path = "/" + route.request.url.split("/", 3)[3]
+        context.asked.append((host, path, route.request.headers.get("authorization", "")))
+        body = _served(server, path)
+        route.fulfill(status=200 if body else 404, content_type="application/json", body=json.dumps(body or {"detail": "no"}))
+
+    context.page.route(re.compile(re.escape("://" + host + "/")), answer)
+
+
+def _own_form(context):
+    return context.page.locator('[data-lc-id="desk"] .lc-agent-own-form')
+
+
+@when('I open the boxes of my own engine "{pid}"')
+def step_open_boxes(context, pid):
+    context.page.locator('[data-lc-id="desk"] [data-own-edit="%s"]' % pid).click()
+    expect(_own_form(context).locator("[name=own_id]")).to_have_value(pid)
+
+
+@then('its models read "{models}"')
+def step_models_read(context, models):
+    pick = _own_form(context).locator("select")
+    expect(pick).to_be_visible(timeout=10_000)
+    got = [t for t in pick.locator("option").all_text_contents() if not t.startswith("✎")]
+    assert ", ".join(got) == models, got
+    assert pick.input_value() == "big-95b", pick.input_value()
+
+
+@then('its models line says "{text}"')
+def step_models_line(context, text):
+    expect(_own_form(context).locator(".lc-agent-own-models")).to_contain_text(text, timeout=10_000)
+
+
+@when('I pick the model "{model}" and save')
+def step_pick_model(context, model):
+    _own_form(context).locator("select").select_option(model)
+    _own_form(context).locator("button[type=submit]").click()
+
+
+@then('my own engine "{pid}" serves "{model}"')
+def step_own_serves(context, pid, model):
+    got = context.page.evaluate("(id) => JSON.parse(localStorage.getItem('lc_ai_owns')).find(o => o.id === id).model", pid)
+    assert got == model, got
+
+
+@when('I type the address "{base}" in its boxes')
+def step_type_address(context, base):
+    _own_form(context).locator("[name=own_base]").fill(base)
+    _own_form(context).locator("[name=own_base]").blur()
+
+
+@then("the model is a box to type in")
+def step_model_box(context):
+    expect(_own_form(context).locator("[name=own_model]")).to_be_visible()
+    expect(_own_form(context).locator("select")).to_have_count(0)
+
+
+@then('"{one}" got the key "{key}" and "{other}" got none')
+def step_who_got_key(context, one, key, other):
+    keys = {h: {a for hh, _, a in context.asked if hh == h} for h in (one, other)}
+    assert keys == {one: {"Bearer " + key}, other: {""}}, keys

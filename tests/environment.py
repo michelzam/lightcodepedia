@@ -366,6 +366,10 @@ def _stub_all(page):
     for _n, _b in _PRISM.items():  # LOCAL HARNESS ONLY (empty when PRISM_DIR unset)
         _stub_script(page,
                      "https://cdn.jsdelivr.net/npm/prismjs@*/components/" + _n, _b)
+    if os.environ.get("ARUCO_DIR"):   # LOCAL HARNESS ONLY: the tag reader (📷 tags, 🔍 lens)
+        for _n in ("cv.js", "aruco.js"):
+            with open(os.path.join(os.environ["ARUCO_DIR"], _n), "rb") as f:
+                _stub_script(page, "https://cdn.jsdelivr.net/npm/js-aruco2@*/src/" + _n, f.read())
     page.set_default_timeout(15_000)
 
 

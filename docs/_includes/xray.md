@@ -778,6 +778,22 @@ Auto-included by docs/_layouts/default.html.
     // ── Touch x-ray mode (toggled from the slides FAB popup on touch devices) ──
     let _touchOn = false;
     window.lcxIsActive  = () => _touchOn;
+    /* the parts in sight, as data: for the 🔍 lens of another screen (plugins/room.md). No second reading of
+       the page — the same classes, the same live dump, the same 💣 as the scene above */
+    window.lcxParts = async function () {
+      await loadMP();
+      const out = [], short = v => String(v == null ? "" : v).slice(0, 160);
+      for (const [token, name] of WRAP) for (const el of document.getElementsByClassName(token)) {
+        const r = el.getBoundingClientRect(), w = Math.min(innerWidth, r.right) - Math.max(0, r.left), h = Math.min(innerHeight, r.bottom) - Math.max(0, r.top);
+        if (w < 24 || h < 16 || out.some(p => p.el === el) || el.closest("[data-no-lens]") || el.checkVisibility && !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+        const d = inspect(el) || {}, bad = badLinks(d), sp = MODEL[name] || {};
+        out.push({ el, id: el.getAttribute("data-lc-id") || "", kind: name, icon: sp.icon || "", x: r.left, y: r.top, w: r.width, h: r.height,
+          to: (d.links || []).map(l => ({ id: l.id, role: l.role, gone: bad.indexOf(l) >= 0 })),
+          says: Object.entries(d.vals || {}).filter(e => e[1] !== "" && e[1] != null && e[1] !== "None" && !/^(exists|visible|reorder|resize|id|height|style)$/.test(e[0]) && !(e[0] === "measure" && e[1] === "count")).slice(0, 8).map(e => short(disp(e[0]) + " = " + e[1])),
+          code: Object.entries(d.events || {}).filter(e => e[1]).map(e => String(e[1]).slice(0, 500)).join("\n") });
+      }
+      return out.map(({ el, ...p }) => p);
+    };
     /* the two-finger pipelines gesture is invisible — teach it on entry,
        every time (a toast, not a modal: it fades on its own) */
     let _touchToast = null, _touchToastT = null;

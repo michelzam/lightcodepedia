@@ -1288,6 +1288,63 @@ Feature: The agent's bound= knob — legacy pinned, expressions added
     And I ask the "desk" agent "Encore"
     Then the last question went to "mac2.example.com" for model "gpt-oss-120b-MXFP4-Q8" with key "sk-mine"
 
+  # Michel, 2026-12-31: "a picklist that would scan the available models, with a sign for those who are
+  # already charged in RAM" … "We use OMLX … cover automatically the most important ones" … "and their size/total RAM size?"
+  Scenario Outline: My own engine's model is a picklist, 🟢 on what is in memory — <server>
+    Given I have a clean browser page
+    And my own engine "M5" at "<base>" serving "big-95b" is saved on this device, answering first
+    And "<server>" serves the models at "<base>"
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: One.
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    And I open the desk's ring
+    And I open the boxes of my own engine "own"
+    Then its models read "<models>"
+    And its models line says "<line>"
+    When I pick the model "small-8b" and save
+    Then my own engine "own" serves "small-8b"
+
+    Examples:
+      | server                 | base                        | models                                                                                    | line                                         |
+      | oMLX                   | https://mac.example.com/v1  | 🟢 small-8b · 5 GB · in memory, ⏳ mid-24b · 14 GB · loading, big-95b · 52 GB                | 3 models, 1 in memory 🟢 · 5.5 GB of 96 GB used |
+      | LM Studio              | https://mac.example.com/v1  | 🟢 small-8b · 5 GB · in memory, big-95b · 52 GB, mid-24b · 14 GB                           | 3 models, 1 in memory 🟢 · 5 GB used           |
+      | Ollama                 | http://localhost:11434/v1   | 🟢 small-8b · 5 GB · in memory, big-95b, mid-24b                                           | 3 models, 1 in memory 🟢 · 5 GB used           |
+      | llama.cpp              | https://mac.example.com/v1  | 🟢 small-8b · in memory, big-95b, mid-24b                                                  | 3 models, 1 in memory 🟢                      |
+      | Open WebUI over Ollama | https://mac.example.com/api | 🟢 small-8b · 5 GB · in memory, big-95b · 52 GB, mid-24b · 14 GB                           | 3 models, 1 in memory 🟢 · 5 GB used           |
+      | Open WebUI over oMLX   | https://mac.example.com/api | big-95b, mid-24b, small-8b                                                                | give the address of the server behind it     |
+
+  Scenario: The saved key never goes to an address just typed, and a server without a list keeps the box
+    Given I have a clean browser page
+    And my own engine "M5" at "https://mac.example.com/v1" serving "big-95b" is saved on this device, answering first
+    And "oMLX" serves the models at "https://mac.example.com/v1"
+    And "nothing" serves the models at "https://other.example.com/v1"
+    And the GitHub contents API serves "courses/demo/module_01/one.md" with the document:
+      """
+      # One desk
+
+      ```yaml
+      system: One.
+      ```
+      {: .agent #desk rows="3" }
+      """
+    When I navigate to "/run.html#src=gh:acme/demo/courses/demo/module_01/one.md"
+    And I wait for the page to be interactive
+    And I open the desk's ring
+    And I open the boxes of my own engine "own"
+    Then its models line says "3 models, 1 in memory"
+    When I type the address "https://other.example.com/v1" in its boxes
+    Then its models line says "type the name"
+    And the model is a box to type in
+    And "mac.example.com" got the key "sk-mine" and "other.example.com" got none
+
   # Michel, 2026-12-27: "add in the avatar key ring an option to test and
   # another one to deactivate each key there (without remove it?)"
   Scenario: A deactivated key is kept and never asked, until it is activated again

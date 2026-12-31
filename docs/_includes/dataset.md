@@ -244,6 +244,18 @@ button.lc-dg-cdn { cursor: pointer; color: #1f2937; font-weight: 600; }
 .lc-dg-cal.lc-dg-cmoving { cursor: grabbing; }
 .lc-dg-cal .lc-dg-cgrabbed { opacity: .4; }
 .lc-dg-cal .lc-dg-cover { background-color: #dbeafe; border-radius: 6px; }
+/* ➰ the arrows between days: faint until their row is picked; back in time is red and dashed */
+.lc-dg-cal { position: relative; }
+.lc-dg-carrows { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; overflow: visible; }
+.lc-dg-carrows g { color: #0b4f99; opacity: .6; }
+.lc-dg-carrows path { fill: none; stroke: currentColor; stroke-width: 1.8; }
+.lc-dg-carrows path.lc-dg-chalo { stroke: #fff; stroke-width: 5; }
+.lc-dg-carrows polygon { fill: currentColor; }
+.lc-dg-carrows g[data-back] { color: #b91c1c !important; opacity: 1; }
+.lc-dg-carrows g[data-back] path:not(.lc-dg-chalo) { stroke-dasharray: 5 4; stroke-width: 2.4; }
+.lc-dg-csome g:not([data-back]) { opacity: .22; }
+.lc-dg-csome g.lc-dg-clit { opacity: 1; }
+.lc-dg-csome g.lc-dg-clit path:not(.lc-dg-chalo) { stroke-width: 2.8; }
 .lc-dg-chint { position: absolute; left: 2px; right: 2px; z-index: 2; box-sizing: border-box; border: 2px dashed #0066cc; border-radius: 5px; background: rgba(219, 234, 254, .7); color: #0b4f99; font: 600 .75em/1.2 system-ui, sans-serif; padding: .1em .3em; pointer-events: none; }
 .lc-dg-cnav button[aria-disabled="true"] { opacity: .35; cursor: default; }
 /* ☷ a row as the page's own form, one at a time: the grid already frames it */
@@ -2387,7 +2399,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
        view="graph" by="start, end"; measure= what an arrow says: count (the default), sum(price),
        avg, min, max, or rows — one arrow per row. A chart's bars say the same measure */
     var viewsSaid = (el.getAttribute("views") || "").toLowerCase().split(",").map(function (x) { return x.trim(); }).filter(Boolean);
-    var graphSaid = viewAttr === "graph", chartSaid = viewAttr === "chart", mapSaid = viewAttr === "map", calSaid = viewAttr === "calendar", formSaid = viewAttr === "form", pastAttr = el.getAttribute("past") || "", showAttr = el.getAttribute("show") || "", overAttr = /^(true|1|on|yes)$/i.test(el.getAttribute("flyover") || ""), measureAttr = (el.getAttribute("measure") || "count").trim();
+    var graphSaid = viewAttr === "graph", chartSaid = viewAttr === "chart", mapSaid = viewAttr === "map", calSaid = viewAttr === "calendar", formSaid = viewAttr === "form", pastAttr = el.getAttribute("past") || "", showAttr = el.getAttribute("show") || "", overAttr = /^(true|1|on|yes)$/i.test(el.getAttribute("flyover") || ""), measureAttr = (el.getAttribute("measure") || "count").trim(), towerSaid = mapSaid && !!el.getAttribute("measure");
     var typeAttr = (el.getAttribute("type") || "").trim().toLowerCase();   /* 📊 a chart's bars or line */
     /* ▶ PLAY (Michel, 2026-12-24: "add a play button when there is a timestamp or date column to animate
        it … in all views, including the graph one"): the rows come in one after another, by a date they
@@ -2716,7 +2728,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (v === "graph") gMine = { from: two[0], to: two[1] };
         if (v === "chart") { cMine = bar ? { by: bar[2] } : {}; measureMine = bar && bar[1] || "count"; }
         if (v === "map") pMine = two[0] ? { by: two } : {};
-        if (v === "calendar") { dMine = two[0] ? { by: two[0], show: two.slice(1).join(", ") } : {}; calAt = calDay = null; }
+        if (v === "calendar") { var ends2 = two[1] && data.length && two[1] in data[0] ? two.splice(1, 1)[0] : ""; dMine = two[0] ? { by: two[0], to: ends2, show: two.slice(1).join(", ") } : {}; calAt = calDay = null; }
         if (v === "columns") { rowsChoice = ""; if (two[0]) byChoice = two[0]; }
         if (v === "crossref" && two.length === 2) { byChoice = two[0]; rowsChoice = two[1]; }
       }
@@ -3738,11 +3750,18 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         if (!mBox) { mBox = document.createElement("div"); mBox.className = "lc-dg-map"; mBox.setAttribute("role", "group"); mBox.setAttribute("aria-label", "map: a pin per place"); }
         bodyEl.querySelector(".lc-dg-gslot").replaceWith(mBox);
         if (!mDraw || !mDraw.dead) mBox.style.height = (el._lcH || height || 340) + "px";
-        if (!mDraw) mDraw = window.lcMapView(mBox, { past: pastAttr, onPick: function (id) { mBox._lcPick(id); }, onArrow: function (id) { mBox._lcPick(null, id); }, onFail: function () { mBox._lcSync(); } });
+        if (!mDraw) mDraw = window.lcMapView(mBox, { past: pastAttr, tilt: towerSaid && !M.to ? 50 : 0, onPick: function (id) { mBox._lcPick(id); }, onArrow: function (id) { mBox._lcPick(null, id); }, onFail: function () { mBox._lcSync(); } });
         var most = Math.max.apply(null, [1].concat(M.links.map(function (l) { return Math.abs(l.val || 0); }))), named = {};
         M.pins.forEach(function (p) { named[p.id] = p.name || bitsOf(sorted[p.rows[0]], M.at.cols)[0] || ""; });
+        /* 🏙 TOWERS (Michel, 2026-12-30: "our own 3D … charts on top of those map buildings"): measure= on a map with no
+           arrows is what a place's tower says, as it is a bar's height on the chart */
+        var tall = null;
+        if (towerSaid && !M.to) {
+          var TL = linkSum(measureMine || measureAttr); if (!TL.col || gAll().indexOf(TL.col) >= 0) { tall = {}; M.pins.forEach(function (p) { tall[p.id] = measured(TL, p.rows) || 0; }); }
+        }
+        var top = tall && Math.max.apply(null, [1e-9].concat(M.pins.map(function (p) { return tall[p.id]; })));
         mDraw.set(M.pins.map(function (p) {
-          return { id: p.id, lat: p.lat, lon: p.lon, n: p.rows.length, color: colorOf(p.rows, M.at.cols), label: named[p.id] || "row " + (p.rows[0] + 1) };
+          return { tower: tall ? Math.max(0, tall[p.id]) / top : null, said: tall ? saidNum(tall[p.id]) : "", id: p.id, lat: p.lat, lon: p.lon, n: p.rows.length, color: colorOf(p.rows, M.at.cols), label: named[p.id] || "row " + (p.rows[0] + 1) };
         }), M.links.map(function (l) {
           var one = M.L.fn === "rows";
           return { id: l.id, s: l.s, t: l.t, label: one ? "" : l.said, width: one ? 1.8 : 1.8 + 3.5 * Math.abs(l.val || 0) / most, color: colorOf(l.rows, M.at.cols), say: named[l.s] + " → " + named[l.t] + (one ? "" : ": " + gSaid(M.L) + " " + l.said) };
@@ -3825,6 +3844,74 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           return n > 0 && n * 2 >= vs.length;
         }), dayCols().filter(function (c) { return c.charAt(0) === "_"; }));   /* a live table's own stamps last: created, last change */
       }
+      /* ➰ ARROWS FROM DAY TO DAY (Michel, 2026-12-30: "if the dataset has both time and connections, then we
+         should add arrows on the calendar too between slots"): by="leaves, lands", as on the map, a second column
+         of days: each row's arrow goes there. by="day, after", a second column that names another row: the arrow
+         comes from that row. One that goes back in time is red, dashed, and said in words */
+      function calEnds(D) {
+        var to = dMine.by ? dMine.to : calSaid ? rowsAttr : ""; D.to = ""; D.ends = null; D.after = null; D.odd = [];
+        if (!to || to === D.by || gAll().indexOf(to) < 0 && !data.some(function (r) { return to in r; })) {   /* a first row with nothing before it does not hide the column */
+          if (to && to !== D.by) D.badTo = to; return; }
+        var read = function (r) {
+          if (D.week) return weekOf(gVal(r, to));
+          var v = dayOf(r, to); if (!/^\d{4}-\d\d-\d\d([T ]\d\d:\d\d.*)?$/.test(v) || isNaN(msOf(v))) return null; if (v.length === 10) return { day: v, t: "" };
+          var at = zones.length && !/(Z|[+-]\d\d:?\d\d)$/.test(v) ? instantOf(v.slice(0, 10), v.slice(11, 16), zones[0].z) : msOf(v), c = clockAt(at, D.zone && D.zone.z);
+          return { day: c.day, t: c.t, ms: at };
+        };
+        D.to = to;
+        if (D.week ? sorted.some(function (r) { return weekOf(gVal(r, to)); }) : sorted.some(function (r) { return read(r); }) && sorted.every(function (r) { return !gVal(r, to) || read(r); })) {
+          D.ends = sorted.map(function (r) { var o = read(r); return o && { day: o.d != null ? o.d : o.day, t: o.t }; }); return;
+        }
+        var names = ["id", "obj", "name", "title"].concat(cols.slice(0, 1)), at = Object.create(null);
+        sorted.forEach(function (r, i) { names.forEach(function (c) { var k = String(r[c] == null ? "" : r[c]).trim().toLowerCase(); if (k && !(k in at)) at[k] = r; }); });
+        D.after = sorted.map(function (r) {
+          return gVal(r, to).split(/\s*[,;]\s*/).filter(Boolean).map(function (n) { var x = at[n.toLowerCase()]; if (!x && D.odd.indexOf(n) < 0) D.odd.push(n); return x; }).filter(function (x) { return x && x !== r; });
+        });
+      }
+      function calKey(o) { return (D.week ? String(o.day) : o.day) + " " + (o.t || ""); }
+      function calBackward(a, b) { return a.t && b.t ? calKey(b) < calKey(a) : String(b.day) < String(a.day); }
+      function calWay(i) {   /* row i's arrow in words, for the list and for who sees no arrow */
+        var o = D.of[i]; if (!o) return "";
+        if (D.ends) { var e = D.ends[i]; return !e ? "" : " → " + dayWords(e) + (e.t ? " " + e.t : "") + (calBackward(o, e) ? " ⚠ before it starts" : ""); }
+        return D.after && D.after[i].length ? " · after " + D.after[i].map(function (r) { var k = sorted.indexOf(r), p = D.of[k]; return (bitsOf(r, [D.by, D.to])[0] || "row " + (k + 1)) + (p && calBackward(p, o) ? " ⚠ which comes later" : ""); }).join(", ") : "";
+      }
+      function calArrows(box, has) {
+        var old = box.querySelector(".lc-dg-carrows"); if (old) old.remove();
+        if (!D.to || !box.clientWidth) return;
+        var NS = "http://www.w3.org/2000/svg", hrs = box.querySelector(".lc-dg-chours"), home = hrs && !box.querySelector(".lc-dg-cboth") ? hrs : box, R = home.getBoundingClientRect(), svg = document.createElementNS(NS, "svg");
+        var rect = function (x) { var r = x.getBoundingClientRect(); return { x: r.left - R.left + home.scrollLeft, y: r.top - R.top + home.scrollTop, w: r.width, h: r.height }; };
+        var chip = function (i) { var x = [].filter.call(home.querySelectorAll("[data-pick='" + i + "']"), function (b) { return b.offsetWidth; })[0]; if (!x) return null;
+          var r = rect(x); if (x.classList.contains("lc-dg-cchip")) { var g = document.createRange(); g.selectNodeContents(x); r.w = Math.min(r.w, g.getBoundingClientRect().right - x.getBoundingClientRect().left + 6); } return r; };
+        var spot = function (o) {   /* a day, or an hour of it */
+          var h = o.t && home.querySelector("[data-hours='" + o.day + "']"), d = h || home.querySelector("[data-day='" + o.day + "']"); if (!d) return null;
+          var r = rect(d); return h ? { x: r.x, y: r.y + minsOf(o.t) / 60 * 40 - 1, w: r.w, h: 2 } : rect(d.querySelector(".lc-dg-cdn") || d);
+        };
+        svg.setAttribute("class", "lc-dg-carrows"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("width", home.scrollWidth); svg.setAttribute("height", home.scrollHeight);
+        var draw = function (a, b, rows, bad, ink) {
+          if (!a || !b) return;
+          var A = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, B = { x: b.x + b.w / 2, y: b.y + b.h / 2 }, dx = B.x - A.x, dy = B.y - A.y;
+          if (Math.abs(dx) > a.w / 2) A.x += Math.sign(dx) * a.w / 2; else A.y += Math.sign(dy) * a.h / 2;
+          if (Math.abs(dx) > b.w / 2) B.x -= Math.sign(dx) * (b.w / 2 + 2); else B.y -= Math.sign(dy) * (b.h / 2 + 2);
+          dx = B.x - A.x; dy = B.y - A.y; var len = Math.hypot(dx, dy) || 1, lift = Math.min(34, len * .25), cx = A.x + dx / 2 + (Math.abs(dx) > 8 ? 0 : lift), cy = A.y + dy / 2 - (Math.abs(dx) > 8 ? lift : 0);
+          cy = Math.max(4, cy); var u = Math.hypot(B.x - cx, B.y - cy) || 1, ux = (B.x - cx) / u, uy = (B.y - cy) / u, bx = B.x - ux * 8, by = B.y - uy * 8, g = document.createElementNS(NS, "g");
+          g.setAttribute("data-rows", " " + rows.join(" ") + " "); if (bad) g.setAttribute("data-back", ""); if (ink) g.style.color = ink;
+          var d = "M" + A.x + " " + A.y + "Q" + cx + " " + cy + " " + bx + " " + by;
+          g.innerHTML = "<path class='lc-dg-chalo' d='" + d + "'></path><path d='" + d + "'></path><polygon points='" + [B.x, B.y, bx - uy * 5, by + ux * 5, bx + uy * 5, by - ux * 5].join(" ") + "'></polygon>";
+          svg.appendChild(g);
+        };
+        sorted.forEach(function (r, i) {
+          var o = D.of[i]; if (!o || has && !has[i]) return;
+          var ink = colorOf([i], [D.by, D.to]);
+          if (D.ends) { var e = D.ends[i]; if (e && (calKey(e) !== calKey(o)) && (String(e.day) !== String(o.day) || hrs)) draw(chip(i) || spot(o), spot(e), [i], calBackward(o, e), ink); }
+          else D.after[i].forEach(function (p) { var k = sorted.indexOf(p), q = D.of[k]; if (q && !(has && !has[k])) draw(chip(k) || spot(q), chip(i) || spot(o), [k, i], calBackward(q, o), ink); });
+        });
+        home.appendChild(svg); calLit();
+      }
+      function calLit() {
+        var i = calPicked(), svg = bodyEl.querySelector(".lc-dg-carrows"), some = false; if (!svg) return;
+        [].forEach.call(svg.children, function (g) { var on = g.getAttribute("data-rows").indexOf(" " + i + " ") >= 0; some = some || on; g.classList.toggle("lc-dg-clit", on); });
+        svg.classList.toggle("lc-dg-csome", some);
+      }
       function monthOfDay(day) { return +day.slice(0, 4) * 12 + +day.slice(5, 7) - 1; }
       function calToday() { return clockAt(Date.now(), D && D.zone && D.zone.z || calZone().z).day; }
       function calZone() { return zones.filter(function (z) { return z.z === dMine.tz; })[0] || zones[0] || {}; }
@@ -3861,6 +3948,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         var key = function (o) { return !o ? "~" : (D.week ? String(o.day) : o.day) + " " + o.t; };
         var line = sorted.map(function (r, i) { return { r: r, o: D.of[i], i: i, k: key(D.of[i]) }; }).sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i; });
         sorted = line.map(function (x) { return x.r; }); D.of = line.map(function (x) { return x.o; });
+        calEnds(D);   /* after the sort: an arrow is kept by its row's place */
         if (!D.week && calAt == null) {   /* it opens on today's month when that holds rows, else on the nearest that does */
           var now = monthOfDay(calToday());
           D.of.forEach(function (o) { if (o && (calAt == null || Math.abs(o.month - now) < Math.abs(calAt - now) || Math.abs(o.month - now) === Math.abs(calAt - now) && o.month > calAt)) calAt = o.month; });
@@ -4064,6 +4152,8 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
       function calHtml() {
         var note = [];
         if (D.loose) note.push(D.loose + (D.week ? " with no day of the week, not drawn" : " with no " + gName(D.by).toLowerCase() + ", not drawn"));
+        if (D.badTo) note.push("⚠ by=: no column \"" + D.badTo + "\"");
+        if (D.odd && D.odd.length) note.push("no row is named " + D.odd.slice(0, 3).join(" · ") + ", no arrow");
         if (zonesOdd.length) note.push("⚠ timezones: \"" + zonesOdd.join(", ") + "\" is no time zone — write America/Chicago, Europe/Paris…");
         if (calSaid && byAttr && D.by !== byAttr && !dMine.by) note.push("⚠ by=\"" + byAttr + "\" holds no date and no day of the week");
         return (fOn ? "<div class='lc-dg-cfind'><input class='lc-dg-finput' type='search' data-fcol='*' value='" + esc(fVals["*"] || "") + "' placeholder='filter the rows' aria-label='filter the rows'></div>" : "")
@@ -4072,7 +4162,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
             : "<span class='lc-dg-czones' role='group' aria-label='days and times in'>" + zones.map(function (z, i) { return "<button type='button' data-zone='" + i + "' aria-pressed='" + (z === D.zone) + "'>" + esc(z.name) + "</button>"; }).join("") + "</span>") + "</div>"
           + "<div class='lc-dg-cal' role='group' aria-label='calendar: " + (D.week ? "a typical week" : "a month") + "'></div>"
           + (note.length ? "<p class='lc-dg-gnote'>" + esc(note.join(" · ")) + "</p>" : "")
-          + rowsUnder([D.by], function (i) { return calTimes(D.of[i]); });
+          + rowsUnder([D.by].concat(D.to || []), function (i) { return (calTimes(D.of[i]) + calWay(i)).replace(/^ · /, ""); });
       }
       function calPaint(has) {   /* has: during a play, the rows that had come */
         var box = bodyEl.querySelector(".lc-dg-cal"), short = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], cells = [], most = D.week ? 10 : 3;
@@ -4124,6 +4214,10 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
           calFar(hrs); if (window.ResizeObserver) new ResizeObserver(function () { calFar(hrs); }).observe(hrs);
         }
         calGrab(box);
+        if (D.to) {   /* drawn once the days have their size, and again when it changes */
+          requestAnimationFrame(function () { if (box.isConnected) calArrows(box, has); });
+          if (window.ResizeObserver) { if (box._lcArrowRo) box._lcArrowRo.disconnect(); var seenW = box.clientWidth; (box._lcArrowRo = new ResizeObserver(function () { if (box.clientWidth !== seenW) { seenW = box.clientWidth; calArrows(box, has); } })).observe(box); }
+        }
         /* from month to month the page under it never dances: the tallest one so far holds the room */
         var w = byHour ? 0 : box.clientWidth; box.style.minHeight = ""; if (w !== calTall[0]) calTall = [w, 0];
         calTall[1] = Math.max(calTall[1], box.offsetHeight); box.style.minHeight = calTall[1] + "px";
@@ -4144,6 +4238,7 @@ tr:hover .lc-dg-refopen, .lc-dg-card:hover .lc-dg-refopen, .lc-dg-refopen:focus-
         bodyEl.querySelectorAll(".lc-dg-cal [data-pick]").forEach(function (x) { x.setAttribute("aria-pressed", String(+x.getAttribute("data-pick") === i)); });
         bodyEl.querySelectorAll(".lc-dg-cday").forEach(function (x) { x.classList.toggle("lc-dg-con", D.show === "month, day" && !D.week ? x.getAttribute("data-day") === calDay : !!o && x.getAttribute("data-day") === String(o.day)); });
         bodyEl.querySelector(".lc-dg-ghead").textContent = o ? dayWords(o) + (rs.length > 1 ? " · " + rs.length : "") : i >= 0 ? "no day, not drawn" : "";
+        calLit();
       }
       function calFollow() {   /* a row picked, here or elsewhere: its month comes */
         var o = D.of[calPicked()];
